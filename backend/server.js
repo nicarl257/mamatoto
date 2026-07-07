@@ -1,0 +1,39 @@
+require('dotenv').config();
+const express = require('express');
+const http = require('http');
+const { Server } = require('socket.io');
+const cors = require('cors');
+const connectDB = require('./config/db');
+
+const app = express();
+const server = http.createServer(app);
+
+const io = new Server(server, {
+  cors: { origin: process.env.CLIENT_URL || 'http://localhost:3000', methods: ['GET', 'POST'] }
+});
+
+// Store io on app for use in controllers
+app.set('io', io);
+
+connectDB();
+
+app.use(cors({ origin: process.env.CLIENT_URL || 'http://localhost:3000' }));
+app.use(express.json());
+
+// Routes
+app.use('/api/auth',    require('./routes/auth'));
+app.use('/api/health',  require('./routes/health'));
+app.use('/api/mothers', require('./routes/mothers'));
+
+// Socket.io: staff clients join a room per mother they're watching
+io.on('connection', (socket) => {
+  console.log('Client connected:', socket.id);
+  socket.on('watch_mother', (motherId) => socket.join(`mother_${motherId}`));
+  socket.on('disconnect', () => console.log('Client disconnected:', socket.id));
+});
+
+// Health check
+app.get('/api/ping', (req, res) => res.json({ status: 'MamaToto Link API running ✓' }));
+
+const PORT = process.env.PORT || 5000;
+server.listen(PORT, () => console.log(`MamaToto Link server running on port ${PORT}`));

@@ -1,0 +1,84 @@
+const HealthReading = require('../models/HealthReading');
+const Mother = require('../models/Mother');
+
+// Alert thresholds for pregnant mothers
+const THRESHOLDS = {
+  heartRate:       { low: 50, high: 100 },
+  bloodOxygen:     { low: 95 },
+  stressLevel:     { high: 70 },
+  bodyTemperature: { low: 36.1, high: 37.8 },
+};
+
+function generateAlerts(data) {
+  const alerts = [];
+  const { heartRate, bloodOxygen, stressLevel, bodyTemperature } = data;
+
+  if (heartRate) {
+    if (heartRate > THRESHOLDS.heartRate.high)
+      alerts.push({ type: 'HIGH_HEART_RATE', severity: 'high', message: `Heart rate ${heartRate} bpm is above safe range` });
+    if (heartRate < THRESHOLDS.heartRate.low)
+      alerts.push({ type: 'LOW_HEART_RATE', severity: 'medium', message: `Heart rate ${heartRate} bpm is too low` });
+  }
+  if (bloodOxygen && bloodOxygen < THRESHOLDS.bloodOxygen.low)
+    alerts.push({ type: 'LOW_SPO2', severity: 'high', message: `Blood oxygen ${bloodOxygen}% is dangerously low` });
+  if (stressLevel && stressLevel > THRESHOLDS.stressLevel.high)
+    alerts.push({ type: 'HIGH_STRESS', severity: 'medium', message: `Stress level ${stressLevel} is elevated` });
+  if (bodyTemperature) {
+    if (bodyTemperature > THRESHOLDS.bodyTemperature.high)
+      alerts.push({ type: 'FEVER', severity: 'high', message: `Temperature ${bodyTemperature}°C indicates fever` });
+    if (bodyTemperature < THRESHOLDS.bodyTemperature.low)
+      alerts.push({ type: 'LOW_TEMP', severity: 'medium', message: `Temperature ${bodyTemperature}°C is below normal` });
+  }
+  return alerts;
+}
+
+// POST /api/health  — called by mobile bridge
+exports.ingestReading = async (req, res) => {
+  try {
+    const { motherId, heartRate, bloodOxygen, stressLevel, steps, sleepHours, bodyTemperature } = req.body;
+    if (!motherId) return res.status(400).json({ message: 'motherId required' });
+
+    const alerts = generateAlerts({ heartRate, bloodOxygen, stressLevel, bodyTemperature });
+
+    const reading = await HealthReading.create({
+      motherId, heartRate, bloodOxygen, stressLevel, steps, sleepHours, bodyTemperature, alerts
+    });
+
+    // Emit real-time update via socket.io (attached to req.app)
+    const io = req.app.get('io');
+    if (io) {
+      io.to(`mother_${motherId}`).emit('new_reading', reading);
+      if (alerts.length > 0) {
+        io.emit('alert', { motherId, alerts, timestamp: reading.timestamp });
+      }
+    }
+
+    res.status(201).json({ success: true, reading });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+};
+
+// GET /api/health/:motherId
+exports.getReadings = async (req, res) => {
+  try {
+    const { motherId } = req.params;
+    const { limit = 50, from } = req.query;
+    const query = { motherId };
+    if (from) query.timestamp = { $gte: new Date(from) };
+    const readings = await HealthReading.find(query).sort({ timestamp: -1 }).limit(Number(limit));
+    res.json(readings);
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+};
+
+// GET /api/health/:motherId/latest
+exports.getLatest = async (req, res) => {
+  try {
+    const reading = await HealthReading.findOne({ motherId: req.params.motherId }).sort({ timestamp: -1 });
+    res.json(reading);
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+};
