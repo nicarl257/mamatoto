@@ -373,6 +373,60 @@ button {
   grid-template-columns: 1fr;
 }
 
+.add-mother-form__prefixed {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--border-medium);
+  border-radius: 7px;
+  overflow: hidden;
+  background: var(--warm-white);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.add-mother-form__prefixed:focus-within {
+  background: white;
+  border-color: var(--navy-lighter);
+  box-shadow: 0 0 0 3px rgba(44, 82, 130, 0.1);
+}
+.add-mother-form__prefixed input {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+}
+.add-mother-form__prefixed input:focus {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+.add-mother-form__country-select {
+  appearance: none;
+  background: rgba(13, 31, 60, 0.04);
+  border: none;
+  border-right: 1px solid var(--border-medium);
+  color: var(--navy);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  outline: none;
+  padding: 0 10px;
+  white-space: nowrap;
+}
+.add-mother-form__country-select:focus { background: rgba(13, 31, 60, 0.07); }
+.add-mother-form__prefix {
+  background: rgba(13, 31, 60, 0.04);
+  border-right: 1px solid var(--border-medium);
+  color: var(--navy-light);
+  font-size: 13px;
+  font-weight: 700;
+  padding: 13px 10px 7px;
+  user-select: none;
+  white-space: nowrap;
+}
+
 .add-mother-form__error {
   background: rgba(192, 57, 43, 0.08);
   border: 1px solid rgba(192, 57, 43, 0.18);
@@ -1091,6 +1145,36 @@ h2, p {
 .watch-bar__sync-time {
   color: var(--text-muted);
   font-size: 0.83rem;
+}
+
+.watch-bar__live-vitals {
+  display: flex;
+  gap: 10px;
+  font-size: 0.83rem;
+  font-weight: 600;
+  color: #0f766e;
+}
+
+.watch-bar__live-vitals span {
+  background: rgba(15, 118, 110, 0.08);
+  border-radius: 4px;
+  padding: 1px 6px;
+}
+
+.watch-bar__no-data {
+  font-size: 0.78rem;
+  color: #b45309;
+  font-style: italic;
+}
+
+.watch-bar__protocol {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  background: rgba(0,0,0,0.05);
+  border-radius: 4px;
+  padding: 1px 6px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
 .watch-bar__actions {

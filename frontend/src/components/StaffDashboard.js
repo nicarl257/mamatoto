@@ -239,17 +239,54 @@ function buildAlerts(mother) {
   return alerts;
 }
 
+function pregnancyTermLabel(week) {
+  const w = Number(week);
+  if (!w) return null;
+  if (w < 37) return 'Preterm';
+  if (w < 39) return 'Early Term';
+  if (w < 41) return 'Full Term';
+  if (w === 41) return 'Late Term';
+  return 'Post-term';
+}
+
+function maternalAgeLabel(age) {
+  const a = Number(age);
+  if (!a) return null;
+  if (a < 20) return 'Adolescent Pregnancy';
+  if (a <= 34) return 'Optimal Fertility Window';
+  if (a <= 44) return 'Advanced Maternal Age (AMA)';
+  if (a <= 49) return 'Very Advanced Maternal Age (VAMA)';
+  return 'Extreme Maternal Age';
+}
+
+function maternalAgeRisk(age) {
+  const a = Number(age);
+  if (!a) return '';
+  if (a < 20) return 'Higher risks of preeclampsia, low birth weight, and preterm labor.';
+  if (a <= 34) return 'Lowest risk profile for genetic issues and pregnancy complications.';
+  if (a <= 44) return 'Gradual decline in egg quality, higher miscarriage rates, and increased screening recommended.';
+  if (a <= 49) return 'Natural conception is rare; higher rates of gestational diabetes and high blood pressure.';
+  return 'Almost always requires donor eggs; requires strict cardiovascular and health clearances.';
+}
+
 function getReadingState(metric, value) {
+  if (metric === 'bp') {
+    const str = String(value || '');
+    const [sys, dia] = str.split('/').map(Number);
+    if (!sys || isNaN(sys) || str === '--/--') return 'No reading';
+    if (sys >= 140 || dia >= 90) return 'High';
+    if (sys < 90 || dia < 60) return 'Low';
+    return 'Normal';
+  }
   if (!Number.isFinite(value) || value <= 0) return 'No reading';
 
   const ranges = {
     heartRate: value > 100 ? 'High' : value < 60 ? 'Low' : 'Normal',
     spo2: value < 95 ? 'Below range' : 'Normal',
-    temperature: value >= 38 ? 'Above range' : value < 36 ? 'Below range' : 'Normal',
     stress: value >= 65 ? 'High' : value >= 50 ? 'Watch' : 'Calm',
   };
 
-  return ranges[metric];
+  return ranges[metric] ?? 'Normal';
 }
 
 function StaffDashboard({ apiStatus, socketStatus }) {
@@ -267,6 +304,29 @@ function StaffDashboard({ apiStatus, socketStatus }) {
   const [createError, setCreateError] = useState('');
 
   const watch = useOraimoWatch(selectedId);
+  const [livePoints, setLivePoints] = useState([]);
+
+  // Reset live chart when patient switches
+  useEffect(() => { setLivePoints([]); }, [selectedId]);
+
+  // Push each new HR reading from the watch straight into the chart
+  useEffect(() => {
+    const hr = watch.liveVitals?.heartRate;
+    if (!hr) return;
+    const now = new Date();
+    setLivePoints((prev) => [
+      ...prev.slice(-49),
+      { time: now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }), heartRate: hr },
+    ]);
+  }, [watch.liveVitals]);
+
+  // Re-fetch reading from backend each time the watch syncs successfully
+  useEffect(() => {
+    if (!watch.lastSync || !selectedId) return;
+    getLatestReading(selectedId)
+      .then((res) => setLatestReadings((prev) => ({ ...prev, [selectedId]: res.data })))
+      .catch(() => {});
+  }, [watch.lastSync, selectedId]);
 
   useEffect(() => {
     let isMounted = true;
@@ -379,56 +439,83 @@ function StaffDashboard({ apiStatus, socketStatus }) {
 
   const chartData = useMemo(() => {
     if (!selectedMother) return [];
-    if (selectedReadings.length) {
-      return selectedReadings.map(readingToChartPoint);
-    }
+    const base = selectedReadings.slice(-12).map(readingToChartPoint);
+    const combined = [...base, ...livePoints].slice(-50);
+    if (combined.length > 0) return combined;
     return selectedMother.heartRate ? [{ time: 'Latest', heartRate: selectedMother.heartRate }] : [];
-  }, [selectedMother, selectedReadings]);
+  }, [selectedMother, selectedReadings, livePoints]);
 
   const alerts = useMemo(() => selectedMother ? buildAlerts(selectedMother) : [], [selectedMother]);
   const pregnancyComplete = selectedMother ? Math.round((selectedMother.week / 40) * 100) : 0;
   const stepProgress = selectedMother ? Math.min(Math.round((selectedMother.steps / (selectedMother.stepGoal || 5000)) * 100), 100) : 0;
   const sleepProgress = selectedMother ? Math.min(Math.round((selectedMother.sleep / 8) * 100), 100) : 0;
 
-  const chatPrompts = useMemo(() => ({
-    history: {
-      label: 'History summary',
-      body: selectedMother ? `${selectedMother.name} is ${selectedMother.week} weeks pregnant with HR ${selectedMother.heartRate} bpm, SpO2 ${selectedMother.bloodOxygen || selectedMother.spo2 || '?'}%, and ${alerts.length} active alert item${alerts.length === 1 ? '' : 's'}.` : 'Select a mother to view details.',
-    },
-    advice: {
-      label: 'Suggested interventions',
-      body: selectedMother?.status === 'urgent' || selectedMother?.stressLevel > 75
-        ? 'Confirm readings manually, place patient on left lateral rest, repeat BP in 15 minutes, assess symptoms, and escalate to the obstetric clinician.'
-        : 'Continue routine observation, encourage hydration and rest, and recheck any drifting metric during the next nursing round.',
-    },
-    note: {
-      label: 'Draft note',
-      body: selectedMother
-        ? `Reviewed ${selectedMother.name}. Current status: ${statusLabels[selectedMother.status]}. Latest sync from ${selectedMother.deviceId} was ${selectedMother.lastSync}.`
-        : 'Select a mother to draft a note.',
-    },
-  }), [alerts.length, selectedMother]);
+  const chatPrompts = useMemo(() => {
+    if (!selectedMother) {
+      return {
+        history: { label: 'History summary', body: 'Select a mother to view details.' },
+        advice: { label: 'Suggested interventions', body: 'Select a mother to view details.' },
+        note: { label: 'Draft note', body: 'Select a mother to draft a note.' },
+      };
+    }
+
+    const termLabel = pregnancyTermLabel(selectedMother.week);
+    const ageLabel = maternalAgeLabel(selectedMother.age);
+    const ageRisk = maternalAgeRisk(selectedMother.age);
+
+    return {
+      history: {
+        label: 'History summary',
+        body: `${selectedMother.name} is ${selectedMother.week} weeks pregnant — ${termLabel ?? 'unknown term'}. HR ${selectedMother.heartRate} bpm, SpO2 ${selectedMother.spo2 || '?'}%, BP ${selectedMother.bp}, stress ${selectedMother.stress}/100. ${alerts.length} active alert item${alerts.length === 1 ? '' : 's'}. Age ${selectedMother.age}${ageLabel ? ` (${ageLabel})` : ''}: ${ageRisk}`,
+      },
+      advice: {
+        label: 'Suggested interventions',
+        body: (() => {
+          const lines = [];
+          if (selectedMother.status === 'urgent' || selectedMother.stress > 75) {
+            lines.push('Confirm readings manually, place patient on left lateral rest, repeat BP in 15 minutes, assess symptoms, and escalate to the obstetric clinician.');
+          } else {
+            lines.push('Continue routine observation, encourage hydration and rest, and recheck any drifting metric during the next nursing round.');
+          }
+          if (termLabel === 'Preterm') lines.push('Preterm status: monitor for signs of preterm labour; consider corticosteroids if delivery is imminent.');
+          if (termLabel === 'Post-term') lines.push('Post-term status: discuss induction timing with the obstetric team and increase fetal monitoring frequency.');
+          if (ageLabel === 'Adolescent Pregnancy') lines.push('Adolescent pregnancy: increased vigilance for preeclampsia, low birth weight, and preterm labour.');
+          if (ageLabel === 'Advanced Maternal Age (AMA)') lines.push('AMA: ensure genetic screening is up to date and monitor for gestational diabetes and hypertension.');
+          if (ageLabel === 'Very Advanced Maternal Age (VAMA)') lines.push('VAMA: high-risk pathway — confirm gestational diabetes and blood pressure monitoring is in place.');
+          if (ageLabel === 'Extreme Maternal Age') lines.push('Extreme maternal age: requires strict cardiovascular clearance and specialist obstetric oversight.');
+          return lines.join(' ');
+        })(),
+      },
+      note: {
+        label: 'Draft note',
+        body: `Reviewed ${selectedMother.name}. Current status: ${statusLabels[selectedMother.status]}. Week ${selectedMother.week} (${termLabel ?? '—'}), age ${selectedMother.age}${ageLabel ? ` — ${ageLabel}` : ''}. ${ageRisk} Latest sync from ${selectedMother.deviceId} was ${selectedMother.lastSync}.`,
+      },
+    };
+  }, [alerts.length, selectedMother]);
+
+  const live = watch.liveVitals ?? {};
+  const watchOn = watch.status === 'connected';
 
   const vitals = useMemo(() => selectedMother ? [
     {
       metric: 'heartRate',
       label: 'Heart rate',
-      value: selectedMother.heartRate,
+      value: (watchOn && live.heartRate) ? live.heartRate : selectedMother.heartRate,
       unit: 'bpm',
       accent: 'coral',
     },
     {
       metric: 'spo2',
       label: 'Blood oxygen',
-      value: selectedMother.spo2,
+      value: (watchOn && live.bloodOxygen) ? live.bloodOxygen : selectedMother.spo2,
       unit: '%',
       accent: 'blue',
     },
     {
-      metric: 'temperature',
-      label: 'Temperature',
-      value: selectedMother.temperature.toFixed(1),
-      unit: 'C',
+      metric: 'bp',
+      label: 'Blood pressure',
+      value: selectedMother.bp,
+      unit: 'mmHg',
       accent: 'amber',
     },
     {
@@ -438,7 +525,7 @@ function StaffDashboard({ apiStatus, socketStatus }) {
       unit: '/100',
       accent: 'violet',
     },
-  ] : [], [selectedMother]);
+  ] : [], [selectedMother, watchOn, live.heartRate, live.bloodOxygen]);
 
   async function handleCreateMother(formValues) {
     setCreateError('');
@@ -500,6 +587,25 @@ function StaffDashboard({ apiStatus, socketStatus }) {
   if (!selectedMother) {
     return (
       <main className="dashboard-shell">
+        <nav className="topbar" aria-label="Primary">
+          <div className="brand-lockup">
+            <CaduceusIcon size={38} />
+            <div>
+              <strong>MamaToto Link</strong>
+              <span>Maternal monitoring ward</span>
+            </div>
+          </div>
+          <div />
+          <div className="account-actions">
+            <div className="nurse-pill">
+              <span>{nurse.name.split(' ').map(n => n[0]).join('').substring(0, 2)}</span>
+              {nurse.name}
+            </div>
+            <button className="logout-button" type="button" onClick={handleLogout}>
+              Log out
+            </button>
+          </div>
+        </nav>
         <section className="patient-stage empty-dashboard">
           <div>
             <h1>No active mothers yet</h1>
@@ -633,6 +739,8 @@ function StaffDashboard({ apiStatus, socketStatus }) {
             deviceName={watch.deviceName}
             battery={watch.battery}
             lastSync={watch.lastSync}
+            liveVitals={watch.liveVitals}
+            protocol={watch.protocol}
             onConnect={watch.connect}
             onDisconnect={watch.disconnect}
             onSync={watch.sync}
@@ -640,7 +748,7 @@ function StaffDashboard({ apiStatus, socketStatus }) {
 
           <section className="vitals-grid" id="vitals" aria-label="Vitals at a glance">
             {vitals.map((vital) => {
-              const state = getReadingState(vital.metric, Number(vital.value));
+              const state = getReadingState(vital.metric, vital.metric === 'bp' ? vital.value : Number(vital.value));
               const isNormal = state === 'Normal' || state === 'Calm';
               return (
                 <article className={`vital-card ${vital.accent}`} key={vital.metric}>
@@ -745,7 +853,7 @@ function StaffDashboard({ apiStatus, socketStatus }) {
   );
 }
 
-function WatchBar({ status, error, deviceName, battery, lastSync, onConnect, onDisconnect, onSync }) {
+function WatchBar({ status, error, deviceName, battery, lastSync, liveVitals, protocol, onConnect, onDisconnect, onSync }) {
   const [syncing, setSyncing] = useState(false);
 
   async function handleSync() {
@@ -789,8 +897,10 @@ function WatchBar({ status, error, deviceName, battery, lastSync, onConnect, onD
 
   // connected
   const syncLabel = lastSync
-    ? `Last sync ${lastSync.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
-    : 'Not yet synced';
+    ? `Synced ${lastSync.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+    : 'Waiting for data...';
+
+  const hasLiveData = liveVitals && Object.keys(liveVitals).length > 0;
 
   return (
     <div className="watch-bar watch-bar--connected" aria-label="Oraimo watch connection">
@@ -799,6 +909,21 @@ function WatchBar({ status, error, deviceName, battery, lastSync, onConnect, onD
         <strong className="watch-bar__device">{deviceName}</strong>
         {battery !== null && <span className="watch-bar__battery">{battery}%</span>}
         <span className="watch-bar__sync-time">{syncLabel}</span>
+        {hasLiveData && (
+          <span className="watch-bar__live-vitals">
+            {liveVitals.heartRate != null && <span>{liveVitals.heartRate} bpm</span>}
+            {liveVitals.bloodOxygen != null && <span>{liveVitals.bloodOxygen}% SpO2</span>}
+            {liveVitals.bodyTemperature != null && <span>{liveVitals.bodyTemperature}°C</span>}
+          </span>
+        )}
+        {protocol && (
+          <span className="watch-bar__protocol">
+            {protocol === 'unknown' ? 'Unknown protocol — check console' : `Protocol: ${protocol}`}
+          </span>
+        )}
+        {!hasLiveData && lastSync === null && protocol === 'unknown' && (
+          <span className="watch-bar__no-data">No health data yet — see console (F12)</span>
+        )}
       </div>
       <div className="watch-bar__actions">
         <button
@@ -821,17 +946,31 @@ function WatchBar({ status, error, deviceName, battery, lastSync, onConnect, onD
   );
 }
 
+const COUNTRY_CODES = [
+  { code: '+254', flag: '🇰🇪', label: '🇰🇪 +254' },
+  { code: '+256', flag: '🇺🇬', label: '🇺🇬 +256' },
+  { code: '+255', flag: '🇹🇿', label: '🇹🇿 +255' },
+  { code: '+250', flag: '🇷🇼', label: '🇷🇼 +250' },
+  { code: '+251', flag: '🇪🇹', label: '🇪🇹 +251' },
+  { code: '+211', flag: '🇸🇸', label: '🇸🇸 +211' },
+  { code: '+257', flag: '🇧🇮', label: '🇧🇮 +257' },
+  { code: '+243', flag: '🇨🇩', label: '🇨🇩 +243' },
+  { code: '+1',   flag: '🇺🇸', label: '🇺🇸 +1'   },
+  { code: '+44',  flag: '🇬🇧', label: '🇬🇧 +44'  },
+];
+
 const initialMotherForm = {
   name: '',
   age: '',
-  phoneNumber: '',
   weekOfPregnancy: '',
   dueDate: '',
-  deviceId: '',
 };
 
 function AddMotherForm({ compact = false, error, isSubmitting, onCancel, onSubmit }) {
   const [formValues, setFormValues] = useState(initialMotherForm);
+  const [countryCode, setCountryCode] = useState('+254');
+  const [phoneDigits, setPhoneDigits] = useState('');
+  const [deviceSuffix, setDeviceSuffix] = useState('');
 
   const isReady =
     formValues.name.trim() &&
@@ -846,8 +985,14 @@ function AddMotherForm({ compact = false, error, isSubmitting, onCancel, onSubmi
   async function handleSubmit(event) {
     event.preventDefault();
     if (!isReady || isSubmitting) return;
-    await onSubmit(formValues);
+    await onSubmit({
+      ...formValues,
+      phoneNumber: phoneDigits ? countryCode + phoneDigits : '',
+      deviceId: deviceSuffix ? 'ORA-' + deviceSuffix.toUpperCase() : '',
+    });
     setFormValues(initialMotherForm);
+    setPhoneDigits('');
+    setDeviceSuffix('');
   }
 
   return (
@@ -896,12 +1041,24 @@ function AddMotherForm({ compact = false, error, isSubmitting, onCancel, onSubmi
 
       <label>
         <span>Phone number</span>
-        <input
-          type="tel"
-          value={formValues.phoneNumber}
-          onChange={(event) => updateField('phoneNumber', event.target.value)}
-          placeholder="+254..."
-        />
+        <div className="add-mother-form__prefixed">
+          <select
+            className="add-mother-form__country-select"
+            value={countryCode}
+            onChange={(e) => setCountryCode(e.target.value)}
+          >
+            {COUNTRY_CODES.map(({ code, label }) => (
+              <option key={code} value={code}>{label}</option>
+            ))}
+          </select>
+          <input
+            type="tel"
+            inputMode="numeric"
+            value={phoneDigits}
+            onChange={(e) => setPhoneDigits(e.target.value.replace(/\D/g, ''))}
+            placeholder="712 345 678"
+          />
+        </div>
       </label>
 
       <div className="add-mother-form__grid">
@@ -915,12 +1072,15 @@ function AddMotherForm({ compact = false, error, isSubmitting, onCancel, onSubmi
         </label>
         <label>
           <span>Device ID</span>
-          <input
-            type="text"
-            value={formValues.deviceId}
-            onChange={(event) => updateField('deviceId', event.target.value)}
-            placeholder="ORA-NV2..."
-          />
+          <div className="add-mother-form__prefixed">
+            <span className="add-mother-form__prefix">ORA-</span>
+            <input
+              type="text"
+              value={deviceSuffix}
+              onChange={(e) => setDeviceSuffix(e.target.value)}
+              placeholder="NS-3"
+            />
+          </div>
         </label>
       </div>
 

@@ -13,6 +13,8 @@ frontend/.env
 # Build output
 frontend/dist/
 frontend/build/
+*.apk
+*.aab
 
 # OS files
 .DS_Store

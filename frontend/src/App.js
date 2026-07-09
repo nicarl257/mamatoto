@@ -5,10 +5,18 @@ import { connectSocket, disconnectSocket } from './services/socket';
 import StaffDashboard from './components/StaffDashboard';
 import StaffLogin from './pages/StaffLogin';
 import StaffSignup from './pages/StaffSignup';
+import MotherLogin from './pages/MotherLogin';
+import MotherRegister from './pages/MotherRegister';
+import MotherPortal from './components/MotherPortal';
 
-function RequireAuth({ children }) {
+function RequireStaffAuth({ children }) {
   const token = localStorage.getItem('mamatoto_link_token');
   return token ? children : <Navigate to="/login" replace />;
+}
+
+function RequireMotherAuth({ children }) {
+  const token = localStorage.getItem('mamatoto_mother_token');
+  return token ? children : <Navigate to="/mother/login" replace />;
 }
 
 function App() {
@@ -35,16 +43,31 @@ function App() {
   return (
     <BrowserRouter>
       <Routes>
+        {/* Staff routes */}
         <Route path="/login" element={<StaffLogin />} />
         <Route path="/signup" element={<StaffSignup />} />
         <Route
           path="/dashboard"
           element={
-            <RequireAuth>
+            <RequireStaffAuth>
               <StaffDashboard apiStatus={apiStatus} socketStatus={socketStatus} />
-            </RequireAuth>
+            </RequireStaffAuth>
           }
         />
+
+        {/* Mother (patient) routes */}
+        <Route path="/mother/login" element={<MotherLogin />} />
+        <Route path="/mother/register" element={<MotherRegister />} />
+        <Route
+          path="/mother/portal"
+          element={
+            <RequireMotherAuth>
+              <MotherPortal />
+            </RequireMotherAuth>
+          }
+        />
+
+        {/* Default: staff dashboard */}
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Routes>
     </BrowserRouter>
