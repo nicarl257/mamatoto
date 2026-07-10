@@ -5,7 +5,7 @@ const userSchema = new mongoose.Schema({
   name: { type: String, required: true },
   email: { type: String, required: true, unique: true },
   password: { type: String, required: true },
-  role: { type: String, enum: ['nurse', 'doctor', 'admin'], default: 'nurse' },
+  role: { type: String, enum: ['nurse', 'doctor', 'admin', 'patient'], default: 'nurse' },
 }, { timestamps: true });
 
 userSchema.pre('save', async function (next) {

@@ -527,20 +527,11 @@ function StaffDashboard({ apiStatus, socketStatus }) {
     },
   ] : [], [selectedMother, watchOn, live.heartRate, live.bloodOxygen]);
 
-  async function handleCreateMother(formValues) {
+  async function handleCreateMother(payload) {
     setCreateError('');
     setIsCreatingMother(true);
 
     try {
-      const payload = {
-        name: formValues.name.trim(),
-        age: Number(formValues.age),
-        phoneNumber: formValues.phoneNumber.trim(),
-        weekOfPregnancy: Number(formValues.weekOfPregnancy),
-        dueDate: formValues.dueDate || undefined,
-        deviceId: formValues.deviceId.trim(),
-      };
-
       const response = await createMother(payload);
       const newMother = response.data;
       const newId = newMother._id || newMother.id;
@@ -606,18 +597,27 @@ function StaffDashboard({ apiStatus, socketStatus }) {
             </button>
           </div>
         </nav>
-        <section className="patient-stage empty-dashboard">
-          <div>
+        <section className="patient-stage empty-state">
+          <div className="empty-state__content">
             <h1>No active mothers yet</h1>
-            <p>Add the first mother to start monitoring live readings from the database.</p>
+            <p>Register the first patient to start monitoring live readings.</p>
+            <button
+              className="empty-state__btn"
+              type="button"
+              onClick={() => { setCreateError(''); setShowAddMother(true); }}
+            >
+              + Register first patient
+            </button>
           </div>
-          <AddMotherForm
-            error={createError}
-            isSubmitting={isCreatingMother}
-            onCancel={() => setShowAddMother(false)}
-            onSubmit={handleCreateMother}
-          />
         </section>
+      {showAddMother && (
+        <AddMotherModal
+          error={createError}
+          isSubmitting={isCreatingMother}
+          onClose={() => { setCreateError(''); setShowAddMother(false); }}
+          onSubmit={handleCreateMother}
+        />
+      )}
       </main>
     );
   }
@@ -659,26 +659,11 @@ function StaffDashboard({ apiStatus, socketStatus }) {
           <button
             className="add-mother-toggle"
             type="button"
-            onClick={() => {
-              setCreateError('');
-              setShowAddMother((current) => !current);
-            }}
+            onClick={() => { setCreateError(''); setShowAddMother(true); }}
           >
-            <span aria-hidden="true">{showAddMother ? '-' : '+'}</span>
-            {showAddMother ? 'Close form' : 'Add mother'}
+            <span aria-hidden="true">+</span>
+            Add mother
           </button>
-          {showAddMother && (
-            <AddMotherForm
-              compact
-              error={createError}
-              isSubmitting={isCreatingMother}
-              onCancel={() => {
-                setCreateError('');
-                setShowAddMother(false);
-              }}
-              onSubmit={handleCreateMother}
-            />
-          )}
           <div className="mother-list">
             {allMothers.map((mother) => (
               <button
@@ -849,6 +834,14 @@ function StaffDashboard({ apiStatus, socketStatus }) {
           </p>
         </section>
       </section>
+      {showAddMother && (
+        <AddMotherModal
+          error={createError}
+          isSubmitting={isCreatingMother}
+          onClose={() => { setCreateError(''); setShowAddMother(false); }}
+          onSubmit={handleCreateMother}
+        />
+      )}
     </main>
   );
 }
@@ -959,144 +952,193 @@ const COUNTRY_CODES = [
   { code: '+44',  flag: '🇬🇧', label: '🇬🇧 +44'  },
 ];
 
-const initialMotherForm = {
-  name: '',
-  age: '',
-  weekOfPregnancy: '',
-  dueDate: '',
-};
+const KENYA_COUNTIES = [
+  'Baringo','Bomet','Bungoma','Busia','Elgeyo-Marakwet','Embu',
+  'Garissa','Homa Bay','Isiolo','Kajiado','Kakamega','Kericho',
+  'Kiambu','Kilifi','Kirinyaga','Kisii','Kisumu','Kitui',
+  'Kwale','Laikipia','Lamu','Machakos','Makueni','Mandera',
+  'Marsabit','Meru','Migori','Mombasa',"Murang'a",'Nairobi',
+  'Nakuru','Nandi','Narok','Nyamira','Nyandarua','Nyeri',
+  'Samburu','Siaya','Taita-Taveta','Tana River','Tharaka-Nithi',
+  'Trans Nzoia','Turkana','Uasin Gishu','Vihiga','Wajir','West Pokot',
+];
 
-function AddMotherForm({ compact = false, error, isSubmitting, onCancel, onSubmit }) {
-  const [formValues, setFormValues] = useState(initialMotherForm);
-  const [countryCode, setCountryCode] = useState('+254');
-  const [phoneDigits, setPhoneDigits] = useState('');
-  const [deviceSuffix, setDeviceSuffix] = useState('');
+const BLOOD_GROUPS = ['A+','A-','B+','B-','AB+','AB-','O+','O-'];
 
-  const isReady =
-    formValues.name.trim() &&
-    Number(formValues.age) > 0 &&
-    Number(formValues.weekOfPregnancy) >= 1 &&
-    Number(formValues.weekOfPregnancy) <= 42;
+function AddMotherModal({ onClose, error, isSubmitting, onSubmit }) {
+  const [form, setForm] = useState({
+    name: '', nationalId: '', dateOfBirth: '',
+    countryCode: '+254', phoneDigits: '', nhifNumber: '',
+    county: '', subCounty: '', nextOfKinName: '', nextOfKinPhone: '',
+    bloodType: '', weekOfPregnancy: '', dueDate: '', deviceSuffix: '',
+  });
+  const [showErrors, setShowErrors] = useState(false);
 
-  function updateField(field, value) {
-    setFormValues((current) => ({ ...current, [field]: value }));
+  function update(field, value) {
+    setForm((prev) => ({ ...prev, [field]: value }));
   }
 
-  async function handleSubmit(event) {
-    event.preventDefault();
-    if (!isReady || isSubmitting) return;
+  function calcAge(dob) {
+    if (!dob) return null;
+    return Math.floor((Date.now() - new Date(dob).getTime()) / (1000 * 60 * 60 * 24 * 365.25));
+  }
+
+  const isReady =
+    form.name.trim() &&
+    form.nationalId.trim() &&
+    form.dateOfBirth &&
+    form.phoneDigits.trim() &&
+    form.county &&
+    form.subCounty.trim() &&
+    form.nextOfKinName.trim() &&
+    form.nextOfKinPhone.trim() &&
+    form.bloodType &&
+    Number(form.weekOfPregnancy) >= 1 &&
+    Number(form.weekOfPregnancy) <= 42 &&
+    form.dueDate &&
+    form.deviceSuffix.trim();
+
+  const fe = showErrors ? {
+    name:          !form.name.trim(),
+    nationalId:    !form.nationalId.trim(),
+    dateOfBirth:   !form.dateOfBirth,
+    phoneDigits:   !form.phoneDigits.trim(),
+    county:        !form.county,
+    subCounty:     !form.subCounty.trim(),
+    nextOfKinName: !form.nextOfKinName.trim(),
+    nextOfKinPhone:!form.nextOfKinPhone.trim(),
+    bloodType:     !form.bloodType,
+    weekOfPregnancy: !(Number(form.weekOfPregnancy) >= 1 && Number(form.weekOfPregnancy) <= 42),
+    dueDate:       !form.dueDate,
+    deviceSuffix:  !form.deviceSuffix.trim(),
+  } : {};
+
+  function err(field) { return fe[field] ? ' reg-field--error' : ''; }
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    if (isSubmitting) return;
+    if (!isReady) { setShowErrors(true); return; }
     await onSubmit({
-      ...formValues,
-      phoneNumber: phoneDigits ? countryCode + phoneDigits : '',
-      deviceId: deviceSuffix ? 'ORA-' + deviceSuffix.toUpperCase() : '',
+      name: form.name.trim(),
+      nationalId: form.nationalId.trim(),
+      dateOfBirth: form.dateOfBirth || undefined,
+      age: calcAge(form.dateOfBirth),
+      phoneNumber: form.phoneDigits ? form.countryCode + form.phoneDigits : '',
+      nhifNumber: form.nhifNumber.trim() || undefined,
+      county: form.county || undefined,
+      subCounty: form.subCounty.trim() || undefined,
+      nextOfKinName: form.nextOfKinName.trim() || undefined,
+      nextOfKinPhone: form.nextOfKinPhone.trim() || undefined,
+      bloodType: form.bloodType || undefined,
+      weekOfPregnancy: Number(form.weekOfPregnancy),
+      dueDate: form.dueDate || undefined,
+      deviceId: form.deviceSuffix ? 'ORA-' + form.deviceSuffix.toUpperCase() : '',
     });
-    setFormValues(initialMotherForm);
-    setPhoneDigits('');
-    setDeviceSuffix('');
   }
 
   return (
-    <form className={`add-mother-form ${compact ? 'is-compact' : ''}`} onSubmit={handleSubmit}>
-      <div className="add-mother-form__header">
-        <div>
-          <span>New mother</span>
-          <strong>Registration details</strong>
-        </div>
-      </div>
-
-      <label>
-        <span>Full name</span>
-        <input
-          type="text"
-          value={formValues.name}
-          onChange={(event) => updateField('name', event.target.value)}
-          placeholder="e.g. Amina Ochieng"
-          required
-        />
-      </label>
-
-      <div className="add-mother-form__grid">
-        <label>
-          <span>Age</span>
-          <input
-            min="1"
-            type="number"
-            value={formValues.age}
-            onChange={(event) => updateField('age', event.target.value)}
-            required
-          />
-        </label>
-        <label>
-          <span>Pregnancy week</span>
-          <input
-            max="42"
-            min="1"
-            type="number"
-            value={formValues.weekOfPregnancy}
-            onChange={(event) => updateField('weekOfPregnancy', event.target.value)}
-            required
-          />
-        </label>
-      </div>
-
-      <label>
-        <span>Phone number</span>
-        <div className="add-mother-form__prefixed">
-          <select
-            className="add-mother-form__country-select"
-            value={countryCode}
-            onChange={(e) => setCountryCode(e.target.value)}
-          >
-            {COUNTRY_CODES.map(({ code, label }) => (
-              <option key={code} value={code}>{label}</option>
-            ))}
-          </select>
-          <input
-            type="tel"
-            inputMode="numeric"
-            value={phoneDigits}
-            onChange={(e) => setPhoneDigits(e.target.value.replace(/\D/g, ''))}
-            placeholder="712 345 678"
-          />
-        </div>
-      </label>
-
-      <div className="add-mother-form__grid">
-        <label>
-          <span>Due date</span>
-          <input
-            type="date"
-            value={formValues.dueDate}
-            onChange={(event) => updateField('dueDate', event.target.value)}
-          />
-        </label>
-        <label>
-          <span>Device ID</span>
-          <div className="add-mother-form__prefixed">
-            <span className="add-mother-form__prefix">ORA-</span>
-            <input
-              type="text"
-              value={deviceSuffix}
-              onChange={(e) => setDeviceSuffix(e.target.value)}
-              placeholder="NS-3"
-            />
+    <div className="reg-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="reg-modal">
+        <div className="reg-modal__header">
+          <div>
+            <h2 className="reg-modal__title">Register New Patient</h2>
+            <p className="reg-modal__sub">Capture demographics and clinical baseline.</p>
           </div>
-        </label>
-      </div>
+          <button type="button" className="reg-modal__close" onClick={onClose}>✕</button>
+        </div>
+        <form className="reg-form" onSubmit={handleSubmit}>
+          <div className="reg-grid">
+            <label className={`reg-field${err('name')}`}>
+              <span>Full Name <em>*</em></span>
+              <input type="text" value={form.name} onChange={(e) => update('name', e.target.value)} placeholder="e.g. Amina Ochieng" />
+            </label>
+            <label className={`reg-field${err('nationalId')}`}>
+              <span>National ID Number <em>*</em></span>
+              <input type="text" inputMode="numeric" value={form.nationalId} onChange={(e) => update('nationalId', e.target.value.replace(/\D/g, ''))} placeholder="e.g. 12345678" />
+            </label>
 
-      {error && <p className="add-mother-form__error" role="alert">{error}</p>}
+            <label className={`reg-field${err('dateOfBirth')}`}>
+              <span>Date of Birth <em>*</em></span>
+              <input type="date" value={form.dateOfBirth} onChange={(e) => update('dateOfBirth', e.target.value)} />
+            </label>
 
-      <div className="add-mother-form__actions">
-        {compact && (
-          <button type="button" onClick={onCancel}>
-            Cancel
-          </button>
-        )}
-        <button className="primary-action" type="submit" disabled={!isReady || isSubmitting}>
-          {isSubmitting ? 'Adding...' : 'Add mother'}
-        </button>
+            <label className={`reg-field${err('phoneDigits')}`}>
+              <span>Phone Number <em>*</em></span>
+              <div className="reg-prefixed">
+                <select className="reg-country-select" value={form.countryCode} onChange={(e) => update('countryCode', e.target.value)}>
+                  {COUNTRY_CODES.map(({ code, label }) => (
+                    <option key={code} value={code}>{label}</option>
+                  ))}
+                </select>
+                <input type="tel" inputMode="numeric" value={form.phoneDigits} onChange={(e) => update('phoneDigits', e.target.value.replace(/\D/g, ''))} placeholder="712 345 678" />
+              </div>
+            </label>
+            <label className="reg-field">
+              <span>NHIF Number <span className="reg-optional">(optional)</span></span>
+              <input type="text" value={form.nhifNumber} onChange={(e) => update('nhifNumber', e.target.value)} />
+            </label>
+
+            <label className={`reg-field${err('county')}`}>
+              <span>County <em>*</em></span>
+              <select value={form.county} onChange={(e) => update('county', e.target.value)}>
+                <option value="">Select county</option>
+                {KENYA_COUNTIES.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+            </label>
+            <label className={`reg-field${err('subCounty')}`}>
+              <span>Sub-County <em>*</em></span>
+              <input type="text" value={form.subCounty} onChange={(e) => update('subCounty', e.target.value)} />
+            </label>
+
+            <label className={`reg-field${err('nextOfKinName')}`}>
+              <span>Next of Kin Name <em>*</em></span>
+              <input type="text" value={form.nextOfKinName} onChange={(e) => update('nextOfKinName', e.target.value)} />
+            </label>
+            <label className={`reg-field${err('nextOfKinPhone')}`}>
+              <span>Next of Kin Phone <em>*</em></span>
+              <input type="tel" value={form.nextOfKinPhone} onChange={(e) => update('nextOfKinPhone', e.target.value)} />
+            </label>
+
+            <label className={`reg-field${err('bloodType')}`}>
+              <span>Blood Group <em>*</em></span>
+              <select value={form.bloodType} onChange={(e) => update('bloodType', e.target.value)}>
+                <option value="">Select</option>
+                {BLOOD_GROUPS.map((b) => <option key={b} value={b}>{b}</option>)}
+              </select>
+            </label>
+            <label className={`reg-field${err('weekOfPregnancy')}`}>
+              <span>Week of Pregnancy <em>*</em></span>
+              <input type="number" min="1" max="42" value={form.weekOfPregnancy} onChange={(e) => update('weekOfPregnancy', e.target.value)} placeholder="e.g. 22" />
+            </label>
+
+            <label className={`reg-field${err('dueDate')}`}>
+              <span>Expected Delivery Date <em>*</em></span>
+              <input type="date" value={form.dueDate} onChange={(e) => update('dueDate', e.target.value)} />
+            </label>
+            <label className={`reg-field${err('deviceSuffix')}`}>
+              <span>Device ID <em>*</em></span>
+              <div className="reg-prefixed">
+                <span className="reg-prefix">ORA-</span>
+                <input type="text" value={form.deviceSuffix} onChange={(e) => update('deviceSuffix', e.target.value)} placeholder="NS-3" />
+              </div>
+            </label>
+          </div>
+
+          {showErrors && !isReady && (
+            <p className="reg-error" role="alert">Please fill in all required fields highlighted in red.</p>
+          )}
+          {error && <p className="reg-error" role="alert">{error}</p>}
+
+          <div className="reg-actions">
+            <button type="button" onClick={onClose}>Cancel</button>
+            <button type="submit" className="reg-submit" disabled={isSubmitting}>
+              {isSubmitting ? 'Saving...' : 'Save Patient'}
+            </button>
+          </div>
+        </form>
       </div>
-    </form>
+    </div>
   );
 }
 

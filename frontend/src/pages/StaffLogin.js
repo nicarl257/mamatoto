@@ -1,25 +1,7 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useRef } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { login } from "../services/api";
 import "./StaffLogin.css";
-
-/**
- * Staff Login — MamaToto Link
- *
- * Split-screen layout: brand identity (left, navy) / auth form (right, warm white).
- * The form card carries a vertical strip on its left edge that shifts color as
- * the CHW fills in the fields — the same visual language used later for risk-level
- * indication on patient forms, introduced here as a "form readiness" signal.
- *
- * `services/api.js`'s `login(email, password)` is an axios call — it resolves to a
- * full response object, so the token lives at `response.data.token`. On success we
- * store it as `mamatoto_link_token`, the exact key api.js's request interceptor reads.
- *
- * NOTE: the earlier draft of this screen labeled the field "Staff ID" per the design
- * brief, but the backend currently authenticates by email — there's no staffId→email
- * mapping on the server. Relabeled to "Work email" to match what actually works today.
- * If staff-ID login is wanted, that needs a backend change first.
- */
 
 const STRIP_STATE = {
   EMPTY: "empty",
@@ -35,6 +17,8 @@ export default function StaffLogin() {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
+  const [isTyping, setIsTyping] = useState(false);
+  const typingTimer = useRef(null);
 
   const stripState = useMemo(() => {
     if (error) return STRIP_STATE.ERROR;
@@ -44,19 +28,22 @@ export default function StaffLogin() {
     return STRIP_STATE.READY;
   }, [email, password, error]);
 
+  function handleTyping() {
+    setIsTyping(true);
+    clearTimeout(typingTimer.current);
+    typingTimer.current = setTimeout(() => setIsTyping(false), 800);
+  }
+
   async function handleSubmit(e) {
     e.preventDefault();
     if (!email.trim() || !password.trim() || isLoading) return;
-
     setError("");
     setIsLoading(true);
     try {
       const response = await login(email.trim(), password);
       const token = response?.data?.token;
-      if (!token) {
-        throw new Error("Sign-in succeeded but no session token was returned.");
-      }
-      localStorage.setItem('mamatoto_link_token', token);
+      if (!token) throw new Error("Sign-in succeeded but no session token was returned.");
+      localStorage.setItem("mamatoto_link_token", token);
       navigate("/dashboard");
     } catch (err) {
       const message =
@@ -69,41 +56,54 @@ export default function StaffLogin() {
     }
   }
 
+  const ecgClass = `vitals-line${isTyping ? ` vitals-line--active vitals-line--${stripState}` : ""}`;
+
   return (
     <div className="staff-login">
-      <div className="staff-login__brand" aria-hidden="true">
-        <div className="staff-login__brand-content">
-          <p className="staff-login__wordmark">MamaToto Link</p>
-          <p className="staff-login__tagline">
-            Catching risk early, in the field, before it becomes an emergency.
-          </p>
-          <div className="vitals-line" role="presentation">
-            <svg viewBox="0 0 400 80" preserveAspectRatio="none">
-              <path
-                className="vitals-line__path"
-                d="M0,40 L60,40 L80,40 L95,10 L110,70 L125,20 L140,40 L400,40"
-                fill="none"
-              />
-            </svg>
+      {/* Full-screen ECG stage */}
+      <div className="ecg-stage" aria-hidden="true">
+        <div className="ecg-stage__glow" />
+        <div className={ecgClass}>
+          {/* Flat line — idle state */}
+          <svg className="vitals-line__flat" viewBox="0 0 400 80" preserveAspectRatio="none">
+            <line x1="0" y1="40" x2="400" y2="40" className="vitals-line__path" />
+          </svg>
+          {/* QRS scrolling track — active state */}
+          <div className="vitals-line__track">
+            {[0, 1].map((i) => (
+              <svg key={i} className="vitals-line__svg" viewBox="0 0 400 80" preserveAspectRatio="none">
+                <path
+                  className="vitals-line__path"
+                  d="M0,40 L140,40 L149,33 L155,54 L167,3 L177,57 L187,20 L195,50 L203,34 L210,40 L400,40"
+                  fill="none"
+                />
+              </svg>
+            ))}
           </div>
         </div>
-        <p className="staff-login__footer">
-          A tool for Community Health Workers.
-        </p>
       </div>
 
-      <div className="staff-login__panel">
+      {/* Content overlay */}
+      <div className="staff-login__content">
+        <div className="staff-login__brand">
+          <div className="staff-login__brand-main">
+            <p className="staff-login__wordmark">MamaToto Link</p>
+            <p className="staff-login__tagline">
+              Catching risk early, in the field, before it becomes an emergency.
+            </p>
+          </div>
+          <p className="staff-login__byline">A tool for Community Health Workers.</p>
+        </div>
+
         <form
           className={`login-card login-card--${stripState}`}
           onSubmit={handleSubmit}
           noValidate
         >
-          <div className="login-card__strip" aria-hidden="true" />
-
           <div className="login-card__body">
             <h1 className="login-card__title">Sign in</h1>
             <p className="login-card__subtitle">
-              Use the staff ID issued by your facility coordinator.
+              Use the credentials issued by your facility coordinator.
             </p>
 
             <label className="field" htmlFor="email">
@@ -114,7 +114,7 @@ export default function StaffLogin() {
                 type="email"
                 autoComplete="email"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => { setEmail(e.target.value); handleTyping(); }}
                 disabled={isLoading}
                 placeholder="you@mamatotolink.org"
               />
@@ -129,7 +129,7 @@ export default function StaffLogin() {
                   type={showPassword ? "text" : "password"}
                   autoComplete="current-password"
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  onChange={(e) => { setPassword(e.target.value); handleTyping(); }}
                   disabled={isLoading}
                   placeholder="Enter your password"
                 />
@@ -145,9 +145,7 @@ export default function StaffLogin() {
             </label>
 
             {error && (
-              <p className="login-card__error" role="alert">
-                {error}
-              </p>
+              <p className="login-card__error" role="alert">{error}</p>
             )}
 
             <button

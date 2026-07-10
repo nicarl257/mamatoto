@@ -465,11 +465,266 @@ button {
   opacity: 0.55;
 }
 
-.empty-dashboard {
-  display: grid;
-  gap: 20px;
-  grid-template-columns: minmax(220px, 0.75fr) minmax(320px, 1fr);
+/* ── Registration modal ─────────────────────────────────────────── */
+.reg-overlay {
+  align-items: center;
+  backdrop-filter: blur(4px);
+  background: rgba(13, 31, 60, 0.48);
+  display: flex;
+  inset: 0;
+  justify-content: center;
+  padding: 20px;
+  position: fixed;
+  z-index: 300;
 }
+
+.reg-modal {
+  background: white;
+  border-radius: 16px;
+  box-shadow: 0 24px 64px rgba(13, 31, 60, 0.24);
+  display: flex;
+  flex-direction: column;
+  max-height: 90vh;
+  max-width: 700px;
+  overflow-y: auto;
+  width: 100%;
+}
+
+.reg-modal__header {
+  align-items: flex-start;
+  background: white;
+  border-bottom: 1px solid var(--border-light);
+  display: flex;
+  justify-content: space-between;
+  padding: 24px 28px 16px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.reg-modal__title {
+  color: var(--navy);
+  font-size: 1.25rem;
+  font-weight: 700;
+  margin: 0 0 4px;
+  line-height: 1.2;
+}
+
+.reg-modal__sub {
+  color: var(--text-muted);
+  font-size: 0.88rem;
+  margin: 0;
+}
+
+.reg-modal__close {
+  align-items: center;
+  background: rgba(13, 31, 60, 0.06);
+  border: none;
+  border-radius: 8px;
+  color: var(--navy-light);
+  cursor: pointer;
+  display: flex;
+  flex-shrink: 0;
+  font-size: 1rem;
+  height: 36px;
+  justify-content: center;
+  transition: background 0.15s;
+  width: 36px;
+}
+.reg-modal__close:hover { background: rgba(192, 57, 43, 0.1); color: var(--red); }
+
+.reg-form { padding: 20px 28px 24px; }
+
+.reg-grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(2, 1fr);
+  margin-bottom: 20px;
+}
+
+.reg-field { display: grid; gap: 6px; }
+.reg-field--full { grid-column: 1 / -1; }
+
+.reg-field > span {
+  color: var(--text-muted);
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+}
+
+.reg-field > span em { color: var(--red); font-style: normal; }
+.reg-optional { font-size: 0.75rem; font-weight: 400; text-transform: none; }
+
+.reg-field--error > span:first-child { color: #c0392b; }
+.reg-field--error input,
+.reg-field--error select {
+  border-color: #c0392b !important;
+  background: rgba(192, 57, 43, 0.04);
+}
+
+.reg-field input,
+.reg-field select,
+.reg-field textarea {
+  background: var(--warm-white);
+  border: 1px solid var(--border-medium);
+  border-radius: 8px;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.92rem;
+  min-height: 42px;
+  outline: none;
+  padding: 10px 12px;
+  transition: border-color 0.15s, box-shadow 0.15s;
+  width: 100%;
+}
+.reg-field input:focus,
+.reg-field select:focus,
+.reg-field textarea:focus {
+  background: white;
+  border-color: var(--navy-lighter);
+  box-shadow: 0 0 0 3px rgba(44, 82, 130, 0.12);
+}
+.reg-field textarea { min-height: 80px; resize: vertical; }
+
+.reg-prefixed {
+  align-items: stretch;
+  background: var(--warm-white);
+  border: 1px solid var(--border-medium);
+  border-radius: 8px;
+  display: flex;
+  min-height: 42px;
+  overflow: hidden;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.reg-prefixed:focus-within {
+  background: white;
+  border-color: var(--navy-lighter);
+  box-shadow: 0 0 0 3px rgba(44, 82, 130, 0.12);
+}
+.reg-prefixed input {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  flex: 1;
+  min-height: unset;
+  min-width: 0;
+}
+.reg-prefixed input:focus { background: transparent; border: none; box-shadow: none; }
+
+.reg-country-select {
+  appearance: none;
+  background: rgba(13, 31, 60, 0.04);
+  border: none;
+  border-right: 1px solid var(--border-medium);
+  color: var(--navy);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  outline: none;
+  padding: 0 8px;
+  white-space: nowrap;
+}
+.reg-prefixed .reg-country-select {
+  flex: 0 0 80px;
+  width: 80px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.reg-prefix {
+  align-items: center;
+  background: rgba(13, 31, 60, 0.04);
+  border-right: 1px solid var(--border-medium);
+  color: var(--navy-light);
+  display: flex;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 10px 10px;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.reg-error {
+  background: rgba(192, 57, 43, 0.08);
+  border: 1px solid rgba(192, 57, 43, 0.18);
+  border-radius: 8px;
+  color: var(--red);
+  font-size: 0.86rem;
+  font-weight: 700;
+  margin: 0 0 16px;
+  padding: 10px 12px;
+}
+
+.reg-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+}
+
+.reg-actions button {
+  background: var(--bg-overlay);
+  border: 1px solid var(--border-medium);
+  border-radius: 8px;
+  color: var(--navy-light);
+  font-size: 0.92rem;
+  font-weight: 700;
+  min-height: 44px;
+  padding: 10px 20px;
+  transition: all 0.15s;
+}
+.reg-actions button:hover { background: var(--warm-white); }
+
+.reg-submit {
+  background: linear-gradient(135deg, var(--navy-lighter), var(--navy-light)) !important;
+  border-color: transparent !important;
+  color: white !important;
+  min-width: 130px;
+}
+.reg-submit:hover { background: linear-gradient(135deg, var(--navy), var(--navy-lighter)) !important; }
+.reg-submit:disabled { cursor: not-allowed; opacity: 0.55; }
+
+/* Empty state */
+.empty-state {
+  align-items: center;
+  display: flex;
+  justify-content: center;
+  min-height: 60vh;
+  text-align: center;
+}
+.empty-state__content {
+  align-items: center;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.empty-state__btn {
+  background: linear-gradient(135deg, var(--navy-lighter), var(--navy-light));
+  border: none;
+  border-radius: 10px;
+  color: white;
+  font-size: 0.95rem;
+  font-weight: 700;
+  margin-top: 8px;
+  min-height: 48px;
+  padding: 12px 28px;
+  transition: all 0.2s ease;
+}
+.empty-state__btn:hover {
+  box-shadow: 0 8px 20px rgba(13, 31, 60, 0.2);
+  transform: translateY(-1px);
+}
+
+@media (max-width: 600px) {
+  .reg-grid { grid-template-columns: 1fr; }
+  .reg-modal { border-radius: 0; max-height: 100vh; }
+  .reg-form { padding: 16px; }
+  .reg-modal__header { padding: 16px 16px 12px; }
+}
+/* ── /Registration modal ─────────────────────────────────────────── */
 
 .mother-row {
   align-items: center;
@@ -888,6 +1143,141 @@ h2, p {
 
 .chart-frame {
   height: 300px;
+}
+
+/* ── Live ECG Chart ─────────────────────────────────────────────────── */
+
+.ecg-chart-frame {
+  position: relative;
+  overflow: hidden;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #1a3352 0%, #1e3d64 60%, #1a3352 100%);
+}
+
+/* Subtle ECG grid paper */
+.ecg-chart__grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(255,255,255,0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,0.04) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none;
+}
+
+/* Radial glow behind the ECG line */
+.ecg-chart__glow {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 70%;
+  height: 60%;
+  background: radial-gradient(ellipse at center, rgba(47, 95, 149, 0.35) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+/* Scrolling track */
+.ecg-chart__runner {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  width: 200%;
+  animation: dashboard-ecg-scroll 2.2s linear infinite;
+}
+
+.ecg-chart__svg {
+  flex: 0 0 50%;
+  height: 100%;
+}
+
+.ecg-chart__path {
+  stroke: #E53935;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter:
+    drop-shadow(0 0 2px rgba(229, 57, 53, 0.9))
+    drop-shadow(0 0 6px rgba(229, 57, 53, 0.45))
+    drop-shadow(0 0 14px rgba(229, 57, 53, 0.2));
+}
+
+@keyframes dashboard-ecg-scroll {
+  from { transform: translateX(0); }
+  to   { transform: translateX(-50%); }
+}
+
+/* BPM overlay in bottom-left */
+.ecg-chart__hr-overlay {
+  position: absolute;
+  bottom: 14px;
+  left: 18px;
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  z-index: 2;
+}
+
+.ecg-chart__hr-value {
+  font-size: 36px;
+  font-weight: 700;
+  color: #ffffff;
+  line-height: 1;
+  transition: opacity 0.3s ease;
+  text-shadow: 0 2px 8px rgba(0,0,0,0.4);
+}
+
+.ecg-chart__hr-unit {
+  font-size: 13px;
+  font-weight: 600;
+  color: rgba(255,255,255,0.55);
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+}
+
+/* LIVE badge in panel heading */
+.live-badge-heading {
+  display: flex !important;
+  align-items: center;
+  gap: 6px;
+  background: rgba(76, 175, 80, 0.12) !important;
+  border: 1px solid rgba(76, 175, 80, 0.3) !important;
+  border-radius: 20px !important;
+  padding: 3px 10px !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  color: #4caf50 !important;
+  letter-spacing: 0.6px;
+}
+
+.live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #4caf50;
+  flex-shrink: 0;
+  animation: live-blink 1.4s ease-in-out infinite;
+}
+
+@keyframes live-blink {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0.3; }
+}
+
+/* Heart rate card pulse on new reading */
+@keyframes hr-card-pulse {
+  0%   { box-shadow: 0 0 0 0 rgba(239, 111, 108, 0.5); }
+  60%  { box-shadow: 0 0 0 12px rgba(239, 111, 108, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(239, 111, 108, 0); }
+}
+
+.vital-card--pulse {
+  animation: hr-card-pulse 0.7s ease-out forwards;
+}
+
+/* Smooth metric value transitions */
+.metric-value {
+  transition: color 0.35s ease;
 }
 
 .alert-list {
