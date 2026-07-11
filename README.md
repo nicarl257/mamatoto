@@ -1,116 +1,175 @@
-# 🤱 MamaToto Link — Pregnancy Health Monitoring System
+# MamaToto Link — Pregnancy Health Monitoring System
 
-Monitor pregnant mothers' vitals in real-time via the **Oraimo Nova 2** smartwatch.
-Staff view a live web dashboard showing heart rate, SpO2, stress, temperature, and alerts.
+A web-based clinical dashboard for monitoring pregnant mothers, built for community health facilities in Kenya. Medical staff register mothers, track vital signs transmitted from an Arduino sensor device, and receive real-time alerts when readings fall outside safe thresholds.
 
 ---
 
 ## System Architecture
 
+```text
+[Arduino Device]
+(Heart rate, SpO2, temperature, stress sensors)
+        │ WiFi or BLE
+        ▼
+[Mobile / Companion App]
+        │ HTTP POST every 5–10 s
+        ▼
+[Node.js + Express + MongoDB Backend]
+        │ Socket.io
+        ▼
+[React Staff Dashboard]
 ```
-[Oraimo Nova 2 Watch]
-        │ Bluetooth
-        ▼
-[Oraimo Health App on Android]
-        │ Auto-sync
-        ▼
-[Google Health Connect]
-        │ Read via react-native-health-connect
-        ▼
-[MamaToto Link Mobile Bridge App]  ──── POST every 5 min ────►  [Node.js + MongoDB Backend]
-                                                                       │ Socket.io
-                                                                       ▼
-                                                          [React Staff Dashboard]
-```
+
+The Arduino device reads biometric sensors and connects to a companion app on the mother's phone via WiFi or BLE (Bluetooth Low Energy). The app relays readings to the backend every 5–10 seconds. Staff see live vitals and alerts on the dashboard without needing to be physically present.
 
 ---
 
 ## Project Structure
 
-```
+```text
 mamacare/
-├── backend/                  # Node.js + Express + MongoDB
+├── backend/                        # Node.js + Express + MongoDB
 │   ├── models/
-│   │   ├── Mother.js         # Pregnant mother profile
-│   │   ├── HealthReading.js  # Vitals data + alerts
-│   │   └── User.js           # Medical staff accounts
-│   ├── routes/               # API endpoints
-│   ├── controllers/          # Business logic + alert detection
-│   ├── middleware/           # JWT auth
-│   ├── config/db.js          # MongoDB connection
-│   └── server.js             # Express + Socket.io entry point
+│   │   ├── Mother.js               # Full mother profile (demographics, clinical)
+│   │   ├── HealthReading.js        # Vitals readings + alert events
+│   │   └── User.js                 # Medical staff accounts (JWT auth)
+│   ├── routes/
+│   │   ├── auth.js
+│   │   ├── mothers.js
+│   │   ├── health.js
+│   │   └── chw.js                  # Community Health Workers
+│   ├── controllers/
+│   │   ├── authController.js
+│   │   ├── motherController.js
+│   │   └── healthController.js
+│   ├── middleware/auth.js           # JWT protect middleware
+│   ├── services/sms.js             # Africa's Talking SMS alerts
+│   ├── config/db.js                # MongoDB connection
+│   └── server.js                   # Express + Socket.io entry point
 │
-├── frontend/                 # React staff dashboard
+├── frontend/                       # React + Vite staff dashboard
 │   └── src/
 │       ├── components/
-│       │   ├── dashboard/    # Mother cards, overview
-│       │   ├── charts/       # Vitals charts (Recharts)
-│       │   └── alerts/       # Alert notifications
-│       ├── pages/            # Login, Dashboard, Mother Detail
-│       ├── services/
-│       │   ├── api.js        # Axios API calls
-│       │   └── socket.js     # Real-time Socket.io client
-│       └── hooks/            # useHealth, useSocket hooks
+│       │   ├── AppShell.js         # Sidebar navigation layout
+│       │   ├── DashboardHome.js    # Overview stats, due-soon list
+│       │   ├── StaffDashboard.js   # Mothers registry table
+│       │   ├── MotherDetails.js    # Individual mother profile + vitals + edit modal
+│       │   └── MotherPortal.js     # Mother self-service view
+│       ├── pages/                  # Login / signup pages
+│       └── services/
+│           ├── api.js              # Axios client (JWT injected)
+│           └── socket.js           # Socket.io client
 │
-└── mobile-bridge/            # React Native Android app
-    ├── HealthBridge.js       # Reads Google Health Connect
-    └── README.md             # Setup instructions
+└── mobile/                         # Companion app (Arduino bridge)
+    └── src/
+        ├── config.js               # API base URL + sync interval
+        └── [Arduino WiFi/BLE bridge — in development]
 ```
 
 ---
 
-## Quick Start
+## Getting Started
 
-### 1. Backend
+### Backend
+
 ```bash
 cd backend
-cp .env.example .env        # Edit MONGO_URI and JWT_SECRET
+cp .env.example .env      # fill in MONGO_URI and JWT_SECRET
 npm install
-npm run dev                 # Starts on http://localhost:5000
+npm run dev               # nodemon on port 5000
 ```
 
-### 2. Frontend
+### Frontend
+
 ```bash
 cd frontend
 npm install
-npm start                   # Starts on http://localhost:3000
+npm run dev               # Vite on http://localhost:3000
 ```
 
-### 3. Mobile Bridge
-Follow `mobile-bridge/README.md` to set up the React Native app on Android.
+> Local frontend proxies all `/api` and `/socket.io` requests to the backend automatically — no manual URL changes needed.
+
+### Mobile / Companion App
+
+See `mobile/` — set `API_BASE_URL` in `src/config.js` to your backend URL. The app receives readings from the Arduino device over WiFi or BLE and forwards them to `/api/health` every 5–10 seconds.
+
+---
+
+## Environment Variables
+
+**Backend** (`backend/.env`):
+
+| Variable | Description |
+|----------|-------------|
+| `MONGO_URI` | MongoDB Atlas connection string |
+| `JWT_SECRET` | Secret key for signing tokens |
+| `CLIENT_URL` | Deployed frontend URL (for CORS) |
+| `AT_API_KEY` | Africa's Talking API key (SMS alerts) |
+| `AT_USERNAME` | Africa's Talking username |
+
+**Frontend** (`frontend/.env`):
+
+| Variable | Description |
+|----------|-------------|
+| `VITE_API_URL` | Backend URL (used by Socket.io in production) |
 
 ---
 
 ## API Endpoints
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| POST | `/api/auth/register` | Register staff account |
-| POST | `/api/auth/login` | Login, returns JWT |
-| GET | `/api/mothers` | List all active mothers |
-| POST | `/api/mothers` | Register a new mother |
-| POST | `/api/health` | Ingest reading from mobile bridge |
-| GET | `/api/health/:motherId` | Get readings history |
-| GET | `/api/health/:motherId/latest` | Get most recent reading |
+| Method | Endpoint | Auth | Description |
+|--------|----------|------|-------------|
+| POST | `/api/auth/register` | — | Register a staff account |
+| POST | `/api/auth/login` | — | Login, returns JWT |
+| GET | `/api/auth/me` | Staff | Get current user |
+| GET | `/api/mothers` | Staff | List all active mothers |
+| POST | `/api/mothers` | Staff | Register a new mother |
+| GET | `/api/mothers/:id` | Staff | Get mother profile |
+| PUT | `/api/mothers/:id` | Staff | Update mother profile |
+| POST | `/api/mothers/:id/notify` | Staff | Send manual SMS alert |
+| POST | `/api/health` | — | Ingest vitals reading (from companion app) |
+| GET | `/api/health/:motherId` | Staff | Get reading history |
+| GET | `/api/health/:motherId/latest` | Staff | Get latest reading |
+| GET | `/api/chw` | Staff | List Community Health Workers |
+| POST | `/api/chw` | Staff | Register a CHW |
+| GET | `/api/ping` | — | Health check + schema version |
 
 ---
 
-## Alert Thresholds (Pregnancy-Safe)
+## Alert Thresholds
 
-| Metric | Alert Condition | Severity |
-|--------|----------------|----------|
-| Heart Rate | > 100 bpm | 🔴 High |
-| Heart Rate | < 50 bpm | 🟡 Medium |
-| Blood Oxygen (SpO2) | < 95% | 🔴 High |
-| Stress Level | > 70/100 | 🟡 Medium |
-| Body Temperature | > 37.8°C | 🔴 High (Fever) |
-| Body Temperature | < 36.1°C | 🟡 Medium |
+| Metric | Condition | Severity |
+|--------|-----------|----------|
+| Heart Rate | > 100 bpm | High |
+| Heart Rate | < 50 bpm | Medium |
+| Blood Oxygen (SpO2) | < 95% | High |
+| Stress Level | > 70 / 100 | Medium |
+| Body Temperature | > 37.8 °C | High (fever) |
+| Body Temperature | < 36.1 °C | Medium |
+
+High-severity alerts trigger an automatic SMS to the mother and next of kin, with a 30-minute cooldown per patient to prevent spam.
 
 ---
 
-## Next Steps
-- [ ] Build React dashboard UI components
-- [ ] Add mother registration form
-- [ ] Set up Android Studio + React Native for mobile bridge
-- [ ] Deploy backend to a cloud server (e.g. Railway, Render, or VPS)
-- [ ] Add push notifications for high-severity alerts
+## Deployment
+
+Backend is deployed on **Render** at `https://mamatoto.onrender.com`.
+
+Render settings:
+
+- Root Directory: `backend`
+- Build Command: `npm install`
+- Start Command: `node server.js`
+- Environment variables: `MONGO_URI`, `JWT_SECRET`, `CLIENT_URL`, `AT_API_KEY`, `AT_USERNAME`
+
+---
+
+## Planned Features
+
+- [ ] Arduino firmware + WiFi/BLE pairing guide
+- [ ] Laboratory results tab
+- [ ] Billing / payment records
+- [ ] Referral tracking
+- [ ] CHW management screen
+- [ ] Push notifications (in addition to SMS)
+- [ ] Africa's Talking live SMS (requires production API key)
