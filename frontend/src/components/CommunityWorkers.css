@@ -1,0 +1,46 @@
+.cw-coverage {
+  margin-bottom: 20px;
+  padding: 18px 22px;
+}
+
+.cw-coverage__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.cw-coverage__head h2 {
+  font-size: 14px;
+  font-weight: 700;
+  color: #0D1F3C;
+  margin: 0 0 2px;
+}
+
+.cw-coverage__head p {
+  font-size: 12.5px;
+  color: #6b8a90;
+  margin: 0;
+}
+
+.cw-coverage__pct {
+  font-size: 22px;
+  font-weight: 700;
+  color: #35b6ba;
+  flex-shrink: 0;
+}
+
+.cw-coverage__track {
+  height: 10px;
+  border-radius: 6px;
+  background: #eef2f7;
+  overflow: hidden;
+}
+
+.cw-coverage__fill {
+  height: 100%;
+  background: linear-gradient(90deg, #35b6ba, #2c5282);
+  border-radius: 6px;
+  transition: width 0.3s ease;
+}

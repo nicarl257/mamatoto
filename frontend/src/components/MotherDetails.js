@@ -5,28 +5,8 @@ import {
   AreaChart, Area, CartesianGrid, XAxis, YAxis, Tooltip, ResponsiveContainer,
 } from "recharts";
 import { getMother, getLatestReading, getReadings, getLabVisits, createLabVisit, notifyMother, updateMother } from "../services/api";
+import { LAB_TEST_CATALOG, LAB_STATUSES } from "../data/labTests";
 import "./MotherDetails.css";
-
-const LAB_TEST_CATALOG = [
-  "Urine Protein (Dipstick)",
-  "Urine Protein/Creatinine Ratio",
-  "Hemoglobin",
-  "Platelet Count",
-  "ALT",
-  "AST",
-  "Serum Creatinine",
-  "Urea/BUN",
-  "Serum Uric Acid",
-  "Sodium",
-  "Potassium",
-  "Blood Glucose",
-  "PT",
-  "aPTT",
-  "Fibrinogen",
-  "Blood Group & Rh Factor",
-];
-
-const LAB_STATUSES = ["normal", "abnormal", "elevated", "low", "pending"];
 
 const BLOOD_GROUPS = ["A+","A-","B+","B-","AB+","AB-","O+","O-"];
 const COUNTRY_CODES = ["+254","+255","+256","+250","+251","+252","+253","+211","+20","+27","+1","+44"];
@@ -331,10 +311,14 @@ function AddLabVisitModal({ motherId, onClose, onSaved }) {
       setErr("Add at least one test with a name and result.");
       return;
     }
+    if (!notes.trim()) {
+      setErr("A note is required before saving.");
+      return;
+    }
 
     setSaving(true);
     try {
-      await createLabVisit({ mother: motherId, visitDate, tests: cleanTests, notes: notes.trim() || undefined });
+      await createLabVisit({ mother: motherId, visitDate, tests: cleanTests, notes: notes.trim() });
       onSaved();
     } catch (e2) {
       setErr(e2?.response?.data?.message || "Failed to save lab visit.");
@@ -413,8 +397,8 @@ function AddLabVisitModal({ motherId, onClose, onSaved }) {
           </button>
 
           <label className="md-edit-field md-edit-field--full">
-            <span>Notes (optional)</span>
-            <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Clinical notes for this visit" />
+            <span>Notes *</span>
+            <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Clinical notes for this visit" required />
           </label>
 
           <div className="md-modal__actions">
@@ -436,6 +420,7 @@ export default function MotherDetails() {
   const outletCtx = useOutletContext();
   const user = outletCtx?.user;
   const isSuperAdmin = user?.role === "super_admin";
+  const canEditMother = user?.role === "admin" || user?.role === "super_admin";
 
   const [mother,    setMother]    = useState(null);
   const [reading,   setReading]   = useState(null);
@@ -523,7 +508,11 @@ export default function MotherDetails() {
   const age        = mother.age || calcAge(mother.dateOfBirth);
   const clinicalNote = generateClinicalNote(mother, reading, status);
   const labVisitTarget = (status === "monitor" || status === "urgent") ? 11 : 8;
-  const completedVisits = labVisits.length;
+  // Multiple lab results logged on the same day count as one visit — only a
+  // new calendar day moves the needle toward the recommended visit count.
+  const completedVisits = new Set(
+    labVisits.map((v) => new Date(v.visitDate).toISOString().slice(0, 10))
+  ).size;
 
   const vitals = [
     {
@@ -579,7 +568,7 @@ export default function MotherDetails() {
 
   return (
     <div className="md">
-      {editing && (
+      {editing && canEditMother && (
         <EditMotherModal
           mother={mother}
           onClose={() => setEditing(false)}
@@ -637,17 +626,19 @@ export default function MotherDetails() {
           )}
         </div>
         <div className="md-header-actions">
-          <button
-            className="md-edit-btn"
-            onClick={() => setEditing(true)}
-            type="button"
-          >
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
-              <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
-            </svg>
-            Edit Profile
-          </button>
+          {canEditMother && (
+            <button
+              className="md-edit-btn"
+              onClick={() => setEditing(true)}
+              type="button"
+            >
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+                <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+              </svg>
+              Edit Profile
+            </button>
+          )}
           <button
             className="md-notify-btn"
             onClick={handleNotify}
@@ -841,8 +832,7 @@ export default function MotherDetails() {
 
           <div className="md-card">
             <div className="md-card__head">
-              <h2 className="md-card__title">AI Clinical Summary</h2>
-              <span className="md-card__badge">Auto-generated</span>
+              <h2 className="md-card__title">Clinical Summary</h2>
             </div>
             <p className="md-clinical-note">{clinicalNote}</p>
             <button className="md-copy-btn" onClick={() => navigator.clipboard?.writeText(clinicalNote)}>

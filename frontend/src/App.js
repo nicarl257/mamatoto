@@ -5,6 +5,8 @@ import { connectSocket, disconnectSocket } from './services/socket';
 import AppShell from './components/AppShell';
 import DashboardHome from './components/DashboardHome';
 import StaffDashboard from './components/StaffDashboard';
+import CommunityWorkers from './components/CommunityWorkers';
+import Laboratory from './components/Laboratory';
 import MotherDetails from './components/MotherDetails';
 import StaffLogin from './pages/StaffLogin';
 import StaffSignup from './pages/StaffSignup';
@@ -81,8 +83,16 @@ function App() {
               <MotherDetails />
             </RequireStaffAuth>
           } />
-          <Route path="community-workers" element={<ComingSoon title="Community Workers" />} />
-          <Route path="laboratory"        element={<ComingSoon title="Laboratory" />} />
+          <Route path="community-workers" element={
+            <RequireStaffAuth>
+              <CommunityWorkers />
+            </RequireStaffAuth>
+          } />
+          <Route path="laboratory" element={
+            <RequireStaffAuth>
+              <Laboratory />
+            </RequireStaffAuth>
+          } />
           <Route path="billing"           element={<ComingSoon title="Billing" />} />
           <Route path="referrals"         element={<ComingSoon title="Referrals" />} />
           <Route path="settings"          element={<ComingSoon title="Settings" />} />

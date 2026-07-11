@@ -1,6 +1,7 @@
 ﻿import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useOutletContext } from "react-router-dom";
 import { createMother, getCHWs, getLatestReading, getMothers } from "../services/api";
+import { COUNTY_SUBCOUNTIES, KENYA_COUNTIES } from "../data/kenyaCounties";
 import "./StaffDashboard.css";
 
 /* ─── helpers ─── */
@@ -24,6 +25,9 @@ const PAGE_SIZE = 5;
 /* ─── main registry component ─── */
 export default function StaffDashboard() {
   const navigate = useNavigate();
+  const outletCtx = useOutletContext();
+  const user = outletCtx?.user;
+  const canManage = user?.role === "admin" || user?.role === "super_admin";
   const [dbMothers, setDbMothers]       = useState([]);
   const [readings, setReadings]         = useState({});
   const [loading, setLoading]           = useState(true);
@@ -228,16 +232,18 @@ export default function StaffDashboard() {
                             <circle cx="12" cy="12" r="3"/>
                           </svg>
                         </button>
-                        <button
-                          className="sd-action-btn"
-                          title="Edit"
-                          onClick={() => {}}
-                        >
-                          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
-                            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
-                          </svg>
-                        </button>
+                        {canManage && (
+                          <button
+                            className="sd-action-btn"
+                            title="Edit"
+                            onClick={() => navigate("/dashboard/patients/" + row.id)}
+                          >
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                              <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+                              <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                            </svg>
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -303,57 +309,6 @@ const COUNTRY_CODES = [
   { code: "+44",  label: "GB +44"  },
 ];
 
-const COUNTY_SUBCOUNTIES = {
-  "Baringo":["Baringo Central","Baringo North","Baringo South","Eldama Ravine","Mogotio","Tiaty"],
-  "Bomet":["Bomet Central","Bomet East","Chepalungu","Konoin","Sotik"],
-  "Bungoma":["Bumula","Kabuchai","Kanduyi","Kimilili","Mt Elgon","Sirisia","Tongaren","Webuye East","Webuye West"],
-  "Busia":["Budalangi","Butula","Funyula","Nambale","Teso North","Teso South"],
-  "Elgeyo-Marakwet":["Keiyo North","Keiyo South","Marakwet East","Marakwet West"],
-  "Embu":["Embu East","Embu North","Embu West","Manyatta","Mbeere North","Mbeere South","Runyenjes"],
-  "Garissa":["Balambala","Dadaab","Fafi","Garissa Township","Hulugho","Ijara","Lagdera"],
-  "Homa Bay":["Homabay Town","Kabondo Kasipul","Karachuonyo","Kasipul","Mbita","Ndhiwa","Rachuonyo North","Rachuonyo South","Suba North","Suba South"],
-  "Isiolo":["Garbatulla","Isiolo","Merti"],
-  "Kajiado":["Kajiado Central","Kajiado East","Kajiado North","Kajiado South","Loitokitok"],
-  "Kakamega":["Butere","Ikolomani","Khwisero","Likuyani","Lugari","Lurambi","Malava","Matete","Mumias East","Mumias West","Navakholo","Shinyalu"],
-  "Kericho":["Ainamoi","Belgut","Bureti","Kipkelion East","Kipkelion West","Soin/Sigowet"],
-  "Kiambu":["Gatundu North","Gatundu South","Githunguri","Juja","Kabete","Kiambaa","Kiambu","Kikuyu","Lari","Limuru","Ruiru","Thika Town"],
-  "Kilifi":["Ganze","Kaloleni","Kilifi North","Kilifi South","Magarini","Malindi","Rabai"],
-  "Kirinyaga":["Gichugu","Kirinyaga Central","Mwea East","Mwea West","Ndia"],
-  "Kisii":["Bobasi","Bomachoge Borabu","Bomachoge Chache","Bonchari","Kitutu Chache North","Kitutu Chache South","Nyaribari Chache","Nyaribari Masaba","South Mugirango","West Mugirango"],
-  "Kisumu":["Kisumu Central","Kisumu East","Kisumu West","Muhoroni","Nyakach","Nyando","Seme"],
-  "Kitui":["Kitui Central","Kitui East","Kitui Rural","Kitui South","Kitui West","Mwingi Central","Mwingi North","Mwingi West"],
-  "Kwale":["Kinango","Lungalunga","Matuga","Msambweni"],
-  "Laikipia":["Laikipia East","Laikipia North","Laikipia West","Nanyuki","Nyahururu"],
-  "Lamu":["Lamu East","Lamu West"],
-  "Machakos":["Kathiani","Machakos Town","Masinga","Matungulu","Mavoko","Mwala","Yatta"],
-  "Makueni":["Kaiti","Kibwezi East","Kibwezi West","Kilome","Makueni","Mbooni"],
-  "Mandera":["Banissa","Lafey","Mandera East","Mandera North","Mandera South","Mandera West"],
-  "Marsabit":["Laisamis","Moyale","North Horr","Saku"],
-  "Meru":["Buuri","Igembe Central","Igembe North","Igembe South","Imenti North","Imenti South","Tigania East","Tigania West"],
-  "Migori":["Awendo","Kuria East","Kuria West","Mabera","Ntimaru","Nyatike","Rongo","Suna East","Suna West","Uriri"],
-  "Mombasa":["Changamwe","Jomvu","Kisauni","Likoni","Mvita","Nyali"],
-  "Murang'a":["Gatanga","Kahuro","Kandara","Kangema","Kigumo","Kiharu","Mathioya","Murang'a South"],
-  "Nairobi":["Dagoretti North","Dagoretti South","Embakasi Central","Embakasi East","Embakasi North","Embakasi South","Embakasi West","Githurai","Highridge","Kabete","Kamukunji","Kasarani","Kibra","Lang'ata","Makadara","Mathare","Njiru","Roysambu","Ruaraka","Starehe","Westlands"],
-  "Nakuru":["Bahati","Gilgil","Kuresoi North","Kuresoi South","Molo","Naivasha","Nakuru Town East","Nakuru Town West","Njoro","Rongai","Subukia"],
-  "Nandi":["Aldai","Chesumei","Emgwen","Mosop","Nandi Hills","Tindiret"],
-  "Narok":["Emurua Dikirr","Kilgoris","Narok East","Narok North","Narok South","Narok West"],
-  "Nyamira":["Borabu","Manga","Masaba North","Nyamira North","Nyamira South"],
-  "Nyandarua":["Kinangop","Kipipiri","Ndaragwa","Ol Kalou","Ol Joro Orok"],
-  "Nyeri":["Kieni East","Kieni West","Mathira East","Mathira West","Mukurweini","Nyeri Town","Tetu"],
-  "Samburu":["Samburu East","Samburu North","Samburu West"],
-  "Siaya":["Alego Usonga","Bondo","Gem","Rarieda","Ugenya","Ugunja"],
-  "Taita-Taveta":["Mwatate","Taveta","Voi","Wundanyi"],
-  "Tana River":["Bura","Galole","Garsen"],
-  "Tharaka-Nithi":["Chuka/Igambang'ombe","Maara","Tharaka North","Tharaka South"],
-  "Trans Nzoia":["Cherangany","Endebess","Kiminini","Kwanza","Saboti"],
-  "Turkana":["Loima","Turkana Central","Turkana East","Turkana North","Turkana South","Turkana West"],
-  "Uasin Gishu":["Ainabkoi","Kapseret","Kesses","Moiben","Soy","Turbo"],
-  "Vihiga":["Emuhaya","Hamisi","Luanda","Sabatia","Vihiga"],
-  "Wajir":["Eldas","Tarbaj","Wajir East","Wajir North","Wajir South","Wajir West"],
-  "West Pokot":["Kacheliba","Kapenguria","Pokot South","West Pokot"],
-};
-
-const KENYA_COUNTIES = Object.keys(COUNTY_SUBCOUNTIES).sort();
 const BLOOD_GROUPS   = ["A+","A-","B+","B-","AB+","AB-","O+","O-"];
 
 function AddMotherModal({ onClose, error, isSubmitting, onSubmit }) {

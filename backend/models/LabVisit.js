@@ -13,7 +13,7 @@ const labVisitSchema = new mongoose.Schema({
   mother:     { type: mongoose.Schema.Types.ObjectId, ref: 'Mother', required: true },
   visitDate:  { type: Date, default: Date.now },
   tests:      { type: [labTestResultSchema], default: [] },
-  notes:      { type: String },
+  notes:      { type: String, required: true },
   recordedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
 }, { timestamps: true });
 

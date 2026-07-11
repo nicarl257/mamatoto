@@ -245,7 +245,7 @@ export default function DashboardHome() {
             ) : (
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
-                  <Pie data={statusData} cx="50%" cy="45%" innerRadius={65} outerRadius={95} paddingAngle={3} dataKey="value">
+                  <Pie data={statusData} cx="50%" cy="48%" innerRadius="55%" outerRadius="80%" paddingAngle={3} dataKey="value">
                     {statusData.map((entry, i) => <Cell key={i} fill={entry.fill} />)}
                   </Pie>
                   <Legend iconType="circle" iconSize={9} wrapperStyle={{ fontSize: 12, paddingTop: 8 }} />

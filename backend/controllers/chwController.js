@@ -17,6 +17,19 @@ exports.createCHW = async (req, res) => {
   } catch (err) { res.status(400).json({ message: err.message }); }
 };
 
+exports.updateCHW = async (req, res) => {
+  try {
+    const chw = await CommunityHealthWorker.findById(req.params.id);
+    if (!chw) return res.status(404).json({ message: 'Community health worker not found' });
+    const allowed = ['name', 'nationalId', 'phone', 'county', 'subCounty'];
+    const update = {};
+    allowed.forEach((key) => { if (req.body[key] !== undefined) update[key] = req.body[key]; });
+    chw.set(update);
+    await chw.save();
+    res.json(chw);
+  } catch (err) { res.status(400).json({ message: err.message }); }
+};
+
 exports.deleteCHW = async (req, res) => {
   try {
     await CommunityHealthWorker.findByIdAndDelete(req.params.id);

@@ -1,11 +1,12 @@
 const express = require('express');
 const router = express.Router();
-const { getCHWs, createCHW, deleteCHW } = require('../controllers/chwController');
-const { protect } = require('../middleware/auth');
+const { getCHWs, createCHW, updateCHW, deleteCHW } = require('../controllers/chwController');
+const { protect, authorize } = require('../middleware/auth');
 
 router.use(protect);
-router.get('/',     getCHWs);
-router.post('/',    createCHW);
-router.delete('/:id', deleteCHW);
+router.get('/',       getCHWs);
+router.post('/',      createCHW);
+router.put('/:id',    authorize('admin', 'super_admin'), updateCHW);
+router.delete('/:id', authorize('admin', 'super_admin'), deleteCHW);
 
 module.exports = router;

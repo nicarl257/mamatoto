@@ -19,12 +19,14 @@ export const getMother = (id) => api.get(`/mothers/${id}`);
 export const createMother = (data) => api.post('/mothers', data);
 export const updateMother = (id, data) => api.put(`/mothers/${id}`, data);
 export const getReadings = (motherId, params) => api.get(`/health/${motherId}`, { params });
+export const getAllLabVisits = () => api.get('/labs');
 export const getLabVisits = (motherId) => api.get(`/labs/${motherId}`);
 export const createLabVisit = (data) => api.post('/labs', data);
 export const getLatestReading = (motherId) => api.get(`/health/${motherId}/latest`);
 export const ingestReading = (data) => api.post('/health', data);
 export const getCHWs = (params) => api.get('/chw', { params });
 export const createCHW = (data) => api.post('/chw', data);
+export const updateCHW = (id, data) => api.put(`/chw/${id}`, data);
 export const deleteCHW = (id) => api.delete(`/chw/${id}`);
 export const notifyMother = (id) => api.post(`/mothers/${id}/notify`);
 

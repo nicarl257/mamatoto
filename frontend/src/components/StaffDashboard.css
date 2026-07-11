@@ -400,7 +400,30 @@
 }
 
 .reg-field--error input,
-.reg-field--error select { border-color: #C0392B; }
+.reg-field--error select,
+.reg-field--error textarea { border-color: #C0392B; }
+
+.reg-field textarea {
+  padding: 9px 12px;
+  border: 1px solid #dde6ed;
+  border-radius: 7px;
+  font-size: 13.5px;
+  font-family: inherit;
+  color: #0D1F3C;
+  background: #f8fafc;
+  outline: none;
+  resize: vertical;
+  width: 100%;
+  box-sizing: border-box;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.reg-field textarea:focus {
+  border-color: #35b6ba;
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(53,182,186,0.12);
+}
+
+.reg-field--full { grid-column: 1 / -1; }
 
 .reg-prefixed {
   display: flex;
