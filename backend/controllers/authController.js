@@ -4,8 +4,13 @@ const User = require('../models/User');
 const generateToken = (id) =>
   jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: '7d' });
 
+// Public self-signup — restricted to frontline roles. Admin/super_admin accounts
+// are created separately by a super_admin, never chosen by the registrant.
+const SELF_SIGNUP_ROLES = ['nurse', 'doctor'];
+
 exports.register = async (req, res) => {
-  const { name, email, password, role } = req.body;
+  const { name, email, password } = req.body;
+  const role = SELF_SIGNUP_ROLES.includes(req.body.role) ? req.body.role : 'nurse';
   try {
     const exists = await User.findOne({ email });
     if (exists) return res.status(400).json({ message: 'Email already exists' });

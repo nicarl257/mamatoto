@@ -9,7 +9,7 @@ function getInitials(name = "") {
 }
 
 function getStatus(reading) {
-  if (!reading) return "monitor";
+  if (!reading) return "unmonitored";
   if (reading.alerts?.some((a) => a.severity === "high")) return "urgent";
   if (reading.alerts?.length) return "monitor";
   if (reading.heartRate > 100 || reading.bloodOxygen < 95 || reading.bodyTemperature >= 38 || reading.stressLevel >= 65)
@@ -17,8 +17,8 @@ function getStatus(reading) {
   return "stable";
 }
 
-const STATUS_LABELS = { stable: "Stable", monitor: "Monitor", urgent: "Urgent" };
-const RISK_MAP      = { stable: "Low", monitor: "Medium", urgent: "High" };
+const STATUS_LABELS = { unmonitored: "No Device Data", stable: "Stable", monitor: "Monitor", urgent: "Urgent" };
+const RISK_MAP      = { unmonitored: "Unknown", stable: "Low", monitor: "Medium", urgent: "High" };
 const PAGE_SIZE = 5;
 
 /* ─── main registry component ─── */

@@ -184,9 +184,10 @@
   font-weight: 700;
 }
 
-.sd-risk--low    { background: #eafaf1; color: #1A7A4A; }
-.sd-risk--medium { background: #fef5ea; color: #E67E22; }
-.sd-risk--high   { background: #fdecea; color: #C0392B; }
+.sd-risk--unknown { background: #eef1f4; color: #8aa2b0; }
+.sd-risk--low     { background: #eafaf1; color: #1A7A4A; }
+.sd-risk--medium  { background: #fef5ea; color: #E67E22; }
+.sd-risk--high    { background: #fdecea; color: #C0392B; }
 
 /* Status badge */
 .sd-status {
@@ -197,9 +198,10 @@
   font-weight: 700;
 }
 
-.sd-status--stable  { background: #eafaf1; color: #1A7A4A; }
-.sd-status--monitor { background: #fef5ea; color: #E67E22; }
-.sd-status--urgent  { background: #fdecea; color: #C0392B; }
+.sd-status--unmonitored { background: #eef1f4; color: #8aa2b0; }
+.sd-status--stable      { background: #eafaf1; color: #1A7A4A; }
+.sd-status--monitor     { background: #fef5ea; color: #E67E22; }
+.sd-status--urgent      { background: #fdecea; color: #C0392B; }
 
 /* Actions column */
 .sd-actions {

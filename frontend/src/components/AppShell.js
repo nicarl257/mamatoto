@@ -208,7 +208,7 @@ export default function AppShell({ apiStatus, socketStatus }) {
               <div className="shell__user-info">
                 <strong>{user?.name || 'User'}</strong>
                 <span className="shell__role-badge">
-                  {user?.role === 'super_admin' || user?.role === 'admin' ? 'Super Admin' : (user?.role?.replace(/_/g, ' ') || 'Staff')}
+                  {user?.role === 'super_admin' ? 'Super Admin' : (user?.role?.replace(/_/g, ' ') || 'Staff')}
                 </span>
               </div>
             </div>

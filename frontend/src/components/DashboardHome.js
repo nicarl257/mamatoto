@@ -9,7 +9,7 @@ import { getCHWs, getLatestReading, getMothers } from "../services/api";
 import "./DashboardHome.css";
 
 function getStatus(reading) {
-  if (!reading) return "monitor";
+  if (!reading) return "unmonitored";
   if (reading.alerts?.some((a) => a.severity === "high")) return "urgent";
   if (reading.alerts?.length) return "monitor";
   if (reading.heartRate > 100 || reading.bloodOxygen < 95 || reading.bodyTemperature >= 38) return "urgent";
@@ -36,8 +36,8 @@ function isDueSoon(dueDate) {
   return diffDays >= 0 && diffDays <= 28;
 }
 
-const STATUS_COLORS = { stable: "#1A7A4A", monitor: "#E67E22", urgent: "#C0392B" };
-const STATUS_LABELS = { stable: "Stable", monitor: "Monitor", urgent: "Urgent" };
+const STATUS_COLORS = { unmonitored: "#8aa2b0", stable: "#1A7A4A", monitor: "#E67E22", urgent: "#C0392B" };
+const STATUS_LABELS = { unmonitored: "No Device Data", stable: "Stable", monitor: "Monitor", urgent: "Urgent" };
 const TRIMESTER_COLORS = ["#35b6ba", "#2c5282", "#1a3a52"];
 
 function StatCard({ label, value, sub, accent, icon, onClick }) {
@@ -105,12 +105,13 @@ export default function DashboardHome() {
   }, [mothers]);
 
   const statusData = useMemo(() => {
-    const counts = { stable: 0, monitor: 0, urgent: 0 };
+    const counts = { unmonitored: 0, stable: 0, monitor: 0, urgent: 0 };
     mothers.forEach((m) => { counts[getStatus(readings[m._id || m.id])]++; });
     return [
-      { name: "Stable",  value: counts.stable,  fill: STATUS_COLORS.stable },
-      { name: "Monitor", value: counts.monitor, fill: STATUS_COLORS.monitor },
-      { name: "Urgent",  value: counts.urgent,  fill: STATUS_COLORS.urgent },
+      { name: "Stable",         value: counts.stable,      fill: STATUS_COLORS.stable },
+      { name: "Monitor",        value: counts.monitor,     fill: STATUS_COLORS.monitor },
+      { name: "Urgent",         value: counts.urgent,      fill: STATUS_COLORS.urgent },
+      { name: "No Device Data", value: counts.unmonitored, fill: STATUS_COLORS.unmonitored },
     ].filter((d) => d.value > 0);
   }, [mothers, readings]);
 

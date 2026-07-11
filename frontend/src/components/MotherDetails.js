@@ -1,11 +1,32 @@
 ﻿import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useOutletContext } from "react-router-dom";
 import { formatDistanceToNow } from "date-fns";
 import {
   AreaChart, Area, CartesianGrid, XAxis, YAxis, Tooltip, ResponsiveContainer,
 } from "recharts";
-import { getMother, getLatestReading, getReadings, notifyMother, updateMother } from "../services/api";
+import { getMother, getLatestReading, getReadings, getLabVisits, createLabVisit, notifyMother, updateMother } from "../services/api";
 import "./MotherDetails.css";
+
+const LAB_TEST_CATALOG = [
+  "Urine Protein (Dipstick)",
+  "Urine Protein/Creatinine Ratio",
+  "Hemoglobin",
+  "Platelet Count",
+  "ALT",
+  "AST",
+  "Serum Creatinine",
+  "Urea/BUN",
+  "Serum Uric Acid",
+  "Sodium",
+  "Potassium",
+  "Blood Glucose",
+  "PT",
+  "aPTT",
+  "Fibrinogen",
+  "Blood Group & Rh Factor",
+];
+
+const LAB_STATUSES = ["normal", "abnormal", "elevated", "low", "pending"];
 
 const BLOOD_GROUPS = ["A+","A-","B+","B-","AB+","AB-","O+","O-"];
 const COUNTRY_CODES = ["+254","+255","+256","+250","+251","+252","+253","+211","+20","+27","+1","+44"];
@@ -13,7 +34,7 @@ const COUNTY_SUBCOUNTIES = {"Baringo":["Baringo Central","Baringo North","Baring
 const KENYA_COUNTIES = Object.keys(COUNTY_SUBCOUNTIES).sort();
 
 function getStatus(reading) {
-  if (!reading) return "monitor";
+  if (!reading) return "unmonitored";
   if (reading.alerts?.some((a) => a.severity === "high")) return "urgent";
   if (reading.alerts?.length) return "monitor";
   if (reading.heartRate > 100 || reading.bloodOxygen < 95 || reading.bodyTemperature >= 38 || reading.stressLevel >= 65)
@@ -57,14 +78,14 @@ function stripCountryCode(phone) {
   return { code: "+254", digits: phone };
 }
 
-const STATUS_LABELS  = { stable: "Stable", monitor: "Monitor", urgent: "Urgent" };
-const RISK_MAP       = { stable: "Low", monitor: "Medium", urgent: "High" };
-const RISK_CSS       = { stable: "low", monitor: "medium", urgent: "high" };
+const STATUS_LABELS  = { unmonitored: "No Device Data", stable: "Stable", monitor: "Monitor", urgent: "Urgent" };
+const RISK_MAP       = { unmonitored: "Unknown", stable: "Low", monitor: "Medium", urgent: "High" };
+const RISK_CSS       = { unmonitored: "unknown", stable: "low", monitor: "medium", urgent: "high" };
 
 function buildAlerts(reading, mother) {
   const alerts = [];
   if (!reading) {
-    alerts.push({ tone: "monitor", title: "Awaiting first reading", detail: "No health data has been recorded yet." });
+    alerts.push({ tone: "unmonitored", title: "No device connected", detail: "No health data has been recorded yet." });
     return alerts;
   }
   const [sys, dia] = String(reading.bloodPressure || "").split("/").map(Number);
@@ -105,6 +126,7 @@ function generateClinicalNote(mother, reading, status) {
     (daysLeft !== null ? (daysLeft > 0 ? "Due in " + daysLeft + " day" + (daysLeft === 1 ? "" : "s") + "." : "Overdue by " + Math.abs(daysLeft) + " day" + (Math.abs(daysLeft) === 1 ? "" : "s") + ".") : "") +
     (status === "urgent" ? " Recommend: confirm readings manually, left lateral rest, repeat BP in 15 min, escalate to obstetric clinician." :
      status === "monitor" ? " Recommend: continue monitoring, encourage hydration and rest, recheck trending metrics next round." :
+     status === "unmonitored" ? " Recommend: connect a monitoring device to begin wearable vitals tracking." :
      " Continue routine care and scheduled antenatal visits.")
   );
 }
@@ -281,32 +303,165 @@ function EditMotherModal({ mother, onClose, onSaved }) {
   );
 }
 
+/* ───────────────────────── Add Lab Result Modal ───────────────────────────── */
+function AddLabVisitModal({ motherId, onClose, onSaved }) {
+  const [visitDate, setVisitDate] = useState(fmtDateInput(new Date()));
+  const [tests, setTests] = useState([{ name: "", result: "", normalRange: "", status: "pending" }]);
+  const [notes, setNotes] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [err, setErr] = useState("");
+
+  function updateTest(i, field, value) {
+    setTests((prev) => prev.map((t, idx) => (idx === i ? { ...t, [field]: value } : t)));
+  }
+  function addTestRow() {
+    setTests((prev) => [...prev, { name: "", result: "", normalRange: "", status: "pending" }]);
+  }
+  function removeTestRow(i) {
+    setTests((prev) => prev.filter((_, idx) => idx !== i));
+  }
+
+  async function handleSave(e) {
+    e.preventDefault();
+    setErr("");
+    const cleanTests = tests
+      .map((t) => ({ ...t, name: t.name.trim(), result: t.result.trim(), normalRange: t.normalRange.trim() }))
+      .filter((t) => t.name && t.result);
+    if (!cleanTests.length) {
+      setErr("Add at least one test with a name and result.");
+      return;
+    }
+
+    setSaving(true);
+    try {
+      await createLabVisit({ mother: motherId, visitDate, tests: cleanTests, notes: notes.trim() || undefined });
+      onSaved();
+    } catch (e2) {
+      setErr(e2?.response?.data?.message || "Failed to save lab visit.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="md-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="md-modal">
+        <div className="md-modal__head">
+          <h2>Add Lab Result</h2>
+          <button className="md-modal__close" onClick={onClose} type="button">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+            </svg>
+          </button>
+        </div>
+        <form className="md-modal__body" onSubmit={handleSave}>
+          {err && <p className="md-modal__error">{err}</p>}
+
+          <label className="md-edit-field">
+            <span>Visit Date</span>
+            <input type="date" value={visitDate} onChange={(e) => setVisitDate(e.target.value)} />
+          </label>
+
+          <datalist id="labTestCatalog">
+            {LAB_TEST_CATALOG.map((n) => <option key={n} value={n} />)}
+          </datalist>
+
+          <div className="md-lab-form-rows">
+            {tests.map((t, i) => (
+              <div key={i} className="md-lab-form-row">
+                <input
+                  className="md-lab-form-row__name"
+                  list="labTestCatalog"
+                  value={t.name}
+                  onChange={(e) => updateTest(i, "name", e.target.value)}
+                  placeholder="Test name"
+                />
+                <input
+                  className="md-lab-form-row__result"
+                  value={t.result}
+                  onChange={(e) => updateTest(i, "result", e.target.value)}
+                  placeholder="Result"
+                />
+                <input
+                  className="md-lab-form-row__range"
+                  value={t.normalRange}
+                  onChange={(e) => updateTest(i, "normalRange", e.target.value)}
+                  placeholder="Normal range"
+                />
+                <select
+                  className="md-lab-form-row__status"
+                  value={t.status}
+                  onChange={(e) => updateTest(i, "status", e.target.value)}
+                >
+                  {LAB_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
+                </select>
+                <button
+                  type="button"
+                  className="md-lab-form-row__remove"
+                  onClick={() => removeTestRow(i)}
+                  disabled={tests.length === 1}
+                  aria-label="Remove test"
+                >
+                  &times;
+                </button>
+              </div>
+            ))}
+          </div>
+
+          <button type="button" className="md-lab-form-add" onClick={addTestRow}>
+            + Add another test
+          </button>
+
+          <label className="md-edit-field md-edit-field--full">
+            <span>Notes (optional)</span>
+            <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Clinical notes for this visit" />
+          </label>
+
+          <div className="md-modal__actions">
+            <button type="button" className="md-modal__cancel" onClick={onClose} disabled={saving}>Cancel</button>
+            <button type="submit" className="md-modal__save" disabled={saving}>
+              {saving ? "Saving..." : "Save Visit"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
 /* ───────────────────────── Main page ───────────────────────────── */
 export default function MotherDetails() {
   const { id }   = useParams();
   const navigate = useNavigate();
+  const outletCtx = useOutletContext();
+  const user = outletCtx?.user;
+  const isSuperAdmin = user?.role === "super_admin";
 
-  const [mother,   setMother]   = useState(null);
-  const [reading,  setReading]  = useState(null);
-  const [history,  setHistory]  = useState([]);
-  const [loading,  setLoading]  = useState(true);
-  const [error,    setError]    = useState("");
-  const [notifySt, setNotifySt] = useState("");
-  const [editing,  setEditing]  = useState(false);
+  const [mother,    setMother]    = useState(null);
+  const [reading,   setReading]   = useState(null);
+  const [history,   setHistory]   = useState([]);
+  const [labVisits, setLabVisits] = useState([]);
+  const [loading,   setLoading]   = useState(true);
+  const [error,     setError]     = useState("");
+  const [notifySt,  setNotifySt]  = useState("");
+  const [editing,   setEditing]   = useState(false);
+  const [addingLab, setAddingLab] = useState(false);
 
   useEffect(() => {
     let mounted = true;
     async function load() {
       try {
-        const [mRes, rRes, hRes] = await Promise.all([
+        const [mRes, rRes, hRes, lRes] = await Promise.all([
           getMother(id),
           getLatestReading(id).catch(() => ({ data: null })),
           getReadings(id, { limit: 24 }).catch(() => ({ data: [] })),
+          getLabVisits(id).catch(() => ({ data: [] })),
         ]);
         if (!mounted) return;
         setMother(mRes.data);
         setReading(rRes.data);
         setHistory((hRes.data || []).slice().reverse());
+        setLabVisits(lRes.data || []);
       } catch (err) {
         if (mounted) setError(err?.response?.data?.message || "Unable to load mother profile.");
       } finally {
@@ -367,6 +522,8 @@ export default function MotherDetails() {
   const daysLeft   = getDaysUntilDue(mother.dueDate);
   const age        = mother.age || calcAge(mother.dateOfBirth);
   const clinicalNote = generateClinicalNote(mother, reading, status);
+  const labVisitTarget = (status === "monitor" || status === "urgent") ? 11 : 8;
+  const completedVisits = labVisits.length;
 
   const vitals = [
     {
@@ -431,6 +588,20 @@ export default function MotherDetails() {
             try {
               const fresh = await getMother(id);
               setMother(fresh.data);
+            } catch { /* keep existing state if refetch fails */ }
+          }}
+        />
+      )}
+
+      {addingLab && isSuperAdmin && (
+        <AddLabVisitModal
+          motherId={id}
+          onClose={() => setAddingLab(false)}
+          onSaved={async () => {
+            setAddingLab(false);
+            try {
+              const fresh = await getLabVisits(id);
+              setLabVisits(fresh.data || []);
             } catch { /* keep existing state if refetch fails */ }
           }}
         />
@@ -602,6 +773,70 @@ export default function MotherDetails() {
                 </div>
               ))}
             </div>
+          </div>
+
+          <div className="md-card">
+            <div className="md-card__head">
+              <h2 className="md-card__title">Laboratory Visits</h2>
+              <div className="md-lab-head-actions">
+                <span className={"md-card__badge " + (completedVisits > 0 ? "md-card__badge--synced" : "md-card__badge--pending")}>
+                  {completedVisits > 0 ? completedVisits + " logged" : "Awaiting Lab Data"}
+                </span>
+                {isSuperAdmin && (
+                  <button type="button" className="md-lab-add-btn" onClick={() => setAddingLab(true)}>
+                    + Add Result
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="md-lab-stats">
+              <div className="md-lab-stat">
+                <span className="md-lab-stat__value">{labVisitTarget}</span>
+                <span className="md-lab-stat__label">Recommended visits</span>
+              </div>
+              <div className="md-lab-stat">
+                <span className={"md-lab-stat__value" + (completedVisits === 0 ? " md-lab-stat__value--muted" : "")}>
+                  {completedVisits}
+                </span>
+                <span className="md-lab-stat__label">Completed</span>
+              </div>
+            </div>
+
+            <p className="md-lab-basis">
+              Based on <strong>{RISK_MAP[status]} preeclampsia risk</strong> — {labVisitTarget} visits recommended across the pregnancy.
+            </p>
+
+            <div className="md-lab-dots">
+              {Array.from({ length: labVisitTarget }).map((_, i) => (
+                <span key={i} className={"md-lab-dot" + (i < completedVisits ? " md-lab-dot--done" : "")} title={"Visit " + (i + 1)} />
+              ))}
+            </div>
+
+            {labVisits.length > 0 ? (
+              <div className="md-lab-visits">
+                {labVisits.map((v) => (
+                  <div key={v._id} className="md-lab-visit">
+                    <div className="md-lab-visit__date">
+                      {new Date(v.visitDate).toLocaleDateString("en-KE", { day: "numeric", month: "short", year: "numeric" })}
+                    </div>
+                    {v.tests.map((t, i) => (
+                      <div key={i} className="md-lab-test-row">
+                        <span className="md-lab-test-row__name">{t.name}</span>
+                        <span className="md-lab-test-row__result">
+                          {t.result}
+                          {t.normalRange ? <span className="md-lab-test-row__range"> · ref {t.normalRange}</span> : null}
+                        </span>
+                        <span className={"md-lab-test-row__flag md-lab-test-row__flag--" + t.status}>{t.status}</span>
+                      </div>
+                    ))}
+                    {v.notes && <p className="md-lab-visit__notes">{v.notes}</p>}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="md-lab-empty">No lab visits recorded yet. Results will appear here once tests are logged.</p>
+            )}
           </div>
 
           <div className="md-card">

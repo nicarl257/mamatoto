@@ -8,8 +8,20 @@ const connectDB = require('./config/db');
 const app = express();
 const server = http.createServer(app);
 
+// Allow localhost in dev AND the deployed frontend in production
+const allowedOrigins = [
+  'http://localhost:3000',
+  'http://localhost:5173',
+  process.env.CLIENT_URL,
+].filter(Boolean);
+
+const corsOrigin = (origin, cb) =>
+  !origin || allowedOrigins.includes('*') || allowedOrigins.includes(origin)
+    ? cb(null, true)
+    : cb(new Error('CORS: ' + origin));
+
 const io = new Server(server, {
-  cors: { origin: process.env.CLIENT_URL || 'http://localhost:3000', methods: ['GET', 'POST'] }
+  cors: { origin: corsOrigin, methods: ['GET', 'POST'] },
 });
 
 // Store io on app for use in controllers
@@ -17,7 +29,7 @@ app.set('io', io);
 
 connectDB();
 
-app.use(cors({ origin: process.env.CLIENT_URL || 'http://localhost:3000' }));
+app.use(cors({ origin: corsOrigin }));
 app.use(express.json());
 
 // Routes
@@ -25,6 +37,7 @@ app.use('/api/auth',    require('./routes/auth'));
 app.use('/api/health',  require('./routes/health'));
 app.use('/api/mothers', require('./routes/mothers'));
 app.use('/api/chw',     require('./routes/chw'));
+app.use('/api/labs',    require('./routes/labs'));
 
 // Socket.io: staff clients join a room per mother they're watching
 io.on('connection', (socket) => {

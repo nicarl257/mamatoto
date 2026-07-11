@@ -19,6 +19,8 @@ export const getMother = (id) => api.get(`/mothers/${id}`);
 export const createMother = (data) => api.post('/mothers', data);
 export const updateMother = (id, data) => api.put(`/mothers/${id}`, data);
 export const getReadings = (motherId, params) => api.get(`/health/${motherId}`, { params });
+export const getLabVisits = (motherId) => api.get(`/labs/${motherId}`);
+export const createLabVisit = (data) => api.post('/labs', data);
 export const getLatestReading = (motherId) => api.get(`/health/${motherId}/latest`);
 export const ingestReading = (data) => api.post('/health', data);
 export const getCHWs = (params) => api.get('/chw', { params });
