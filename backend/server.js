@@ -33,8 +33,12 @@ io.on('connection', (socket) => {
   socket.on('disconnect', () => console.log('Client disconnected:', socket.id));
 });
 
-// Health check
-app.get('/api/ping', (req, res) => res.json({ status: 'MamaToto Link API running ✓' }));
+// Health check — schemaFields lets us verify the deployed Mother model version
+app.get('/api/ping', (req, res) => {
+  const Mother = require('./models/Mother');
+  const schemaFields = Object.keys(Mother.schema.paths).filter((p) => !p.startsWith('_'));
+  res.json({ status: 'MamaToto Link API running ✓', schemaFields });
+});
 
 const PORT = process.env.PORT || 5000;
 server.listen(PORT, () => console.log(`MamaToto Link server running on port ${PORT}`));

@@ -4,7 +4,12 @@ let socket;
 
 export const connectSocket = () => {
   const SOCKET_URL = import.meta.env.VITE_API_URL || window.location.origin;
-  socket = io(SOCKET_URL, { path: '/socket.io', transports: ['websocket', 'polling'] });
+  socket = io(SOCKET_URL, {
+    path: '/socket.io',
+    transports: ['polling', 'websocket'],
+    reconnectionAttempts: 3,
+    timeout: 10000,
+  });
   return socket;
 };
 

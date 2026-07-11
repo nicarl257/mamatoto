@@ -21,6 +21,6 @@ const motherSchema = new mongoose.Schema({
   deviceId:       { type: String },
   isActive:       { type: Boolean, default: true },
   lastAlertNotifiedAt: { type: Date },
-}, { timestamps: true });
+}, { timestamps: true, strict: false });
 
 module.exports = mongoose.model('Mother', motherSchema);
