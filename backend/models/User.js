@@ -6,6 +6,11 @@ const userSchema = new mongoose.Schema({
   email: { type: String, required: true, unique: true },
   password: { type: String, required: true },
   role: { type: String, enum: ['nurse', 'doctor', 'admin', 'super_admin', 'patient'], default: 'nurse' },
+  facility: {
+    name:   { type: String, default: 'Kapsabet Referral Hospital' },
+    county: { type: String, default: 'Nandi' },
+    level:  { type: Number, enum: [3, 4, 5, 6], default: 5 },
+  },
 }, { timestamps: true });
 
 userSchema.pre('save', async function (next) {

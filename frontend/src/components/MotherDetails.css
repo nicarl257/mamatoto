@@ -608,6 +608,34 @@
 
 .md-copy-btn:hover { background: #f0f4f8; }
 
+.md-clinical-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.md-ai-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border: none;
+  border-radius: 7px;
+  background: linear-gradient(135deg, #7c5cbf 0%, #35b6ba 100%);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+  transition: opacity 0.15s;
+}
+.md-ai-btn:hover:not(:disabled) { opacity: 0.9; }
+.md-ai-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+.md-card__badge--template {
+  color: #8aa2b0;
+  background: #eef1f4;
+}
+
 /* Laboratory visits */
 .md-card__badge--pending {
   color: #b4780f;
@@ -842,6 +870,13 @@
   transition: all 0.15s;
 }
 .md-lab-form-add:hover { border-color: #35b6ba; color: #1a9ea3; background: #f0fafa; }
+
+.md-lab-form-hint {
+  font-size: 11.5px;
+  color: #8aa2b0;
+  font-style: italic;
+  margin: 0;
+}
 
 .md-modal__body textarea {
   padding: 9px 12px;

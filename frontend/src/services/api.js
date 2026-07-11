@@ -14,6 +14,7 @@ export const register = (name, email, password, role) =>
   api.post('/auth/register', { name, email, password, role });
 export const login = (email, password) => api.post('/auth/login', { email, password });
 export const getCurrentUser = () => api.get('/auth/me');
+export const updateFacility = (data) => api.put('/auth/facility', data);
 export const getMothers = () => api.get('/mothers');
 export const getMother = (id) => api.get(`/mothers/${id}`);
 export const createMother = (data) => api.post('/mothers', data);
@@ -22,6 +23,7 @@ export const getReadings = (motherId, params) => api.get(`/health/${motherId}`, 
 export const getAllLabVisits = () => api.get('/labs');
 export const getLabVisits = (motherId) => api.get(`/labs/${motherId}`);
 export const createLabVisit = (data) => api.post('/labs', data);
+export const getAiClinicalSummary = (id, status) => api.post(`/mothers/${id}/clinical-summary`, { status });
 export const getLatestReading = (motherId) => api.get(`/health/${motherId}/latest`);
 export const ingestReading = (data) => api.post('/health', data);
 export const getCHWs = (params) => api.get('/chw', { params });

@@ -1,22 +1,24 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useOutletContext } from "react-router-dom";
 import { createLabVisit, getAllLabVisits, getMothers } from "../services/api";
-import { LAB_TEST_CATALOG, LAB_STATUSES } from "../data/labTests";
+import { LAB_TEST_CATALOG, LAB_STATUSES, evaluateLabResult } from "../data/labTests";
 import "./StaffDashboard.css";
 import "./MotherDetails.css";
 import "./Laboratory.css";
 
 const PAGE_SIZE = 8;
 
+// Any test outside its normal range — abnormal, elevated, or low — is
+// treated as equally urgent here. Direction (elevated vs low) still shows
+// on the individual test row; this is just the one-badge visit summary.
 function getVisitFlag(tests) {
   if (!tests || !tests.length) return "pending";
-  if (tests.some((t) => t.status === "abnormal")) return "abnormal";
-  if (tests.some((t) => t.status === "elevated" || t.status === "low")) return "attention";
+  if (tests.some((t) => t.status === "abnormal" || t.status === "elevated" || t.status === "low")) return "abnormal";
   if (tests.some((t) => t.status === "pending")) return "pending";
   return "normal";
 }
 
-const FLAG_LABELS = { normal: "Normal", attention: "Attention", abnormal: "Abnormal", pending: "Pending" };
+const FLAG_LABELS = { normal: "Normal", abnormal: "Abnormal", pending: "Pending" };
 
 function summarizeTests(tests) {
   if (!tests || !tests.length) return "No tests recorded";
@@ -302,7 +304,15 @@ function LogLabVisitModal({ mothers, onClose, error, isSubmitting, onSubmit }) {
   }
 
   function updateTest(i, field, value) {
-    setTests((prev) => prev.map((t, idx) => (idx === i ? { ...t, [field]: value } : t)));
+    setTests((prev) => prev.map((t, idx) => {
+      if (idx !== i) return t;
+      const next = { ...t, [field]: value };
+      if (field === "name" || field === "result") {
+        const suggestion = evaluateLabResult(next.name, next.result);
+        if (suggestion) Object.assign(next, suggestion);
+      }
+      return next;
+    }));
   }
   function addTestRow() {
     setTests((prev) => [...prev, { name: "", result: "", normalRange: "", status: "pending" }]);
@@ -436,6 +446,10 @@ function LogLabVisitModal({ mothers, onClose, error, isSubmitting, onSubmit }) {
           <button type="button" className="md-lab-form-add" onClick={addTestRow}>
             + Add another test
           </button>
+
+          <p className="md-lab-form-hint">
+            Normal range and status are suggested automatically from standard reference values for known tests — adjust them if needed.
+          </p>
 
           <label className={"reg-field reg-field--full lab-notes-field" + (showErrors && !notes.trim() ? " reg-field--error" : "")}>
             <span>Notes <em>*</em></span>

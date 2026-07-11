@@ -13,7 +13,6 @@
 }
 
 .lab-flag--normal    { background: #eafaf1; color: #1A7A4A; }
-.lab-flag--attention  { background: #fef5ea; color: #E67E22; }
 .lab-flag--abnormal  { background: #fdecea; color: #C0392B; }
 .lab-flag--pending   { background: #eef1f4; color: #8aa2b0; }
 

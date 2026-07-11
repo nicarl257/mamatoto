@@ -4,8 +4,8 @@ import { formatDistanceToNow } from "date-fns";
 import {
   AreaChart, Area, CartesianGrid, XAxis, YAxis, Tooltip, ResponsiveContainer,
 } from "recharts";
-import { getMother, getLatestReading, getReadings, getLabVisits, createLabVisit, notifyMother, updateMother } from "../services/api";
-import { LAB_TEST_CATALOG, LAB_STATUSES } from "../data/labTests";
+import { getMother, getLatestReading, getReadings, getLabVisits, createLabVisit, getAiClinicalSummary, notifyMother, updateMother } from "../services/api";
+import { LAB_TEST_CATALOG, LAB_STATUSES, evaluateLabResult } from "../data/labTests";
 import "./MotherDetails.css";
 
 const BLOOD_GROUPS = ["A+","A-","B+","B-","AB+","AB-","O+","O-"];
@@ -292,7 +292,15 @@ function AddLabVisitModal({ motherId, onClose, onSaved }) {
   const [err, setErr] = useState("");
 
   function updateTest(i, field, value) {
-    setTests((prev) => prev.map((t, idx) => (idx === i ? { ...t, [field]: value } : t)));
+    setTests((prev) => prev.map((t, idx) => {
+      if (idx !== i) return t;
+      const next = { ...t, [field]: value };
+      if (field === "name" || field === "result") {
+        const suggestion = evaluateLabResult(next.name, next.result);
+        if (suggestion) Object.assign(next, suggestion);
+      }
+      return next;
+    }));
   }
   function addTestRow() {
     setTests((prev) => [...prev, { name: "", result: "", normalRange: "", status: "pending" }]);
@@ -396,6 +404,10 @@ function AddLabVisitModal({ motherId, onClose, onSaved }) {
             + Add another test
           </button>
 
+          <p className="md-lab-form-hint">
+            Normal range and status are suggested automatically from standard reference values for known tests — adjust them if needed.
+          </p>
+
           <label className="md-edit-field md-edit-field--full">
             <span>Notes *</span>
             <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Clinical notes for this visit" required />
@@ -431,6 +443,9 @@ export default function MotherDetails() {
   const [notifySt,  setNotifySt]  = useState("");
   const [editing,   setEditing]   = useState(false);
   const [addingLab, setAddingLab] = useState(false);
+  const [aiSummary, setAiSummary] = useState("");
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError,   setAiError]   = useState("");
 
   useEffect(() => {
     let mounted = true;
@@ -479,6 +494,19 @@ export default function MotherDetails() {
       setNotifySt("Failed to send");
     } finally {
       setTimeout(() => setNotifySt(""), 4000);
+    }
+  }
+
+  async function handleGenerateAiSummary() {
+    setAiLoading(true);
+    setAiError("");
+    try {
+      const res = await getAiClinicalSummary(id, status);
+      setAiSummary(res.data.summary);
+    } catch (e) {
+      setAiError(e?.response?.data?.message || "Failed to generate AI summary.");
+    } finally {
+      setAiLoading(false);
     }
   }
 
@@ -833,11 +861,20 @@ export default function MotherDetails() {
           <div className="md-card">
             <div className="md-card__head">
               <h2 className="md-card__title">Clinical Summary</h2>
+              <span className={"md-card__badge " + (aiSummary ? "md-card__badge--synced" : "md-card__badge--template")}>
+                {aiSummary ? "AI-Generated" : "Template"}
+              </span>
             </div>
-            <p className="md-clinical-note">{clinicalNote}</p>
-            <button className="md-copy-btn" onClick={() => navigator.clipboard?.writeText(clinicalNote)}>
-              Copy to clipboard
-            </button>
+            <p className="md-clinical-note">{aiSummary || clinicalNote}</p>
+            {aiError && <p className="md-modal__error">{aiError}</p>}
+            <div className="md-clinical-actions">
+              <button className="md-copy-btn" onClick={() => navigator.clipboard?.writeText(aiSummary || clinicalNote)}>
+                Copy to clipboard
+              </button>
+              <button className="md-ai-btn" onClick={handleGenerateAiSummary} disabled={aiLoading}>
+                {aiLoading ? "Generating…" : aiSummary ? "Regenerate with AI" : "Generate with AI"}
+              </button>
+            </div>
           </div>
 
         </div>

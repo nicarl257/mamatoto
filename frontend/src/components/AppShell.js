@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Outlet, NavLink, useNavigate } from 'react-router-dom';
-import { getCurrentUser } from '../services/api';
+import { getCurrentUser, updateFacility } from '../services/api';
+import { KENYA_HOSPITALS, DEFAULT_FACILITY, HOSPITAL_LEVELS } from '../data/kenyaHospitals';
 import './AppShell.css';
 
 function IconDashboard() {
@@ -69,6 +70,14 @@ function IconBell() {
     </svg>
   );
 }
+function IconEdit() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+      <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+    </svg>
+  );
+}
 
 const NAV = [
   { to: '/dashboard',                  end: true, label: 'Dashboard',         icon: <IconDashboard /> },
@@ -92,6 +101,7 @@ function useLiveClock() {
 export default function AppShell({ apiStatus, socketStatus }) {
   const navigate = useNavigate();
   const [user, setUser] = useState(null);
+  const [showFacilityModal, setShowFacilityModal] = useState(false);
   const now = useLiveClock();
 
   useEffect(() => {
@@ -110,6 +120,8 @@ export default function AppShell({ apiStatus, socketStatus }) {
     : 'U';
 
   const isOnline = apiStatus && apiStatus.toLowerCase().includes('running');
+  const isSuperAdmin = user?.role === 'super_admin';
+  const facility = user?.facility?.name ? user.facility : DEFAULT_FACILITY;
 
   return (
     <div className="shell">
@@ -172,8 +184,25 @@ export default function AppShell({ apiStatus, socketStatus }) {
         {/* ── Header ── */}
         <header className="shell__header">
           <div className="shell__header-left">
-            <span className="shell__facility">Kapsabet Referral Hospital</span>
-            <span className="shell__facility-sub">Facility · Nandi County</span>
+            {isSuperAdmin ? (
+              <button
+                type="button"
+                className="shell__facility-btn"
+                onClick={() => setShowFacilityModal(true)}
+                title="Change facility"
+              >
+                <span className="shell__facility-text">
+                  <span className="shell__facility">{facility.name}</span>
+                  <span className="shell__facility-sub">Facility · {facility.county} County</span>
+                </span>
+                <IconEdit />
+              </button>
+            ) : (
+              <div>
+                <span className="shell__facility">{facility.name}</span>
+                <span className="shell__facility-sub">Facility · {facility.county} County</span>
+              </div>
+            )}
           </div>
 
           <div className="shell__header-center">
@@ -229,6 +258,141 @@ export default function AppShell({ apiStatus, socketStatus }) {
         <main className="shell__main">
           <Outlet context={{ user, apiStatus, socketStatus }} />
         </main>
+      </div>
+
+      {showFacilityModal && (
+        <FacilityModal
+          current={facility}
+          onClose={() => setShowFacilityModal(false)}
+          onSaved={(newFacility) => {
+            setUser((prev) => (prev ? { ...prev, facility: newFacility } : prev));
+            setShowFacilityModal(false);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+/* ════════════════ FacilityModal ════════════════ */
+
+function FacilityModal({ current, onClose, onSaved }) {
+  const [query, setQuery]           = useState('');
+  const [customName, setCustomName] = useState('');
+  const [customCounty, setCustomCounty] = useState('');
+  const [customLevel, setCustomLevel] = useState('5');
+  const [useCustom, setUseCustom]   = useState(false);
+  const [saving, setSaving]         = useState(false);
+  const [error, setError]           = useState('');
+
+  const matches = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const pool = q
+      ? KENYA_HOSPITALS.filter((h) => h.name.toLowerCase().includes(q) || h.county.toLowerCase().includes(q))
+      : KENYA_HOSPITALS;
+    return pool.slice(0, 40);
+  }, [query]);
+
+  async function handlePick(hospital) {
+    setSaving(true);
+    setError('');
+    try {
+      const res = await updateFacility({ name: hospital.name, county: hospital.county, level: hospital.level });
+      onSaved(res.data.facility);
+    } catch (err) {
+      setError(err?.response?.data?.message || 'Failed to update facility.');
+      setSaving(false);
+    }
+  }
+
+  async function handleCustomSave(e) {
+    e.preventDefault();
+    if (!customName.trim()) return;
+    setSaving(true);
+    setError('');
+    try {
+      const res = await updateFacility({ name: customName.trim(), county: customCounty.trim(), level: Number(customLevel) });
+      onSaved(res.data.facility);
+    } catch (err) {
+      setError(err?.response?.data?.message || 'Failed to update facility.');
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="facility-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="facility-modal">
+        <div className="facility-modal__head">
+          <div>
+            <h2>Change Facility</h2>
+            <p>Sets the facility name shown in the header. Currently: {current.name}</p>
+          </div>
+          <button type="button" className="facility-modal__close" onClick={onClose}>&#x2715;</button>
+        </div>
+
+        {!useCustom ? (
+          <div className="facility-modal__body">
+            <input
+              type="text"
+              className="facility-search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search hospital by name or county..."
+              autoFocus
+            />
+            <div className="facility-list">
+              {matches.length === 0 ? (
+                <div className="facility-list__empty">No matches for "{query}"</div>
+              ) : (
+                matches.map((h) => (
+                  <button
+                    type="button"
+                    key={h.name}
+                    className="facility-option"
+                    disabled={saving}
+                    onClick={() => handlePick(h)}
+                  >
+                    <div>
+                      <strong>{h.name}</strong>
+                      <span>{h.county} County</span>
+                    </div>
+                    <span className="facility-option__level">Level {h.level}</span>
+                  </button>
+                ))
+              )}
+            </div>
+            <button type="button" className="facility-custom-toggle" onClick={() => setUseCustom(true)}>
+              Not listed? Enter a facility manually
+            </button>
+          </div>
+        ) : (
+          <form className="facility-modal__body" onSubmit={handleCustomSave}>
+            <label className="facility-field">
+              <span>Facility Name</span>
+              <input type="text" value={customName} onChange={(e) => setCustomName(e.target.value)} placeholder="e.g. Nyahururu County Referral Hospital" />
+            </label>
+            <label className="facility-field">
+              <span>County</span>
+              <input type="text" value={customCounty} onChange={(e) => setCustomCounty(e.target.value)} placeholder="e.g. Laikipia" />
+            </label>
+            <label className="facility-field">
+              <span>Hospital Level</span>
+              <select value={customLevel} onChange={(e) => setCustomLevel(e.target.value)}>
+                {HOSPITAL_LEVELS.map((lvl) => (
+                  <option key={lvl} value={lvl}>Level {lvl}</option>
+                ))}
+              </select>
+            </label>
+            <div className="facility-modal__actions">
+              <button type="button" onClick={() => setUseCustom(false)} disabled={saving}>Back to search</button>
+              <button type="submit" className="facility-save" disabled={saving || !customName.trim()}>
+                {saving ? 'Saving...' : 'Save'}
+              </button>
+            </div>
+          </form>
+        )}
+
+        {error && <p className="facility-error" role="alert">{error}</p>}
       </div>
     </div>
   );
