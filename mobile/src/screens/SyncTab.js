@@ -49,7 +49,7 @@ export default function SyncTab() {
   async function saveDevice() {
     const num = deviceInput.trim().toUpperCase();
     if (!num) {
-      Alert.alert('Device number', 'Please enter your Oraimo device number (e.g. ORA-NS-3)');
+      Alert.alert('Device number', 'Please enter your MamaToto Link device number (e.g. MTL-NS-3)');
       return;
     }
     await AsyncStorage.setItem(DEVICE_KEY, num);
@@ -155,11 +155,11 @@ export default function SyncTab() {
         <View style={s.setupBox}>
           <Text style={s.setupTitle}>Set up your watch</Text>
           <Text style={s.setupSub}>
-            Enter your Oraimo device ID. You can find it in OHealth → Profile → Device.
+            Enter your MamaToto Link device ID. You can find it on the label of your device.
           </Text>
           <TextInput
             style={s.deviceInput}
-            placeholder="e.g. ORA-NS-3"
+            placeholder="e.g. MTL-NS-3"
             placeholderTextColor="#94a3b8"
             autoCapitalize="characters"
             value={deviceInput}

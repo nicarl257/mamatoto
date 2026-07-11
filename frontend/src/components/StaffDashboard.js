@@ -1,981 +1,389 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { formatDistanceToNow } from 'date-fns';
-import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
-import { createMother, getCurrentUser, getLatestReading, getMothers, getReadings } from '../services/api';
-import { offAlert, offNewReading, onAlert, onNewReading, watchMother } from '../services/socket';
-import { useOraimoWatch } from '../services/bluetooth';
+﻿import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { createMother, getCHWs, getLatestReading, getMothers } from "../services/api";
+import "./StaffDashboard.css";
 
-// Your custom icon component customized for the layout size
-function CaduceusIcon({ size = 38 }) {
-  return (
-    <div
-      style={{
-        width: size,
-        height: size,
-        borderRadius: '0.5rem',
-        background: '#ffffff',
-        display: 'grid',
-        placeItems: 'center',
-        flexShrink: 0,
-        boxShadow: '0 4px 12px rgba(23, 139, 143, 0.15)',
-      }}
-    >
-      <svg
-        width={size * 0.72}
-        height={size * 0.72}
-        viewBox="0 0 100 100"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-        aria-label="HMIS curved medical cross logo"
-      >
-        {/* Top-Left / Main Upper Segment */}
-        <path
-          d="M 38 12 
-             C 38 10, 42 10, 46 10 
-             L 54 10 
-             C 58 10, 62 10, 62 14
-             L 62 38
-             C 62 48, 54 54, 42 57
-             C 28 60, 16 60, 10 59
-             C 10 55, 10 47, 10 44
-             C 10 40, 12 38, 16 38
-             L 38 38
-             Z"
-          fill="#4493f8" 
-        />
-
-        {/* Bottom-Right Segment */}
-        <path
-          d="M 44 60
-             C 56 57, 64 52, 64 42
-             L 64 38
-             C 64 38, 76 38, 84 38
-             C 88 38, 90 40, 90 44
-             L 90 56
-             C 90 60, 88 62, 84 62
-             L 62 62
-             C 62 62, 62 76, 62 84
-             C 62 88, 60 90, 56 90
-             L 44 90
-             C 40 90, 38 88, 38 84
-             L 38 64
-             C 39 63, 41 61, 44 60
-             Z"
-          fill="#1f5fc4" 
-        />
-      </svg>
-    </div>
-  );
+/* ─── helpers ─── */
+function getInitials(name = "") {
+  return name.trim().split(/\s+/).map((p) => p[0]).join("").slice(0, 2).toUpperCase();
 }
 
-const statusLabels = {
-  stable: 'Stable',
-  monitor: 'Monitor',
-  urgent: 'Urgent',
-};
-
-const chartTimes = ['10:00', '10:05', '10:10', '10:15', '10:20', '10:25', '10:30', '10:35', '10:40', '10:45', '10:50', '10:55'];
-
-const avatarTones = ['mint', 'sky', 'cream', 'rose', 'lavender', 'blush'];
-
-function getInitials(name = 'Patient') {
-  return name
-    .trim()
-    .split(/\s+/)
-    .map((part) => part[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase();
+function getStatus(reading) {
+  if (!reading) return "monitor";
+  if (reading.alerts?.some((a) => a.severity === "high")) return "urgent";
+  if (reading.alerts?.length) return "monitor";
+  if (reading.heartRate > 100 || reading.bloodOxygen < 95 || reading.bodyTemperature >= 38 || reading.stressLevel >= 65)
+    return "urgent";
+  return "stable";
 }
 
-function formatLastSync(timestamp) {
-  if (!timestamp) return 'No reading yet';
-  try {
-    return `${formatDistanceToNow(new Date(timestamp), { addSuffix: true })}`;
-  } catch {
-    return 'No reading yet';
-  }
-}
+const STATUS_LABELS = { stable: "Stable", monitor: "Monitor", urgent: "Urgent" };
+const RISK_MAP      = { stable: "Low", monitor: "Medium", urgent: "High" };
+const PAGE_SIZE = 5;
 
-function weeksUntilDue(dueDate, weekOfPregnancy) {
-  if (dueDate) {
-    const diffMs = new Date(dueDate).getTime() - Date.now();
-    return Math.max(0, Math.ceil(diffMs / (1000 * 60 * 60 * 24 * 7)));
-  }
-  if (Number.isFinite(Number(weekOfPregnancy))) {
-    return Math.max(0, 40 - Number(weekOfPregnancy));
-  }
-  return 0;
-}
-
-function getStatusFromReading(reading) {
-  if (!reading) return 'monitor';
-  if (reading.alerts?.some((alert) => alert.severity === 'high')) return 'urgent';
-  if (reading.alerts?.length) return 'monitor';
-  if (reading.heartRate > 100 || reading.bloodOxygen < 95 || reading.bodyTemperature >= 38 || reading.stressLevel >= 65) {
-    return 'urgent';
-  }
-  return 'stable';
-}
-
-function normalizeMother(mother, latestReading, index = 0) {
-  const week = mother.weekOfPregnancy ?? mother.week ?? 0;
-  const timestamp = latestReading?.timestamp || latestReading?.createdAt;
-  const heartRate = latestReading?.heartRate ?? 0;
-
-  return {
-    id: mother._id || mother.id,
-    name: mother.name || 'Unnamed mother',
-    initials: getInitials(mother.name),
-    week,
-    age: mother.age ?? '?',
-    bp: latestReading?.bloodPressure || mother.bloodPressure || '--/--',
-    heartRate,
-    spo2: latestReading?.bloodOxygen ?? 0,
-    temperature: latestReading?.bodyTemperature ?? 0,
-    stress: latestReading?.stressLevel ?? 0,
-    steps: latestReading?.steps ?? 0,
-    stepGoal: mother.stepGoal || 5000,
-    sleep: latestReading?.sleepHours ?? 0,
-    dueInWeeks: weeksUntilDue(mother.dueDate, week),
-    lastSync: formatLastSync(timestamp),
-    deviceId: mother.deviceId || 'No device assigned',
-    status: getStatusFromReading(latestReading),
-    location: mother.location || mother.phoneNumber || 'No ward recorded',
-    avatarTone: avatarTones[index % avatarTones.length],
-    latestReading,
-  };
-}
-
-function readingToChartPoint(reading, index) {
-  const date = reading.timestamp ? new Date(reading.timestamp) : null;
-  const time = date && !Number.isNaN(date.getTime())
-    ? date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    : chartTimes[index] || `${index + 1}`;
-
-  return {
-    time,
-    heartRate: reading.heartRate ?? 0,
-  };
-}
-
-function buildAlerts(mother) {
-  const alerts = [];
-  const [systolic, diastolic] = String(mother.bp || '').split('/').map(Number);
-
-  if (systolic >= 140 || diastolic >= 90) {
-    alerts.push({
-      tone: 'urgent',
-      title: 'Elevated blood pressure',
-      detail: `${mother.bp} is above the pregnancy-safe review threshold.`,
-    });
-  }
-
-  if (mother.spo2 < 95) {
-    alerts.push({
-      tone: 'urgent',
-      title: 'Low oxygen saturation',
-      detail: `${mother.spo2}% SpO2 needs immediate confirmation and assessment.`,
-    });
-  }
-
-  if (mother.temperature >= 38) {
-    alerts.push({
-      tone: 'urgent',
-      title: 'Fever range temperature',
-      detail: `${mother.temperature.toFixed(1)}C may indicate infection risk.`,
-    });
-  }
-
-  if (mother.heartRate > 100) {
-    alerts.push({
-      tone: mother.status === 'urgent' ? 'urgent' : 'monitor',
-      title: 'Tachycardia watch',
-      detail: `${mother.heartRate} bpm is trending above the target band.`,
-    });
-  }
-
-  if (mother.stress >= 65) {
-    alerts.push({
-      tone: 'monitor',
-      title: 'Stress index rising',
-      detail: `Stress score ${mother.stress}/100. Consider guided rest and follow-up.`,
-    });
-  }
-
-  if (mother.latestReading?.alerts?.length) {
-    mother.latestReading.alerts.forEach((alert) => {
-      alerts.push({
-        tone: alert.severity === 'high' ? 'urgent' : 'monitor',
-        title: alert.type?.replace(/_/g, ' ').toLowerCase() || 'Device alert',
-        detail: alert.message || 'Review the latest device reading.',
-      });
-    });
-  }
-
-  if (!mother.latestReading) {
-    alerts.push({
-      tone: 'monitor',
-      title: 'Waiting for first device reading',
-      detail: 'No health reading has been recorded for this mother yet.',
-    });
-  } else if (!alerts.length) {
-    alerts.push({
-      tone: 'stable',
-      title: 'No active threshold alerts',
-      detail: 'Vitals are within current pregnancy monitoring bands.',
-    });
-  }
-
-  return alerts;
-}
-
-function pregnancyTermLabel(week) {
-  const w = Number(week);
-  if (!w) return null;
-  if (w < 37) return 'Preterm';
-  if (w < 39) return 'Early Term';
-  if (w < 41) return 'Full Term';
-  if (w === 41) return 'Late Term';
-  return 'Post-term';
-}
-
-function maternalAgeLabel(age) {
-  const a = Number(age);
-  if (!a) return null;
-  if (a < 20) return 'Adolescent Pregnancy';
-  if (a <= 34) return 'Optimal Fertility Window';
-  if (a <= 44) return 'Advanced Maternal Age (AMA)';
-  if (a <= 49) return 'Very Advanced Maternal Age (VAMA)';
-  return 'Extreme Maternal Age';
-}
-
-function maternalAgeRisk(age) {
-  const a = Number(age);
-  if (!a) return '';
-  if (a < 20) return 'Higher risks of preeclampsia, low birth weight, and preterm labor.';
-  if (a <= 34) return 'Lowest risk profile for genetic issues and pregnancy complications.';
-  if (a <= 44) return 'Gradual decline in egg quality, higher miscarriage rates, and increased screening recommended.';
-  if (a <= 49) return 'Natural conception is rare; higher rates of gestational diabetes and high blood pressure.';
-  return 'Almost always requires donor eggs; requires strict cardiovascular and health clearances.';
-}
-
-function getReadingState(metric, value) {
-  if (metric === 'bp') {
-    const str = String(value || '');
-    const [sys, dia] = str.split('/').map(Number);
-    if (!sys || isNaN(sys) || str === '--/--') return 'No reading';
-    if (sys >= 140 || dia >= 90) return 'High';
-    if (sys < 90 || dia < 60) return 'Low';
-    return 'Normal';
-  }
-  if (!Number.isFinite(value) || value <= 0) return 'No reading';
-
-  const ranges = {
-    heartRate: value > 100 ? 'High' : value < 60 ? 'Low' : 'Normal',
-    spo2: value < 95 ? 'Below range' : 'Normal',
-    stress: value >= 65 ? 'High' : value >= 50 ? 'Watch' : 'Calm',
-  };
-
-  return ranges[metric] ?? 'Normal';
-}
-
-function StaffDashboard({ apiStatus, socketStatus }) {
+/* ─── main registry component ─── */
+export default function StaffDashboard() {
   const navigate = useNavigate();
-  const [selectedId, setSelectedId] = useState('');
-  const [chatMode, setChatMode] = useState('advice');
-  const [dbMothers, setDbMothers] = useState([]);
-  const [latestReadings, setLatestReadings] = useState({});
-  const [selectedReadings, setSelectedReadings] = useState([]);
-  const [nurse, setNurse] = useState({ name: 'Care team' });
-  const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
-  const [showAddMother, setShowAddMother] = useState(false);
-  const [isCreatingMother, setIsCreatingMother] = useState(false);
-  const [createError, setCreateError] = useState('');
-
-  const watch = useOraimoWatch(selectedId);
-  const [livePoints, setLivePoints] = useState([]);
-
-  // Reset live chart when patient switches
-  useEffect(() => { setLivePoints([]); }, [selectedId]);
-
-  // Push each new HR reading from the watch straight into the chart
-  useEffect(() => {
-    const hr = watch.liveVitals?.heartRate;
-    if (!hr) return;
-    const now = new Date();
-    setLivePoints((prev) => [
-      ...prev.slice(-49),
-      { time: now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }), heartRate: hr },
-    ]);
-  }, [watch.liveVitals]);
-
-  // Re-fetch reading from backend each time the watch syncs successfully
-  useEffect(() => {
-    if (!watch.lastSync || !selectedId) return;
-    getLatestReading(selectedId)
-      .then((res) => setLatestReadings((prev) => ({ ...prev, [selectedId]: res.data })))
-      .catch(() => {});
-  }, [watch.lastSync, selectedId]);
+  const [dbMothers, setDbMothers]       = useState([]);
+  const [readings, setReadings]         = useState({});
+  const [loading, setLoading]           = useState(true);
+  const [loadError, setLoadError]       = useState("");
+  const [search, setSearch]             = useState("");
+  const [page, setPage]                 = useState(1);
+  const [showAdd, setShowAdd]           = useState(false);
+  const [isCreating, setIsCreating]     = useState(false);
+  const [createError, setCreateError]   = useState("");
 
   useEffect(() => {
-    let isMounted = true;
-
-    async function loadDashboard() {
-      setIsLoading(true);
-      setLoadError('');
-
+    let mounted = true;
+    async function load() {
       try {
-        const [userResponse, mothersResponse] = await Promise.all([
-          getCurrentUser().catch(() => null),
-          getMothers(),
-        ]);
-
-        if (!isMounted) return;
-
-        const mothersFromApi = mothersResponse.data || [];
-        setDbMothers(mothersFromApi);
-        setNurse(userResponse?.data?.user || { name: 'Care team' });
-
-        if (mothersFromApi.length && !selectedId) {
-          setSelectedId(mothersFromApi[0]._id || mothersFromApi[0].id);
-        }
-
-        const latestPairs = await Promise.all(
-          mothersFromApi.map(async (mother) => {
-            const id = mother._id || mother.id;
-            try {
-              const response = await getLatestReading(id);
-              return [id, response.data];
-            } catch {
-              return [id, null];
-            }
+        const res  = await getMothers();
+        const all  = res.data || [];
+        if (!mounted) return;
+        setDbMothers(all);
+        const pairs = await Promise.all(
+          all.map(async (m) => {
+            const id = m._id || m.id;
+            try { const r = await getLatestReading(id); return [id, r.data]; }
+            catch { return [id, null]; }
           })
         );
-
-        if (isMounted) {
-          setLatestReadings(Object.fromEntries(latestPairs));
-        }
+        if (mounted) setReadings(Object.fromEntries(pairs));
       } catch (err) {
-        if (isMounted) {
-          setLoadError(err?.response?.data?.message || err?.message || 'Unable to load dashboard data.');
-        }
+        if (mounted) setLoadError(err?.response?.data?.message || "Failed to load mothers.");
       } finally {
-        if (isMounted) setIsLoading(false);
+        if (mounted) setLoading(false);
       }
     }
-
-    loadDashboard();
-
-    return () => {
-      isMounted = false;
-    };
+    load();
+    return () => { mounted = false; };
   }, []);
 
-  useEffect(() => {
-    if (!selectedId) return undefined;
-
-    let isMounted = true;
-    watchMother(selectedId);
-
-    getReadings(selectedId, { limit: 12 })
-      .then((response) => {
-        if (isMounted) setSelectedReadings((response.data || []).slice().reverse());
-      })
-      .catch(() => {
-        if (isMounted) setSelectedReadings([]);
-      });
-
-    return () => {
-      isMounted = false;
-    };
-  }, [selectedId]);
-
-  useEffect(() => {
-    const handleNewReading = (reading) => {
-      const motherId = reading?.motherId?.toString?.() || reading?.motherId;
-      if (!motherId) return;
-
-      setLatestReadings((current) => ({ ...current, [motherId]: reading }));
-      if (motherId === selectedId) {
-        setSelectedReadings((current) => [...current.slice(-11), reading]);
-      }
-    };
-
-    const handleAlert = ({ motherId }) => {
-      if (!motherId) return;
-      getLatestReading(motherId)
-        .then((response) => {
-          setLatestReadings((current) => ({ ...current, [motherId]: response.data }));
-        })
-        .catch(() => {});
-    };
-
-    onNewReading(handleNewReading);
-    onAlert(handleAlert);
-
-    return () => {
-      offNewReading(handleNewReading);
-      offAlert(handleAlert);
-    };
-  }, [selectedId]);
-
-  const allMothers = useMemo(
-    () => dbMothers.map((mother, index) => normalizeMother(mother, latestReadings[mother._id || mother.id], index)),
-    [dbMothers, latestReadings]
+  const rows = useMemo(() =>
+    dbMothers.map((m) => {
+      const id      = m._id || m.id;
+      const reading = readings[id];
+      const status  = getStatus(reading);
+      const lastTs  = reading?.createdAt || reading?.timestamp;
+      return {
+        id,
+        name:       m.name || "Unnamed",
+        initials:   getInitials(m.name),
+        nationalId: m.nationalId || "---",
+        week:       m.weekOfPregnancy,
+        age:        m.age ?? "---",
+        phone:      m.phoneNumber || "---",
+        risk:       RISK_MAP[status],
+        status,
+        lastVisit:  lastTs ? new Date(lastTs).toISOString().split("T")[0] : "---",
+      };
+    }),
+    [dbMothers, readings]
   );
 
-  const selectedMother = allMothers.find((mother) => mother.id === selectedId) || allMothers[0];
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return rows;
+    return rows.filter(
+      (r) => r.name.toLowerCase().includes(q) || r.nationalId.toLowerCase().includes(q)
+    );
+  }, [rows, search]);
 
-  const chartData = useMemo(() => {
-    if (!selectedMother) return [];
-    const base = selectedReadings.slice(-12).map(readingToChartPoint);
-    const combined = [...base, ...livePoints].slice(-50);
-    if (combined.length > 0) return combined;
-    return selectedMother.heartRate ? [{ time: 'Latest', heartRate: selectedMother.heartRate }] : [];
-  }, [selectedMother, selectedReadings, livePoints]);
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const paged      = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
-  const alerts = useMemo(() => selectedMother ? buildAlerts(selectedMother) : [], [selectedMother]);
-  const pregnancyComplete = selectedMother ? Math.round((selectedMother.week / 40) * 100) : 0;
-  const stepProgress = selectedMother ? Math.min(Math.round((selectedMother.steps / (selectedMother.stepGoal || 5000)) * 100), 100) : 0;
-  const sleepProgress = selectedMother ? Math.min(Math.round((selectedMother.sleep / 8) * 100), 100) : 0;
+  useEffect(() => setPage(1), [search]);
 
-  const chatPrompts = useMemo(() => {
-    if (!selectedMother) {
-      return {
-        history: { label: 'History summary', body: 'Select a mother to view details.' },
-        advice: { label: 'Suggested interventions', body: 'Select a mother to view details.' },
-        note: { label: 'Draft note', body: 'Select a mother to draft a note.' },
-      };
-    }
-
-    const termLabel = pregnancyTermLabel(selectedMother.week);
-    const ageLabel = maternalAgeLabel(selectedMother.age);
-    const ageRisk = maternalAgeRisk(selectedMother.age);
-
-    return {
-      history: {
-        label: 'History summary',
-        body: `${selectedMother.name} is ${selectedMother.week} weeks pregnant — ${termLabel ?? 'unknown term'}. HR ${selectedMother.heartRate} bpm, SpO2 ${selectedMother.spo2 || '?'}%, BP ${selectedMother.bp}, stress ${selectedMother.stress}/100. ${alerts.length} active alert item${alerts.length === 1 ? '' : 's'}. Age ${selectedMother.age}${ageLabel ? ` (${ageLabel})` : ''}: ${ageRisk}`,
-      },
-      advice: {
-        label: 'Suggested interventions',
-        body: (() => {
-          const lines = [];
-          if (selectedMother.status === 'urgent' || selectedMother.stress > 75) {
-            lines.push('Confirm readings manually, place patient on left lateral rest, repeat BP in 15 minutes, assess symptoms, and escalate to the obstetric clinician.');
-          } else {
-            lines.push('Continue routine observation, encourage hydration and rest, and recheck any drifting metric during the next nursing round.');
-          }
-          if (termLabel === 'Preterm') lines.push('Preterm status: monitor for signs of preterm labour; consider corticosteroids if delivery is imminent.');
-          if (termLabel === 'Post-term') lines.push('Post-term status: discuss induction timing with the obstetric team and increase fetal monitoring frequency.');
-          if (ageLabel === 'Adolescent Pregnancy') lines.push('Adolescent pregnancy: increased vigilance for preeclampsia, low birth weight, and preterm labour.');
-          if (ageLabel === 'Advanced Maternal Age (AMA)') lines.push('AMA: ensure genetic screening is up to date and monitor for gestational diabetes and hypertension.');
-          if (ageLabel === 'Very Advanced Maternal Age (VAMA)') lines.push('VAMA: high-risk pathway — confirm gestational diabetes and blood pressure monitoring is in place.');
-          if (ageLabel === 'Extreme Maternal Age') lines.push('Extreme maternal age: requires strict cardiovascular clearance and specialist obstetric oversight.');
-          return lines.join(' ');
-        })(),
-      },
-      note: {
-        label: 'Draft note',
-        body: `Reviewed ${selectedMother.name}. Current status: ${statusLabels[selectedMother.status]}. Week ${selectedMother.week} (${termLabel ?? '—'}), age ${selectedMother.age}${ageLabel ? ` — ${ageLabel}` : ''}. ${ageRisk} Latest sync from ${selectedMother.deviceId} was ${selectedMother.lastSync}.`,
-      },
-    };
-  }, [alerts.length, selectedMother]);
-
-  const live = watch.liveVitals ?? {};
-  const watchOn = watch.status === 'connected';
-
-  const vitals = useMemo(() => selectedMother ? [
-    {
-      metric: 'heartRate',
-      label: 'Heart rate',
-      value: (watchOn && live.heartRate) ? live.heartRate : selectedMother.heartRate,
-      unit: 'bpm',
-      accent: 'coral',
-    },
-    {
-      metric: 'spo2',
-      label: 'Blood oxygen',
-      value: (watchOn && live.bloodOxygen) ? live.bloodOxygen : selectedMother.spo2,
-      unit: '%',
-      accent: 'blue',
-    },
-    {
-      metric: 'bp',
-      label: 'Blood pressure',
-      value: selectedMother.bp,
-      unit: 'mmHg',
-      accent: 'amber',
-    },
-    {
-      metric: 'stress',
-      label: 'Stress index',
-      value: selectedMother.stress,
-      unit: '/100',
-      accent: 'violet',
-    },
-  ] : [], [selectedMother, watchOn, live.heartRate, live.bloodOxygen]);
-
-  async function handleCreateMother(payload) {
-    setCreateError('');
-    setIsCreatingMother(true);
-
+  async function handleCreate(payload) {
+    setIsCreating(true);
+    setCreateError("");
     try {
-      const response = await createMother(payload);
-      const newMother = response.data;
-      const newId = newMother._id || newMother.id;
-
-      setDbMothers((current) => [newMother, ...current]);
-      setLatestReadings((current) => ({ ...current, [newId]: null }));
-      setSelectedId(newId);
-      setSelectedReadings([]);
-      setShowAddMother(false);
+      const res = await createMother(payload);
+      const nm  = res.data;
+      setDbMothers((prev) => [nm, ...prev]);
+      setReadings((prev) => ({ ...prev, [nm._id || nm.id]: null }));
+      setShowAdd(false);
     } catch (err) {
-      setCreateError(err?.response?.data?.message || err?.message || 'Unable to add mother.');
+      setCreateError(err?.response?.data?.message || "Unable to register mother.");
     } finally {
-      setIsCreatingMother(false);
+      setIsCreating(false);
     }
   }
 
-  function handleLogout() {
-    localStorage.removeItem('mamatoto_link_token');
-    navigate('/login', { replace: true });
-  }
-
-  if (isLoading) {
+  if (loading) {
     return (
-      <main className="dashboard-shell">
-        <section className="patient-stage">
-          <h1>Loading ward dashboard...</h1>
-          <p>Fetching mothers and latest device readings from the database.</p>
-        </section>
-      </main>
+      <div className="sd-loader">
+        <div className="sd-loader__spinner" />
+        <p>Loading mothers registry...</p>
+      </div>
     );
   }
 
   if (loadError) {
     return (
-      <main className="dashboard-shell">
-        <section className="patient-stage">
-          <h1>Dashboard unavailable</h1>
-          <p>{loadError}</p>
-        </section>
-      </main>
+      <div className="sd-loader">
+        <p style={{ color: "#C0392B" }}>{loadError}</p>
+        <button onClick={() => window.location.reload()}>Retry</button>
+      </div>
     );
   }
 
-  if (!selectedMother) {
-    return (
-      <main className="dashboard-shell">
-        <nav className="topbar" aria-label="Primary">
-          <div className="brand-lockup">
-            <CaduceusIcon size={38} />
-            <div>
-              <strong>MamaToto Link</strong>
-              <span>Maternal monitoring ward</span>
-            </div>
-          </div>
-          <div />
-          <div className="account-actions">
-            <div className="nurse-pill">
-              <span>{nurse.name.split(' ').map(n => n[0]).join('').substring(0, 2)}</span>
-              {nurse.name}
-            </div>
-            <button className="logout-button" type="button" onClick={handleLogout}>
-              Log out
-            </button>
-          </div>
-        </nav>
-        <section className="patient-stage empty-state">
-          <div className="empty-state__content">
-            <h1>No active mothers yet</h1>
-            <p>Register the first patient to start monitoring live readings.</p>
+  return (
+    <div className="sd">
+      {/* Header */}
+      <div className="sd-header">
+        <div>
+          <h1>Mothers</h1>
+          <p>{dbMothers.length} registered {dbMothers.length === 1 ? "mother" : "mothers"}</p>
+        </div>
+        <button
+          className="sd-register-btn"
+          type="button"
+          onClick={() => { setCreateError(""); setShowAdd(true); }}
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+            <circle cx="8.5" cy="7" r="4"/>
+            <line x1="20" y1="8" x2="20" y2="14"/>
+            <line x1="23" y1="11" x2="17" y2="11"/>
+          </svg>
+          Register New Mother
+        </button>
+      </div>
+
+      {/* Search */}
+      <div className="sd-search-bar">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+        <input
+          type="text"
+          className="sd-search-input"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search by name or National ID"
+        />
+      </div>
+
+      {/* Table */}
+      <div className="sd-card">
+        <div className="sd-table-wrap">
+          <table className="sd-table">
+            <thead>
+              <tr>
+                <th>Full Name</th>
+                <th>National ID</th>
+                <th>Week</th>
+                <th>Age</th>
+                <th>Phone</th>
+                <th>Risk Level</th>
+                <th>Last Visit</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {paged.length === 0 ? (
+                <tr>
+                  <td colSpan="9" className="sd-empty">
+                    {search ? "No mothers match your search." : "No mothers registered yet."}
+                  </td>
+                </tr>
+              ) : (
+                paged.map((row) => (
+                  <tr
+                    key={row.id}
+                    className="sd-row"
+                    onClick={() => navigate("/dashboard/patients/" + row.id)}
+                  >
+                    <td>
+                      <div className="sd-name-cell">
+                        <span className="sd-avatar">{row.initials}</span>
+                        {row.name}
+                      </div>
+                    </td>
+                    <td className="sd-mono">{row.nationalId}</td>
+                    <td>{row.week ? "Wk " + row.week : "---"}</td>
+                    <td>{row.age}</td>
+                    <td>{row.phone}</td>
+                    <td>
+                      <span className={"sd-risk sd-risk--" + row.risk.toLowerCase()}>{row.risk}</span>
+                    </td>
+                    <td>{row.lastVisit}</td>
+                    <td>
+                      <span className={"sd-status sd-status--" + row.status}>
+                        {STATUS_LABELS[row.status]}
+                      </span>
+                    </td>
+                    <td onClick={(e) => e.stopPropagation()}>
+                      <div className="sd-actions">
+                        <button
+                          className="sd-action-btn"
+                          title="View profile"
+                          onClick={() => navigate("/dashboard/patients/" + row.id)}
+                        >
+                          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                            <circle cx="12" cy="12" r="3"/>
+                          </svg>
+                        </button>
+                        <button
+                          className="sd-action-btn"
+                          title="Edit"
+                          onClick={() => {}}
+                        >
+                          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+                            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                          </svg>
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Pagination */}
+        <div className="sd-pagination">
+          <span>Page {page} of {totalPages} &middot; {filtered.length} results</span>
+          <div className="sd-pagination__btns">
             <button
-              className="empty-state__btn"
-              type="button"
-              onClick={() => { setCreateError(''); setShowAddMother(true); }}
+              className="sd-page-btn"
+              disabled={page <= 1}
+              onClick={() => setPage((p) => p - 1)}
             >
-              + Register first patient
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="15 18 9 12 15 6"/>
+              </svg>
+              Prev
+            </button>
+            <button
+              className="sd-page-btn"
+              disabled={page >= totalPages}
+              onClick={() => setPage((p) => p + 1)}
+            >
+              Next
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="9 18 15 12 9 6"/>
+              </svg>
             </button>
           </div>
-        </section>
-      {showAddMother && (
+        </div>
+      </div>
+
+      {/* Register modal */}
+      {showAdd && (
         <AddMotherModal
           error={createError}
-          isSubmitting={isCreatingMother}
-          onClose={() => { setCreateError(''); setShowAddMother(false); }}
-          onSubmit={handleCreateMother}
+          isSubmitting={isCreating}
+          onClose={() => { setCreateError(""); setShowAdd(false); }}
+          onSubmit={handleCreate}
         />
       )}
-      </main>
-    );
-  }
-
-  return (
-    <main className="dashboard-shell">
-      <nav className="topbar" aria-label="Primary">
-        <div className="brand-lockup">
-          {/* Swapped custom CaduceusIcon component here */}
-          <CaduceusIcon size={38} />
-          <div>
-            <strong>MamaToto Link</strong>
-            <span>Maternal monitoring ward</span>
-          </div>
-        </div>
-        <div className="topbar-links" aria-label="Dashboard sections">
-          <a href="#mothers">Mothers</a>
-          <a href="#vitals">Vitals</a>
-          <a href="#alerts">Alerts</a>
-          <a href="#wellness">Wellness</a>
-        </div>
-        <div className="account-actions">
-          <div className="nurse-pill">
-            <span>{nurse.name.split(' ').map(n => n[0]).join('').substring(0, 2)}</span>
-            {nurse.name}
-          </div>
-          <button className="logout-button" type="button" onClick={handleLogout}>
-            Log out
-          </button>
-        </div>
-      </nav>
-
-      <section className="dashboard-hero">
-        <aside className="mother-sidebar" id="mothers" aria-label="Mothers on ward">
-          <div className="sidebar-heading">
-            <span>Mothers on ward</span>
-            <strong>{allMothers.length}</strong>
-          </div>
-          <button
-            className="add-mother-toggle"
-            type="button"
-            onClick={() => { setCreateError(''); setShowAddMother(true); }}
-          >
-            <span aria-hidden="true">+</span>
-            Add mother
-          </button>
-          <div className="mother-list">
-            {allMothers.map((mother) => (
-              <button
-                className={`mother-row ${selectedMother?.id === mother.id || selectedMother?._id === mother._id ? 'is-selected' : ''}`}
-                key={mother.id || mother._id}
-                onClick={() => setSelectedId(mother.id || mother._id)}
-                type="button"
-              >
-                <span className={`avatar ${mother.avatarTone || 'mint'}`}>{mother.initials || mother.name?.substring(0, 2)}</span>
-                <span className="mother-copy">
-                  <strong>{mother.name}</strong>
-                  <small>Week {mother.week || '?'} - Age {mother.age || '?'}</small>
-                </span>
-                <span className={`status-dot ${mother.status || 'monitor'}`} aria-label={statusLabels[mother.status || 'monitor']} />
-              </button>
-            ))}
-          </div>
-        </aside>
-
-        <section className="patient-stage" aria-label="Selected patient dashboard">
-          <div className="patient-header">
-            <div className="patient-identity">
-              <span className={`hero-avatar ${selectedMother.avatarTone}`}>{selectedMother.initials}</span>
-              <div>
-                <div className="patient-title-line">
-                  <h1>{selectedMother.name}</h1>
-                  <span className={`status-badge ${selectedMother.status}`}>{statusLabels[selectedMother.status]}</span>
-                </div>
-                <p>
-                  Week {selectedMother.week} - Age {selectedMother.age} - BP {selectedMother.bp} - {selectedMother.location}
-                </p>
-              </div>
-            </div>
-            <div className="connection-stack" aria-label="System status">
-              <span>{apiStatus}</span>
-              <span>{socketStatus}</span>
-            </div>
-          </div>
-
-          <div className="action-row" aria-label="Patient actions">
-            <button type="button" onClick={() => setChatMode('history')}>
-              <span aria-hidden="true">H</span>
-              View history
-            </button>
-            <button className="primary-action" type="button" onClick={() => setChatMode('advice')}>
-              <span aria-hidden="true">A</span>
-              Ask clinical advice
-            </button>
-            <button type="button" onClick={() => setChatMode('note')}>
-              <span aria-hidden="true">N</span>
-              Add note
-            </button>
-          </div>
-
-          <WatchBar
-            status={watch.status}
-            error={watch.error}
-            deviceName={watch.deviceName}
-            battery={watch.battery}
-            lastSync={watch.lastSync}
-            liveVitals={watch.liveVitals}
-            protocol={watch.protocol}
-            onConnect={watch.connect}
-            onDisconnect={watch.disconnect}
-            onSync={watch.sync}
-          />
-
-          <section className="vitals-grid" id="vitals" aria-label="Vitals at a glance">
-            {vitals.map((vital) => {
-              const state = getReadingState(vital.metric, vital.metric === 'bp' ? vital.value : Number(vital.value));
-              const isNormal = state === 'Normal' || state === 'Calm';
-              return (
-                <article className={`vital-card ${vital.accent}`} key={vital.metric}>
-                  <span className="metric-label">{vital.label}</span>
-                  <div className="metric-value">
-                    {vital.value}
-                    <small>{vital.unit}</small>
-                  </div>
-                  <span className={isNormal ? 'metric-state good' : 'metric-state warn'}>
-                    {state}
-                  </span>
-                </article>
-              );
-            })}
-          </section>
-
-          <section className="insight-grid">
-            <article className="panel chart-panel">
-              <div className="panel-heading">
-                <h2>Heart rate - last hour</h2>
-                <span>Live</span>
-              </div>
-              <div className="chart-frame">
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={chartData} margin={{ top: 12, right: 10, left: -18, bottom: 0 }}>
-                    <defs>
-                      <linearGradient id="heartGradient" x1="0" x2="0" y1="0" y2="1">
-                        <stop offset="5%" stopColor="#ef6f6c" stopOpacity={0.48} />
-                        <stop offset="95%" stopColor="#8ad7db" stopOpacity={0.08} />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid stroke="#d8ecee" strokeDasharray="4 8" vertical={false} />
-                    <XAxis dataKey="time" tickLine={false} axisLine={false} tick={{ fill: '#5e777a', fontSize: 12 }} />
-                    <YAxis domain={[60, 125]} tickLine={false} axisLine={false} tick={{ fill: '#5e777a', fontSize: 12 }} />
-                    <Tooltip
-                      contentStyle={{
-                        border: '1px solid rgba(85, 166, 172, 0.24)',
-                        borderRadius: 8,
-                        boxShadow: '0 16px 32px rgba(38, 83, 88, 0.12)',
-                      }}
-                    />
-                    <Area
-                      type="monotone"
-                      dataKey="heartRate"
-                      stroke="#ef6f6c"
-                      strokeWidth={3}
-                      fill="url(#heartGradient)"
-                      activeDot={{ r: 5 }}
-                    />
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>
-            </article>
-
-            <article className="panel alerts-panel" id="alerts">
-              <div className="panel-heading">
-                <h2>Active alerts</h2>
-                <span>{alerts.length}</span>
-              </div>
-              <div className="alert-list">
-                {alerts.map((alert) => (
-                  <div className={`alert-item ${alert.tone}`} key={`${alert.title}-${alert.detail}`}>
-                    <span aria-hidden="true" />
-                    <div>
-                      <strong>{alert.title}</strong>
-                      <p>{alert.detail}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </article>
-          </section>
-
-          <section className="wellness-strip panel" id="wellness">
-            <div className="panel-heading">
-              <h2>Daily wellness</h2>
-              <span>Today</span>
-            </div>
-            <div className="wellness-grid">
-              <WellnessCard label="Steps" value={selectedMother.steps.toLocaleString()} unit="steps" progress={stepProgress} helper={`Goal: ${selectedMother.stepGoal.toLocaleString()} steps`} />
-              <WellnessCard label="Sleep last night" value={selectedMother.sleep} unit="hrs" progress={sleepProgress} helper={selectedMother.sleep < 7 ? 'Below recommended' : 'Rest target met'} tone={selectedMother.sleep < 7 ? 'coral' : 'teal'} />
-              <WellnessCard label="Due date estimate" value={selectedMother.dueInWeeks} unit="wks left" progress={pregnancyComplete} helper={`${pregnancyComplete}% of pregnancy complete`} tone="blue" />
-            </div>
-          </section>
-
-          <section className="chat-card" aria-label="Clinical chat">
-            <div>
-              <span className="chat-kicker">Clinical chat</span>
-              <h2>{chatPrompts[chatMode].label}</h2>
-              <p>{chatPrompts[chatMode].body}</p>
-            </div>
-            <button type="button">Send to care team</button>
-          </section>
-
-          <p className="sync-line">
-            <span aria-hidden="true" />
-            Last synced via mobile bridge - {selectedMother.lastSync} - Device ID: {selectedMother.deviceId}
-          </p>
-        </section>
-      </section>
-      {showAddMother && (
-        <AddMotherModal
-          error={createError}
-          isSubmitting={isCreatingMother}
-          onClose={() => { setCreateError(''); setShowAddMother(false); }}
-          onSubmit={handleCreateMother}
-        />
-      )}
-    </main>
-  );
-}
-
-function WatchBar({ status, error, deviceName, battery, lastSync, liveVitals, protocol, onConnect, onDisconnect, onSync }) {
-  const [syncing, setSyncing] = useState(false);
-
-  async function handleSync() {
-    setSyncing(true);
-    try { await onSync(); } finally { setSyncing(false); }
-  }
-
-  const dot = (
-    <span
-      className={`watch-bar__dot ${status}`}
-      aria-hidden="true"
-    />
-  );
-
-  if (status === 'disconnected' || status === 'error') {
-    return (
-      <div className="watch-bar" aria-label="Oraimo watch connection">
-        <div className="watch-bar__status">
-          {dot}
-          <span className="watch-bar__label">
-            {status === 'error' ? `Watch error: ${error}` : 'No watch connected'}
-          </span>
-        </div>
-        <button className="watch-bar__btn" type="button" onClick={onConnect}>
-          Connect Oraimo watch
-        </button>
-      </div>
-    );
-  }
-
-  if (status === 'connecting') {
-    return (
-      <div className="watch-bar" aria-label="Oraimo watch connection">
-        <div className="watch-bar__status">
-          {dot}
-          <span className="watch-bar__label">Connecting to watch...</span>
-        </div>
-      </div>
-    );
-  }
-
-  // connected
-  const syncLabel = lastSync
-    ? `Synced ${lastSync.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
-    : 'Waiting for data...';
-
-  const hasLiveData = liveVitals && Object.keys(liveVitals).length > 0;
-
-  return (
-    <div className="watch-bar watch-bar--connected" aria-label="Oraimo watch connection">
-      <div className="watch-bar__status">
-        {dot}
-        <strong className="watch-bar__device">{deviceName}</strong>
-        {battery !== null && <span className="watch-bar__battery">{battery}%</span>}
-        <span className="watch-bar__sync-time">{syncLabel}</span>
-        {hasLiveData && (
-          <span className="watch-bar__live-vitals">
-            {liveVitals.heartRate != null && <span>{liveVitals.heartRate} bpm</span>}
-            {liveVitals.bloodOxygen != null && <span>{liveVitals.bloodOxygen}% SpO2</span>}
-            {liveVitals.bodyTemperature != null && <span>{liveVitals.bodyTemperature}°C</span>}
-          </span>
-        )}
-        {protocol && (
-          <span className="watch-bar__protocol">
-            {protocol === 'unknown' ? 'Unknown protocol — check console' : `Protocol: ${protocol}`}
-          </span>
-        )}
-        {!hasLiveData && lastSync === null && protocol === 'unknown' && (
-          <span className="watch-bar__no-data">No health data yet — see console (F12)</span>
-        )}
-      </div>
-      <div className="watch-bar__actions">
-        <button
-          className="watch-bar__btn"
-          type="button"
-          onClick={handleSync}
-          disabled={syncing}
-        >
-          {syncing ? 'Syncing...' : 'Sync now'}
-        </button>
-        <button
-          className="watch-bar__btn watch-bar__btn--ghost"
-          type="button"
-          onClick={onDisconnect}
-        >
-          Disconnect
-        </button>
-      </div>
     </div>
   );
 }
 
+/* ════════════════ AddMotherModal (unchanged) ════════════════ */
+
 const COUNTRY_CODES = [
-  { code: '+254', flag: '🇰🇪', label: '🇰🇪 +254' },
-  { code: '+256', flag: '🇺🇬', label: '🇺🇬 +256' },
-  { code: '+255', flag: '🇹🇿', label: '🇹🇿 +255' },
-  { code: '+250', flag: '🇷🇼', label: '🇷🇼 +250' },
-  { code: '+251', flag: '🇪🇹', label: '🇪🇹 +251' },
-  { code: '+211', flag: '🇸🇸', label: '🇸🇸 +211' },
-  { code: '+257', flag: '🇧🇮', label: '🇧🇮 +257' },
-  { code: '+243', flag: '🇨🇩', label: '🇨🇩 +243' },
-  { code: '+1',   flag: '🇺🇸', label: '🇺🇸 +1'   },
-  { code: '+44',  flag: '🇬🇧', label: '🇬🇧 +44'  },
+  { code: "+254", label: "KE +254" },
+  { code: "+256", label: "UG +256" },
+  { code: "+255", label: "TZ +255" },
+  { code: "+250", label: "RW +250" },
+  { code: "+251", label: "ET +251" },
+  { code: "+211", label: "SS +211" },
+  { code: "+257", label: "BI +257" },
+  { code: "+243", label: "CD +243" },
+  { code: "+1",   label: "US +1"   },
+  { code: "+44",  label: "GB +44"  },
 ];
 
-const KENYA_COUNTIES = [
-  'Baringo','Bomet','Bungoma','Busia','Elgeyo-Marakwet','Embu',
-  'Garissa','Homa Bay','Isiolo','Kajiado','Kakamega','Kericho',
-  'Kiambu','Kilifi','Kirinyaga','Kisii','Kisumu','Kitui',
-  'Kwale','Laikipia','Lamu','Machakos','Makueni','Mandera',
-  'Marsabit','Meru','Migori','Mombasa',"Murang'a",'Nairobi',
-  'Nakuru','Nandi','Narok','Nyamira','Nyandarua','Nyeri',
-  'Samburu','Siaya','Taita-Taveta','Tana River','Tharaka-Nithi',
-  'Trans Nzoia','Turkana','Uasin Gishu','Vihiga','Wajir','West Pokot',
-];
+const COUNTY_SUBCOUNTIES = {
+  "Baringo":["Baringo Central","Baringo North","Baringo South","Eldama Ravine","Mogotio","Tiaty"],
+  "Bomet":["Bomet Central","Bomet East","Chepalungu","Konoin","Sotik"],
+  "Bungoma":["Bumula","Kabuchai","Kanduyi","Kimilili","Mt Elgon","Sirisia","Tongaren","Webuye East","Webuye West"],
+  "Busia":["Budalangi","Butula","Funyula","Nambale","Teso North","Teso South"],
+  "Elgeyo-Marakwet":["Keiyo North","Keiyo South","Marakwet East","Marakwet West"],
+  "Embu":["Embu East","Embu North","Embu West","Manyatta","Mbeere North","Mbeere South","Runyenjes"],
+  "Garissa":["Balambala","Dadaab","Fafi","Garissa Township","Hulugho","Ijara","Lagdera"],
+  "Homa Bay":["Homabay Town","Kabondo Kasipul","Karachuonyo","Kasipul","Mbita","Ndhiwa","Rachuonyo North","Rachuonyo South","Suba North","Suba South"],
+  "Isiolo":["Garbatulla","Isiolo","Merti"],
+  "Kajiado":["Kajiado Central","Kajiado East","Kajiado North","Kajiado South","Loitokitok"],
+  "Kakamega":["Butere","Ikolomani","Khwisero","Likuyani","Lugari","Lurambi","Malava","Matete","Mumias East","Mumias West","Navakholo","Shinyalu"],
+  "Kericho":["Ainamoi","Belgut","Bureti","Kipkelion East","Kipkelion West","Soin/Sigowet"],
+  "Kiambu":["Gatundu North","Gatundu South","Githunguri","Juja","Kabete","Kiambaa","Kiambu","Kikuyu","Lari","Limuru","Ruiru","Thika Town"],
+  "Kilifi":["Ganze","Kaloleni","Kilifi North","Kilifi South","Magarini","Malindi","Rabai"],
+  "Kirinyaga":["Gichugu","Kirinyaga Central","Mwea East","Mwea West","Ndia"],
+  "Kisii":["Bobasi","Bomachoge Borabu","Bomachoge Chache","Bonchari","Kitutu Chache North","Kitutu Chache South","Nyaribari Chache","Nyaribari Masaba","South Mugirango","West Mugirango"],
+  "Kisumu":["Kisumu Central","Kisumu East","Kisumu West","Muhoroni","Nyakach","Nyando","Seme"],
+  "Kitui":["Kitui Central","Kitui East","Kitui Rural","Kitui South","Kitui West","Mwingi Central","Mwingi North","Mwingi West"],
+  "Kwale":["Kinango","Lungalunga","Matuga","Msambweni"],
+  "Laikipia":["Laikipia East","Laikipia North","Laikipia West","Nanyuki","Nyahururu"],
+  "Lamu":["Lamu East","Lamu West"],
+  "Machakos":["Kathiani","Machakos Town","Masinga","Matungulu","Mavoko","Mwala","Yatta"],
+  "Makueni":["Kaiti","Kibwezi East","Kibwezi West","Kilome","Makueni","Mbooni"],
+  "Mandera":["Banissa","Lafey","Mandera East","Mandera North","Mandera South","Mandera West"],
+  "Marsabit":["Laisamis","Moyale","North Horr","Saku"],
+  "Meru":["Buuri","Igembe Central","Igembe North","Igembe South","Imenti North","Imenti South","Tigania East","Tigania West"],
+  "Migori":["Awendo","Kuria East","Kuria West","Mabera","Ntimaru","Nyatike","Rongo","Suna East","Suna West","Uriri"],
+  "Mombasa":["Changamwe","Jomvu","Kisauni","Likoni","Mvita","Nyali"],
+  "Murang'a":["Gatanga","Kahuro","Kandara","Kangema","Kigumo","Kiharu","Mathioya","Murang'a South"],
+  "Nairobi":["Dagoretti North","Dagoretti South","Embakasi Central","Embakasi East","Embakasi North","Embakasi South","Embakasi West","Githurai","Highridge","Kabete","Kamukunji","Kasarani","Kibra","Lang'ata","Makadara","Mathare","Njiru","Roysambu","Ruaraka","Starehe","Westlands"],
+  "Nakuru":["Bahati","Gilgil","Kuresoi North","Kuresoi South","Molo","Naivasha","Nakuru Town East","Nakuru Town West","Njoro","Rongai","Subukia"],
+  "Nandi":["Aldai","Chesumei","Emgwen","Mosop","Nandi Hills","Tindiret"],
+  "Narok":["Emurua Dikirr","Kilgoris","Narok East","Narok North","Narok South","Narok West"],
+  "Nyamira":["Borabu","Manga","Masaba North","Nyamira North","Nyamira South"],
+  "Nyandarua":["Kinangop","Kipipiri","Ndaragwa","Ol Kalou","Ol Joro Orok"],
+  "Nyeri":["Kieni East","Kieni West","Mathira East","Mathira West","Mukurweini","Nyeri Town","Tetu"],
+  "Samburu":["Samburu East","Samburu North","Samburu West"],
+  "Siaya":["Alego Usonga","Bondo","Gem","Rarieda","Ugenya","Ugunja"],
+  "Taita-Taveta":["Mwatate","Taveta","Voi","Wundanyi"],
+  "Tana River":["Bura","Galole","Garsen"],
+  "Tharaka-Nithi":["Chuka/Igambang'ombe","Maara","Tharaka North","Tharaka South"],
+  "Trans Nzoia":["Cherangany","Endebess","Kiminini","Kwanza","Saboti"],
+  "Turkana":["Loima","Turkana Central","Turkana East","Turkana North","Turkana South","Turkana West"],
+  "Uasin Gishu":["Ainabkoi","Kapseret","Kesses","Moiben","Soy","Turbo"],
+  "Vihiga":["Emuhaya","Hamisi","Luanda","Sabatia","Vihiga"],
+  "Wajir":["Eldas","Tarbaj","Wajir East","Wajir North","Wajir South","Wajir West"],
+  "West Pokot":["Kacheliba","Kapenguria","Pokot South","West Pokot"],
+};
 
-const BLOOD_GROUPS = ['A+','A-','B+','B-','AB+','AB-','O+','O-'];
+const KENYA_COUNTIES = Object.keys(COUNTY_SUBCOUNTIES).sort();
+const BLOOD_GROUPS   = ["A+","A-","B+","B-","AB+","AB-","O+","O-"];
 
 function AddMotherModal({ onClose, error, isSubmitting, onSubmit }) {
   const [form, setForm] = useState({
-    name: '', nationalId: '', dateOfBirth: '',
-    countryCode: '+254', phoneDigits: '', nhifNumber: '',
-    county: '', subCounty: '', nextOfKinName: '', nextOfKinPhone: '',
-    bloodType: '', weekOfPregnancy: '', dueDate: '', deviceSuffix: '',
+    name:"", nationalId:"", dateOfBirth:"",
+    countryCode:"+254", phoneDigits:"", nhifNumber:"",
+    county:"", subCounty:"",
+    nextOfKinName:"", nextOfKinCountryCode:"+254", nextOfKinPhoneDigits:"",
+    bloodType:"", weekOfPregnancy:"", dueDate:"", deviceSuffix:"",
   });
   const [showErrors, setShowErrors] = useState(false);
+  const [chws, setChws]             = useState([]);
+  const [selectedCHW, setSelectedCHW] = useState(null);
+  const [chwLoading, setChwLoading] = useState(false);
+
+  useEffect(() => {
+    if (!form.subCounty) { setChws([]); setSelectedCHW(null); return; }
+    setChwLoading(true);
+    getCHWs({ subCounty: form.subCounty })
+      .then((res) => setChws(res.data))
+      .catch(() => setChws([]))
+      .finally(() => setChwLoading(false));
+  }, [form.subCounty]);
 
   function update(field, value) {
-    setForm((prev) => ({ ...prev, [field]: value }));
+    setForm((prev) => {
+      const next = { ...prev, [field]: value };
+      if (field === "county") { next.subCounty = ""; setSelectedCHW(null); }
+      return next;
+    });
   }
 
   function calcAge(dob) {
@@ -984,56 +392,50 @@ function AddMotherModal({ onClose, error, isSubmitting, onSubmit }) {
   }
 
   const isReady =
-    form.name.trim() &&
-    form.nationalId.trim() &&
-    form.dateOfBirth &&
-    form.phoneDigits.trim() &&
-    form.county &&
-    form.subCounty.trim() &&
-    form.nextOfKinName.trim() &&
-    form.nextOfKinPhone.trim() &&
+    form.name.trim() && form.nationalId.trim() && form.dateOfBirth &&
+    form.phoneDigits.trim() && form.county && form.subCounty.trim() &&
+    form.nextOfKinName.trim() && form.nextOfKinPhoneDigits.trim() &&
     form.bloodType &&
-    Number(form.weekOfPregnancy) >= 1 &&
-    Number(form.weekOfPregnancy) <= 42 &&
-    form.dueDate &&
-    form.deviceSuffix.trim();
+    Number(form.weekOfPregnancy) >= 1 && Number(form.weekOfPregnancy) <= 42 &&
+    form.dueDate && form.deviceSuffix.trim();
 
   const fe = showErrors ? {
-    name:          !form.name.trim(),
-    nationalId:    !form.nationalId.trim(),
-    dateOfBirth:   !form.dateOfBirth,
-    phoneDigits:   !form.phoneDigits.trim(),
-    county:        !form.county,
-    subCounty:     !form.subCounty.trim(),
-    nextOfKinName: !form.nextOfKinName.trim(),
-    nextOfKinPhone:!form.nextOfKinPhone.trim(),
-    bloodType:     !form.bloodType,
-    weekOfPregnancy: !(Number(form.weekOfPregnancy) >= 1 && Number(form.weekOfPregnancy) <= 42),
-    dueDate:       !form.dueDate,
-    deviceSuffix:  !form.deviceSuffix.trim(),
+    name:           !form.name.trim(),
+    nationalId:     !form.nationalId.trim(),
+    dateOfBirth:    !form.dateOfBirth,
+    phoneDigits:    !form.phoneDigits.trim(),
+    county:         !form.county,
+    subCounty:      !form.subCounty.trim(),
+    nextOfKinName:  !form.nextOfKinName.trim(),
+    nextOfKinPhone: !form.nextOfKinPhoneDigits.trim(),
+    bloodType:      !form.bloodType,
+    weekOfPregnancy:!(Number(form.weekOfPregnancy) >= 1 && Number(form.weekOfPregnancy) <= 42),
+    dueDate:        !form.dueDate,
+    deviceSuffix:   !form.deviceSuffix.trim(),
   } : {};
 
-  function err(field) { return fe[field] ? ' reg-field--error' : ''; }
+  function err(f) { return fe[f] ? " reg-field--error" : ""; }
 
   async function handleSubmit(e) {
     e.preventDefault();
     if (isSubmitting) return;
     if (!isReady) { setShowErrors(true); return; }
     await onSubmit({
-      name: form.name.trim(),
-      nationalId: form.nationalId.trim(),
-      dateOfBirth: form.dateOfBirth || undefined,
-      age: calcAge(form.dateOfBirth),
-      phoneNumber: form.phoneDigits ? form.countryCode + form.phoneDigits : '',
-      nhifNumber: form.nhifNumber.trim() || undefined,
-      county: form.county || undefined,
-      subCounty: form.subCounty.trim() || undefined,
-      nextOfKinName: form.nextOfKinName.trim() || undefined,
-      nextOfKinPhone: form.nextOfKinPhone.trim() || undefined,
-      bloodType: form.bloodType || undefined,
-      weekOfPregnancy: Number(form.weekOfPregnancy),
-      dueDate: form.dueDate || undefined,
-      deviceId: form.deviceSuffix ? 'ORA-' + form.deviceSuffix.toUpperCase() : '',
+      name:           form.name.trim(),
+      nationalId:     form.nationalId.trim(),
+      dateOfBirth:    form.dateOfBirth || undefined,
+      age:            calcAge(form.dateOfBirth),
+      phoneNumber:    form.phoneDigits ? form.countryCode + form.phoneDigits : "",
+      nhifNumber:     form.nhifNumber.trim() || undefined,
+      county:         form.county || undefined,
+      subCounty:      form.subCounty.trim() || undefined,
+      nextOfKinName:  form.nextOfKinName.trim() || undefined,
+      nextOfKinPhone: form.nextOfKinPhoneDigits ? form.nextOfKinCountryCode + form.nextOfKinPhoneDigits : undefined,
+      bloodType:      form.bloodType || undefined,
+      weekOfPregnancy:Number(form.weekOfPregnancy),
+      dueDate:        form.dueDate || undefined,
+      deviceId:       form.deviceSuffix ? "MTL-" + form.deviceSuffix.toUpperCase() : "",
+      assignedCHW:    selectedCHW ? { name: selectedCHW.name, phone: selectedCHW.phone } : undefined,
     });
   }
 
@@ -1042,98 +444,114 @@ function AddMotherModal({ onClose, error, isSubmitting, onSubmit }) {
       <div className="reg-modal">
         <div className="reg-modal__header">
           <div>
-            <h2 className="reg-modal__title">Register New Patient</h2>
+            <h2 className="reg-modal__title">Register New Mother</h2>
             <p className="reg-modal__sub">Capture demographics and clinical baseline.</p>
           </div>
-          <button type="button" className="reg-modal__close" onClick={onClose}>✕</button>
+          <button type="button" className="reg-modal__close" onClick={onClose}>&#x2715;</button>
         </div>
         <form className="reg-form" onSubmit={handleSubmit}>
           <div className="reg-grid">
-            <label className={`reg-field${err('name')}`}>
+            <label className={"reg-field" + err("name")}>
               <span>Full Name <em>*</em></span>
-              <input type="text" value={form.name} onChange={(e) => update('name', e.target.value)} placeholder="e.g. Amina Ochieng" />
+              <input type="text" value={form.name} onChange={(e) => update("name", e.target.value)} placeholder="e.g. Amina Ochieng" />
             </label>
-            <label className={`reg-field${err('nationalId')}`}>
+            <label className={"reg-field" + err("nationalId")}>
               <span>National ID Number <em>*</em></span>
-              <input type="text" inputMode="numeric" value={form.nationalId} onChange={(e) => update('nationalId', e.target.value.replace(/\D/g, ''))} placeholder="e.g. 12345678" />
+              <input type="text" inputMode="numeric" value={form.nationalId} onChange={(e) => update("nationalId", e.target.value.replace(/\D/g,""))} placeholder="e.g. 12345678" />
             </label>
-
-            <label className={`reg-field${err('dateOfBirth')}`}>
+            <label className={"reg-field" + err("dateOfBirth")}>
               <span>Date of Birth <em>*</em></span>
-              <input type="date" value={form.dateOfBirth} onChange={(e) => update('dateOfBirth', e.target.value)} />
+              <input type="date" value={form.dateOfBirth} onChange={(e) => update("dateOfBirth", e.target.value)} />
             </label>
-
-            <label className={`reg-field${err('phoneDigits')}`}>
+            <label className={"reg-field" + err("phoneDigits")}>
               <span>Phone Number <em>*</em></span>
               <div className="reg-prefixed">
-                <select className="reg-country-select" value={form.countryCode} onChange={(e) => update('countryCode', e.target.value)}>
-                  {COUNTRY_CODES.map(({ code, label }) => (
-                    <option key={code} value={code}>{label}</option>
-                  ))}
+                <select className="reg-country-select" value={form.countryCode} onChange={(e) => update("countryCode", e.target.value)}>
+                  {COUNTRY_CODES.map(({ code, label }) => <option key={code} value={code}>{label}</option>)}
                 </select>
-                <input type="tel" inputMode="numeric" value={form.phoneDigits} onChange={(e) => update('phoneDigits', e.target.value.replace(/\D/g, ''))} placeholder="712 345 678" />
+                <input type="tel" inputMode="numeric" value={form.phoneDigits} onChange={(e) => update("phoneDigits", e.target.value.replace(/\D/g,""))} placeholder="712 345 678" />
               </div>
             </label>
             <label className="reg-field">
               <span>NHIF Number <span className="reg-optional">(optional)</span></span>
-              <input type="text" value={form.nhifNumber} onChange={(e) => update('nhifNumber', e.target.value)} />
+              <input type="text" value={form.nhifNumber} onChange={(e) => update("nhifNumber", e.target.value)} />
             </label>
-
-            <label className={`reg-field${err('county')}`}>
+            <label className={"reg-field" + err("county")}>
               <span>County <em>*</em></span>
-              <select value={form.county} onChange={(e) => update('county', e.target.value)}>
+              <select value={form.county} onChange={(e) => update("county", e.target.value)}>
                 <option value="">Select county</option>
                 {KENYA_COUNTIES.map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
             </label>
-            <label className={`reg-field${err('subCounty')}`}>
+            <label className={"reg-field" + err("subCounty")}>
               <span>Sub-County <em>*</em></span>
-              <input type="text" value={form.subCounty} onChange={(e) => update('subCounty', e.target.value)} />
+              <select value={form.subCounty} onChange={(e) => update("subCounty", e.target.value)} disabled={!form.county}>
+                <option value="">{form.county ? "Select sub-county" : "Select county first"}</option>
+                {(COUNTY_SUBCOUNTIES[form.county] || []).map((sc) => <option key={sc} value={sc}>{sc}</option>)}
+              </select>
             </label>
-
-            <label className={`reg-field${err('nextOfKinName')}`}>
+            {form.subCounty && (
+              <div className="reg-field reg-chw-section">
+                <span>Assign Community Health Worker <span className="reg-optional">(optional)</span></span>
+                {chwLoading && <p className="reg-chw-hint">Loading CHWs in {form.subCounty}...</p>}
+                {!chwLoading && chws.length === 0 && <p className="reg-chw-hint">No CHWs registered for {form.subCounty} yet.</p>}
+                {!chwLoading && chws.length > 0 && (
+                  <div className="reg-chw-list">
+                    {chws.map((chw) => (
+                      <button key={chw._id} type="button"
+                        className={"reg-chw-card" + (selectedCHW?._id === chw._id ? " reg-chw-card--selected" : "")}
+                        onClick={() => setSelectedCHW(selectedCHW?._id === chw._id ? null : chw)}>
+                        <strong>{chw.name}</strong>
+                        <span>{chw.phone}</span>
+                        {selectedCHW?._id === chw._id && <span className="reg-chw-badge">Assigned</span>}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+            <label className={"reg-field" + err("nextOfKinName")}>
               <span>Next of Kin Name <em>*</em></span>
-              <input type="text" value={form.nextOfKinName} onChange={(e) => update('nextOfKinName', e.target.value)} />
+              <input type="text" value={form.nextOfKinName} onChange={(e) => update("nextOfKinName", e.target.value)} />
             </label>
-            <label className={`reg-field${err('nextOfKinPhone')}`}>
+            <label className={"reg-field" + err("nextOfKinPhone")}>
               <span>Next of Kin Phone <em>*</em></span>
-              <input type="tel" value={form.nextOfKinPhone} onChange={(e) => update('nextOfKinPhone', e.target.value)} />
+              <div className="reg-prefixed">
+                <select className="reg-country-select" value={form.nextOfKinCountryCode} onChange={(e) => update("nextOfKinCountryCode", e.target.value)}>
+                  {COUNTRY_CODES.map(({ code, label }) => <option key={code} value={code}>{label}</option>)}
+                </select>
+                <input type="tel" inputMode="numeric" value={form.nextOfKinPhoneDigits} onChange={(e) => update("nextOfKinPhoneDigits", e.target.value.replace(/\D/g,""))} placeholder="712 345 678" />
+              </div>
             </label>
-
-            <label className={`reg-field${err('bloodType')}`}>
+            <label className={"reg-field" + err("bloodType")}>
               <span>Blood Group <em>*</em></span>
-              <select value={form.bloodType} onChange={(e) => update('bloodType', e.target.value)}>
+              <select value={form.bloodType} onChange={(e) => update("bloodType", e.target.value)}>
                 <option value="">Select</option>
                 {BLOOD_GROUPS.map((b) => <option key={b} value={b}>{b}</option>)}
               </select>
             </label>
-            <label className={`reg-field${err('weekOfPregnancy')}`}>
+            <label className={"reg-field" + err("weekOfPregnancy")}>
               <span>Week of Pregnancy <em>*</em></span>
-              <input type="number" min="1" max="42" value={form.weekOfPregnancy} onChange={(e) => update('weekOfPregnancy', e.target.value)} placeholder="e.g. 22" />
+              <input type="number" min="1" max="42" value={form.weekOfPregnancy} onChange={(e) => update("weekOfPregnancy", e.target.value)} placeholder="e.g. 22" />
             </label>
-
-            <label className={`reg-field${err('dueDate')}`}>
+            <label className={"reg-field" + err("dueDate")}>
               <span>Expected Delivery Date <em>*</em></span>
-              <input type="date" value={form.dueDate} onChange={(e) => update('dueDate', e.target.value)} />
+              <input type="date" value={form.dueDate} onChange={(e) => update("dueDate", e.target.value)} />
             </label>
-            <label className={`reg-field${err('deviceSuffix')}`}>
+            <label className={"reg-field" + err("deviceSuffix")}>
               <span>Device ID <em>*</em></span>
               <div className="reg-prefixed">
-                <span className="reg-prefix">ORA-</span>
-                <input type="text" value={form.deviceSuffix} onChange={(e) => update('deviceSuffix', e.target.value)} placeholder="NS-3" />
+                <span className="reg-prefix">MTL-</span>
+                <input type="text" value={form.deviceSuffix} onChange={(e) => update("deviceSuffix", e.target.value)} placeholder="NS-3" />
               </div>
             </label>
           </div>
-
-          {showErrors && !isReady && (
-            <p className="reg-error" role="alert">Please fill in all required fields highlighted in red.</p>
-          )}
+          {showErrors && !isReady && <p className="reg-error" role="alert">Please fill in all required fields highlighted in red.</p>}
           {error && <p className="reg-error" role="alert">{error}</p>}
-
           <div className="reg-actions">
             <button type="button" onClick={onClose}>Cancel</button>
             <button type="submit" className="reg-submit" disabled={isSubmitting}>
-              {isSubmitting ? 'Saving...' : 'Save Patient'}
+              {isSubmitting ? "Saving..." : "Save Mother"}
             </button>
           </div>
         </form>
@@ -1141,21 +559,3 @@ function AddMotherModal({ onClose, error, isSubmitting, onSubmit }) {
     </div>
   );
 }
-
-function WellnessCard({ label, value, unit, progress, helper, tone = 'teal' }) {
-  return (
-    <article className="wellness-card">
-      <span>{label}</span>
-      <strong>
-        {value}
-        <small>{unit}</small>
-      </strong>
-      <div className="progress-track" aria-hidden="true">
-        <i className={tone} style={{ width: `${progress}%` }} />
-      </div>
-      <em>{helper}</em>
-    </article>
-  );
-}
-
-export default StaffDashboard;

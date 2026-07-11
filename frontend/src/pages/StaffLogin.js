@@ -1,37 +1,36 @@
-import React, { useState, useMemo, useRef } from "react";
+import React, { useRef, useState, useMemo } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { login } from "../services/api";
 import "./StaffLogin.css";
 
-const STRIP_STATE = {
-  EMPTY: "empty",
-  PARTIAL: "partial",
-  READY: "ready",
-  ERROR: "error",
-};
-
 export default function StaffLogin() {
   const navigate = useNavigate();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [email, setEmail]               = useState("");
+  const [password, setPassword]         = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState("");
-  const [isTyping, setIsTyping] = useState(false);
-  const typingTimer = useRef(null);
+  const [isLoading, setIsLoading]       = useState(false);
+  const [error, setError]               = useState("");
+  const [pulses, setPulses]             = useState([]);
+
+  const ecgRef = useRef(null);
 
   const stripState = useMemo(() => {
-    if (error) return STRIP_STATE.ERROR;
-    const filledCount = [email.trim(), password.trim()].filter(Boolean).length;
-    if (filledCount === 0) return STRIP_STATE.EMPTY;
-    if (filledCount === 1) return STRIP_STATE.PARTIAL;
-    return STRIP_STATE.READY;
+    if (error) return "error";
+    const filled = [email.trim(), password.trim()].filter(Boolean).length;
+    if (filled === 0) return "empty";
+    if (filled === 1) return "partial";
+    return "ready";
   }, [email, password, error]);
 
-  function handleTyping() {
-    setIsTyping(true);
-    clearTimeout(typingTimer.current);
-    typingTimer.current = setTimeout(() => setIsTyping(false), 800);
+  function triggerPulse() {
+    if (!ecgRef.current) return;
+    const width = ecgRef.current.getBoundingClientRect().width;
+    // Each pulse is independent — no lock, multiple can coexist
+    setPulses(prev => [...prev, { id: Date.now() + Math.random(), to: width + 80 }]);
+  }
+
+  function removePulse(id) {
+    setPulses(prev => prev.filter(p => p.id !== id));
   }
 
   async function handleSubmit(e) {
@@ -46,125 +45,120 @@ export default function StaffLogin() {
       localStorage.setItem("mamatoto_link_token", token);
       navigate("/dashboard");
     } catch (err) {
-      const message =
+      setError(
         err?.response?.data?.message ||
         err?.message ||
-        "We couldn't sign you in. Check your email and password.";
-      setError(message);
+        "We couldn't sign you in. Check your email and password."
+      );
     } finally {
       setIsLoading(false);
     }
   }
 
-  const ecgClass = `vitals-line${isTyping ? ` vitals-line--active vitals-line--${stripState}` : ""}`;
-
   return (
     <div className="staff-login">
-      {/* Full-screen ECG stage */}
-      <div className="ecg-stage" aria-hidden="true">
-        <div className="ecg-stage__glow" />
-        <div className={ecgClass}>
-          {/* Flat line — idle state */}
-          <svg className="vitals-line__flat" viewBox="0 0 400 80" preserveAspectRatio="none">
-            <line x1="0" y1="40" x2="400" y2="40" className="vitals-line__path" />
-          </svg>
-          {/* QRS scrolling track — active state */}
-          <div className="vitals-line__track">
-            {[0, 1].map((i) => (
-              <svg key={i} className="vitals-line__svg" viewBox="0 0 400 80" preserveAspectRatio="none">
-                <path
-                  className="vitals-line__path"
-                  d="M0,40 L140,40 L149,33 L155,54 L167,3 L177,57 L187,20 L195,50 L203,34 L210,40 L400,40"
-                  fill="none"
-                />
-              </svg>
-            ))}
-          </div>
+
+      {/* ── Left panel — navy brand ── */}
+      <div className="sl-left">
+        <div className="sl-brand">
+          <div className="sl-brand__mark">M</div>
+          <h1 className="sl-brand__name">MamaToto Link</h1>
+          <p className="sl-brand__sub">Maternal Monitoring</p>
+          <p className="sl-brand__tagline">
+            Catching risk early before it becomes an emergency.
+          </p>
         </div>
+
+        {/* ECG — one new pulse per keystroke, all travel simultaneously */}
+        <div className="sl-ecg" ref={ecgRef} aria-hidden="true">
+          <svg className="sl-ecg__svg" height="60">
+            {/* Flat baseline — always visible */}
+            <line className="sl-ecg__baseline" x1="0" y1="30" x2="100%" y2="30" />
+
+            {/* Each pulse mounts fresh → its CSS animation starts immediately */}
+            {pulses.map(({ id, to }) => (
+              <g
+                key={id}
+                className="sl-ecg__pulse"
+                style={{ "--pulse-to": `${to}px` }}
+                onAnimationEnd={() => removePulse(id)}
+              >
+                <path
+                  className="sl-ecg__qrs"
+                  d="M0,30 L15,30 L20,26 L24,30 L26,33 L30,5 L34,54 L38,30 L44,23 L52,30 L68,30"
+                />
+              </g>
+            ))}
+          </svg>
+        </div>
+
+        <p className="sl-left__byline">MamaToto Link · Nandi County Health</p>
       </div>
 
-      {/* Content overlay */}
-      <div className="staff-login__content">
-        <div className="staff-login__brand">
-          <div className="staff-login__brand-main">
-            <p className="staff-login__wordmark">MamaToto Link</p>
-            <p className="staff-login__tagline">
-              Catching risk early, in the field, before it becomes an emergency.
-            </p>
-          </div>
-          <p className="staff-login__byline">A tool for Community Health Workers.</p>
-        </div>
-
+      {/* ── Right panel — login form ── */}
+      <div className="sl-right">
         <form
-          className={`login-card login-card--${stripState}`}
+          className={`sl-card sl-card--${stripState}`}
           onSubmit={handleSubmit}
           noValidate
         >
-          <div className="login-card__body">
-            <h1 className="login-card__title">Sign in</h1>
-            <p className="login-card__subtitle">
-              Use the credentials issued by your facility coordinator.
-            </p>
+          <h2 className="sl-card__title">Sign in</h2>
+          <p className="sl-card__subtitle">
+            Use the credentials issued by your facility coordinator.
+          </p>
 
-            <label className="field" htmlFor="email">
-              <span className="field__label">Work email</span>
+          <label className="sl-field" htmlFor="email">
+            <span className="sl-field__label">Work email</span>
+            <input
+              id="email"
+              name="email"
+              type="email"
+              autoComplete="email"
+              value={email}
+              onChange={(e) => { setEmail(e.target.value); triggerPulse(); }}
+              disabled={isLoading}
+              placeholder="you@mamatotolink.org"
+            />
+          </label>
+
+          <label className="sl-field" htmlFor="password">
+            <span className="sl-field__label">Password</span>
+            <div className="sl-field__row">
               <input
-                id="email"
-                name="email"
-                type="email"
-                autoComplete="email"
-                value={email}
-                onChange={(e) => { setEmail(e.target.value); handleTyping(); }}
+                id="password"
+                name="password"
+                type={showPassword ? "text" : "password"}
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => { setPassword(e.target.value); triggerPulse(); }}
                 disabled={isLoading}
-                placeholder="you@mamatotolink.org"
+                placeholder="Enter your password"
               />
-            </label>
-
-            <label className="field" htmlFor="password">
-              <span className="field__label">Password</span>
-              <div className="field__input-row">
-                <input
-                  id="password"
-                  name="password"
-                  type={showPassword ? "text" : "password"}
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => { setPassword(e.target.value); handleTyping(); }}
-                  disabled={isLoading}
-                  placeholder="Enter your password"
-                />
-                <button
-                  type="button"
-                  className="field__toggle"
-                  onClick={() => setShowPassword((v) => !v)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                >
-                  {showPassword ? "Hide" : "Show"}
-                </button>
-              </div>
-            </label>
-
-            {error && (
-              <p className="login-card__error" role="alert">{error}</p>
-            )}
-
-            <button
-              type="submit"
-              className="login-card__submit"
-              disabled={isLoading || !email.trim() || !password.trim()}
-            >
-              {isLoading ? "Signing in…" : "Sign in"}
-            </button>
-
-            <div className="login-card__footer">
-              <a className="login-card__help" href="/help/password">
-                Forgot your password?
-              </a>
-              <span className="login-card__separator">•</span>
-              <Link to="/signup" className="login-card__signup">
-                Create account
-              </Link>
+              <button
+                type="button"
+                className="sl-field__toggle"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+              >
+                {showPassword ? "Hide" : "Show"}
+              </button>
             </div>
+          </label>
+
+          {error && <p className="sl-card__error" role="alert">{error}</p>}
+
+          <button
+            type="submit"
+            className="sl-card__submit"
+            disabled={isLoading || !email.trim() || !password.trim()}
+          >
+            {isLoading ? "Signing in…" : "Sign in"}
+          </button>
+
+          <div className="sl-card__footer">
+            <a className="sl-card__link" href="/help/password">Forgot password?</a>
+            <span className="sl-card__sep">·</span>
+            <Link to="/signup" className="sl-card__link">Create account</Link>
           </div>
         </form>
       </div>

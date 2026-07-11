@@ -1,8 +1,9 @@
 const Mother = require('../models/Mother');
+const { sendAssignmentSMS, sendManualNotifySMS } = require('../services/sms');
 
 exports.getAllMothers = async (req, res) => {
   try {
-    const mothers = await Mother.find({ isActive: true }).populate('assignedStaff', 'name role');
+    const mothers = await Mother.find({ isActive: { $ne: false } }).populate('assignedStaff', 'name role');
     res.json(mothers);
   } catch (err) { res.status(500).json({ message: err.message }); }
 };
@@ -18,6 +19,14 @@ exports.getMother = async (req, res) => {
 exports.createMother = async (req, res) => {
   try {
     const mother = await Mother.create({ ...req.body, assignedStaff: req.user._id });
+
+    // If a CHW was assigned at registration, notify them immediately
+    if (mother.assignedCHW?.phone) {
+      sendAssignmentSMS(mother.assignedCHW, mother).catch((err) =>
+        console.error('Assignment SMS failed:', err.message)
+      );
+    }
+
     res.status(201).json(mother);
   } catch (err) { res.status(500).json({ message: err.message }); }
 };
@@ -26,5 +35,18 @@ exports.updateMother = async (req, res) => {
   try {
     const mother = await Mother.findByIdAndUpdate(req.params.id, req.body, { new: true });
     res.json(mother);
+  } catch (err) { res.status(500).json({ message: err.message }); }
+};
+
+// POST /api/mothers/:id/notify — manual alert trigger from dashboard
+exports.notifyMother = async (req, res) => {
+  try {
+    const mother = await Mother.findById(req.params.id);
+    if (!mother) return res.status(404).json({ message: 'Mother not found' });
+
+    const results = await sendManualNotifySMS(mother);
+    const sent = results.filter((r) => r.status === 'fulfilled').length;
+
+    res.json({ sent, total: results.length });
   } catch (err) { res.status(500).json({ message: err.message }); }
 };

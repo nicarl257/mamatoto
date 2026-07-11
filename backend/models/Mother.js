@@ -17,8 +17,10 @@ const motherSchema = new mongoose.Schema({
   weekOfPregnancy:{ type: Number, required: true },
   dueDate:        { type: Date },
   assignedStaff:  { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  assignedCHW:    { name: { type: String }, phone: { type: String } },
   deviceId:       { type: String },
   isActive:       { type: Boolean, default: true },
+  lastAlertNotifiedAt: { type: Date },
 }, { timestamps: true });
 
 module.exports = mongoose.model('Mother', motherSchema);

@@ -24,6 +24,7 @@ app.use(express.json());
 app.use('/api/auth',    require('./routes/auth'));
 app.use('/api/health',  require('./routes/health'));
 app.use('/api/mothers', require('./routes/mothers'));
+app.use('/api/chw',     require('./routes/chw'));
 
 // Socket.io: staff clients join a room per mother they're watching
 io.on('connection', (socket) => {

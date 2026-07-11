@@ -26,7 +26,7 @@ export default function MotherLogin() {
     try {
       const digits = phone.trim().replace(/^0/, '');
       const email = '+254' + digits;
-      const password = 'ORA-' + device.trim().toUpperCase();
+      const password = 'MTL-' + device.trim().toUpperCase();
       const response = await loginMother(email, password);
       const token = response?.data?.token;
       if (!token) throw new Error('No token returned.');
@@ -97,7 +97,7 @@ export default function MotherLogin() {
             <label className="ml-field" htmlFor="device">
               <span className="ml-field__label">Device ID</span>
               <div className="ml-field__prefixed">
-                <span className="ml-field__prefix">ORA-</span>
+                <span className="ml-field__prefix">MTL-</span>
                 <input
                   id="device"
                   type="text"
@@ -107,7 +107,7 @@ export default function MotherLogin() {
                   disabled={isLoading}
                 />
               </div>
-              <span className="ml-field__hint">Your Oraimo watch device identifier</span>
+              <span className="ml-field__hint">Your MamaToto Link device identifier</span>
             </label>
 
             {error && <p className="mother-card__error" role="alert">{error}</p>}

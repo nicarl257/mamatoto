@@ -109,7 +109,7 @@ function WatchSection({ motherId }) {
       {status === 'disconnected' && (
         <div className="mp-watch__idle">
           <p className="mp-watch__desc">
-            Connect your Oraimo watch via Bluetooth to stream live heart rate and SpO₂ readings directly to your dashboard.
+            Connect your MamaToto Link device via Bluetooth to stream live heart rate and SpO₂ readings directly to your dashboard.
           </p>
           <button className="mp-watch__btn mp-watch__btn--connect" onClick={connect}>
             Connect Watch

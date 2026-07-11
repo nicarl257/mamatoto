@@ -2,12 +2,27 @@ import { useEffect, useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import api from './services/api';
 import { connectSocket, disconnectSocket } from './services/socket';
+import AppShell from './components/AppShell';
+import DashboardHome from './components/DashboardHome';
 import StaffDashboard from './components/StaffDashboard';
+import MotherDetails from './components/MotherDetails';
 import StaffLogin from './pages/StaffLogin';
 import StaffSignup from './pages/StaffSignup';
 import MotherLogin from './pages/MotherLogin';
 import MotherRegister from './pages/MotherRegister';
 import MotherPortal from './components/MotherPortal';
+
+function ComingSoon({ title }) {
+  return (
+    <div className="coming-soon">
+      <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#35b6ba" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" />
+      </svg>
+      <h2>{title}</h2>
+      <p>This section is coming soon. Check back after the next sprint.</p>
+    </div>
+  );
+}
 
 function RequireStaffAuth({ children }) {
   const token = localStorage.getItem('mamatoto_link_token');
@@ -46,14 +61,32 @@ function App() {
         {/* Staff routes */}
         <Route path="/login" element={<StaffLogin />} />
         <Route path="/signup" element={<StaffSignup />} />
+        {/* New AppShell layout — nested tabs */}
         <Route
           path="/dashboard"
           element={
             <RequireStaffAuth>
-              <StaffDashboard apiStatus={apiStatus} socketStatus={socketStatus} />
+              <AppShell apiStatus={apiStatus} socketStatus={socketStatus} />
             </RequireStaffAuth>
           }
-        />
+        >
+          <Route index element={<DashboardHome />} />
+          <Route path="patients" element={
+            <RequireStaffAuth>
+              <StaffDashboard />
+            </RequireStaffAuth>
+          } />
+          <Route path="patients/:id" element={
+            <RequireStaffAuth>
+              <MotherDetails />
+            </RequireStaffAuth>
+          } />
+          <Route path="community-workers" element={<ComingSoon title="Community Workers" />} />
+          <Route path="laboratory"        element={<ComingSoon title="Laboratory" />} />
+          <Route path="billing"           element={<ComingSoon title="Billing" />} />
+          <Route path="referrals"         element={<ComingSoon title="Referrals" />} />
+          <Route path="settings"          element={<ComingSoon title="Settings" />} />
+        </Route>
 
         {/* Mother (patient) routes */}
         <Route path="/mother/login" element={<MotherLogin />} />

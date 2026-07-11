@@ -31,7 +31,7 @@ export default function MotherRegister() {
     try {
       const digits = phone.trim().replace(/^0/, '');
       const email = '+254' + digits;
-      const password = 'ORA-' + device.trim().toUpperCase();
+      const password = 'MTL-' + device.trim().toUpperCase();
       const response = await registerMother(name.trim(), email, password);
       const token = response?.data?.token;
       if (!token) throw new Error('No token returned.');
@@ -79,7 +79,7 @@ export default function MotherRegister() {
           <div className="mr-card__body">
             <h1 className="mr-card__title">Create Account</h1>
             <p className="mr-card__subtitle">
-              Register with your name, phone number, and Oraimo watch device ID.
+              Register with your name, phone number, and MamaToto Link device ID.
             </p>
 
             <label className="mr-field" htmlFor="name">
@@ -115,9 +115,9 @@ export default function MotherRegister() {
             </label>
 
             <label className="mr-field" htmlFor="device">
-              <span className="mr-field__label">Oraimo Device ID</span>
+              <span className="mr-field__label">MamaToto Link Device ID</span>
               <div className="mr-field__prefixed">
-                <span className="mr-field__prefix">ORA-</span>
+                <span className="mr-field__prefix">MTL-</span>
                 <input
                   id="device"
                   type="text"
@@ -127,7 +127,7 @@ export default function MotherRegister() {
                   disabled={isLoading}
                 />
               </div>
-              <span className="mr-field__hint">Found in OHealth → Profile → Device · This is your password</span>
+              <span className="mr-field__hint">Found on the label of your device · This is your password</span>
             </label>
 
             {error && <p className="mr-card__error" role="alert">{error}</p>}

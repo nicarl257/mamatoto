@@ -1,0 +1,76 @@
+let _sms = null;
+
+function getClient() {
+  if (_sms) return _sms;
+  if (!process.env.AT_API_KEY || !process.env.AT_USERNAME) return null;
+  const AT = require('africastalking');
+  _sms = AT({ apiKey: process.env.AT_API_KEY, username: process.env.AT_USERNAME }).SMS;
+  return _sms;
+}
+
+async function sendSMS(to, message) {
+  const client = getClient();
+  if (!client) {
+    console.log(`[SMS not configured] → ${Array.isArray(to) ? to.join(', ') : to}`);
+    console.log(`[SMS body] ${message}`);
+    return { simulated: true };
+  }
+  return client.send({
+    to: Array.isArray(to) ? to : [to],
+    message,
+    from: process.env.AT_SENDER_ID || undefined,
+  });
+}
+
+async function sendAssignmentSMS(chw, mother) {
+  const message =
+    `MamaToto Link: You have been assigned a new patient.\n` +
+    `Name: ${mother.name}\n` +
+    `Phone: ${mother.phoneNumber || 'N/A'}\n` +
+    `Week: ${mother.weekOfPregnancy} of pregnancy\n` +
+    `Please follow up with her soon.`;
+  return sendSMS(chw.phone, message);
+}
+
+async function sendAlertSMS(mother, reading) {
+  const results = [];
+
+  if (mother.assignedCHW?.phone) {
+    const msg =
+      `ALERT - MamaToto Link: ${mother.name} needs urgent attention.\n` +
+      `BP: ${reading.bloodPressure || '?'}, HR: ${reading.heartRate || '?'} bpm, SpO2: ${reading.bloodOxygen || '?'}%.\n` +
+      `Please respond immediately.`;
+    results.push(sendSMS(mother.assignedCHW.phone, msg));
+  }
+
+  if (mother.nextOfKinPhone) {
+    const msg =
+      `MamaToto Link: ${mother.name}'s health needs urgent attention. ` +
+      `Her care team has been notified and is responding.`;
+    results.push(sendSMS(mother.nextOfKinPhone, msg));
+  }
+
+  return Promise.allSettled(results);
+}
+
+async function sendManualNotifySMS(mother) {
+  const results = [];
+
+  if (mother.assignedCHW?.phone) {
+    const msg =
+      `MamaToto Link: ${mother.name} requires your attention. ` +
+      `Please check in with her as soon as possible.`;
+    results.push(sendSMS(mother.assignedCHW.phone, msg));
+  }
+
+  if (mother.nextOfKinPhone) {
+    const msg =
+      `MamaToto Link: The care team has sent an update regarding ${mother.name}. ` +
+      `Please contact her Community Health Worker for details.`;
+    results.push(sendSMS(mother.nextOfKinPhone, msg));
+  }
+
+  return Promise.allSettled(results);
+}
+
+module.exports = { sendSMS, sendAssignmentSMS, sendAlertSMS, sendManualNotifySMS };

@@ -1,5 +1,8 @@
 const HealthReading = require('../models/HealthReading');
 const Mother = require('../models/Mother');
+const { sendAlertSMS } = require('../services/sms');
+
+const ALERT_COOLDOWN_MS = 30 * 60 * 1000; // 30 minutes between auto-SMS per patient
 
 // Alert thresholds for pregnant mothers
 const THRESHOLDS = {
@@ -50,6 +53,21 @@ exports.ingestReading = async (req, res) => {
       io.to(`mother_${motherId}`).emit('new_reading', reading);
       if (alerts.length > 0) {
         io.emit('alert', { motherId, alerts, timestamp: reading.timestamp });
+      }
+    }
+
+    // Auto-SMS on high-severity alerts with cooldown to avoid spamming
+    const hasHighAlert = alerts.some((a) => a.severity === 'high');
+    if (hasHighAlert) {
+      const mother = await Mother.findById(motherId);
+      if (mother) {
+        const lastSent = mother.lastAlertNotifiedAt?.getTime() || 0;
+        if (Date.now() - lastSent > ALERT_COOLDOWN_MS) {
+          sendAlertSMS(mother, reading).catch((err) =>
+            console.error('Alert SMS failed:', err.message)
+          );
+          await Mother.findByIdAndUpdate(motherId, { lastAlertNotifiedAt: new Date() });
+        }
       }
     }
 
