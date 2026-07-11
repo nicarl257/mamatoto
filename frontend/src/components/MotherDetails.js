@@ -162,11 +162,18 @@ function EditMotherModal({ mother, onClose, onSaved }) {
         dueDate:        form.dueDate || undefined,
         deviceId:       form.deviceId.trim() || undefined,
       };
-      await updateMother(mother._id || mother.id, payload);
+      console.log('[handleSave] form:', JSON.stringify(form));
+      console.log('[handleSave] payload:', JSON.stringify(payload));
+      const res = await updateMother(mother._id || mother.id, payload);
+      console.log('[EditModal] save response status:', res.status, 'data:', res.data);
       onSaved();
     } catch (e2) {
-      console.error("Save error:", e2);
-      setErr(e2?.response?.data?.message || "Save failed — check console for details.");
+      console.error('[EditModal] save error:', e2?.response?.status, e2?.response?.data, e2?.message);
+      setErr(
+        e2?.response?.data?.message ||
+        (e2?.response?.status ? `Server error ${e2.response.status}` : e2?.message) ||
+        "Save failed."
+      );
     } finally {
       setSaving(false);
     }

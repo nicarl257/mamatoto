@@ -33,9 +33,21 @@ exports.createMother = async (req, res) => {
 
 exports.updateMother = async (req, res) => {
   try {
-    const mother = await Mother.findByIdAndUpdate(req.params.id, { $set: req.body }, { new: true, runValidators: false });
+    const mother = await Mother.findById(req.params.id);
+    if (!mother) return res.status(404).json({ message: 'Mother not found' });
+    const allowed = [
+      'name','nationalId','dateOfBirth','age','gender','phoneNumber','nhifNumber',
+      'county','subCounty','nextOfKinName','nextOfKinPhone','bloodType','allergies',
+      'weekOfPregnancy','dueDate','assignedCHW','deviceId','isActive',
+    ];
+    allowed.forEach((key) => {
+      if (req.body[key] !== undefined) mother[key] = req.body[key];
+    });
+    await mother.save();
     res.json(mother);
-  } catch (err) { res.status(500).json({ message: err.message }); }
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
 };
 
 // POST /api/mothers/:id/notify — manual alert trigger from dashboard

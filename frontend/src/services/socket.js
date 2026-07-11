@@ -3,7 +3,8 @@ import { io } from 'socket.io-client';
 let socket;
 
 export const connectSocket = () => {
-  socket = io('http://localhost:5000');
+  const SOCKET_URL = import.meta.env.VITE_API_URL || window.location.origin;
+  socket = io(SOCKET_URL, { path: '/socket.io', transports: ['websocket', 'polling'] });
   return socket;
 };
 
