@@ -4,8 +4,13 @@ import { formatDistanceToNow } from "date-fns";
 import {
   AreaChart, Area, CartesianGrid, XAxis, YAxis, Tooltip, ResponsiveContainer,
 } from "recharts";
-import { getMother, getLatestReading, getReadings, notifyMother } from "../services/api";
+import { getMother, getLatestReading, getReadings, notifyMother, updateMother } from "../services/api";
 import "./MotherDetails.css";
+
+const KENYA_COUNTIES = Object.keys(COUNTY_SUBCOUNTIES).sort();
+const BLOOD_GROUPS = ["A+","A-","B+","B-","AB+","AB-","O+","O-"];
+const COUNTRY_CODES = ["+254","+255","+256","+250","+251","+252","+253","+211","+20","+27","+1","+44"];
+const COUNTY_SUBCOUNTIES = {"Baringo":["Baringo Central","Baringo North","Baringo South","Eldama Ravine","Mogotio","Tiaty"],"Bomet":["Bomet Central","Bomet East","Chepalungu","Konoin","Sotik"],"Bungoma":["Bumula","Kabuchai","Kanduyi","Kimilili","Mt Elgon","Sirisia","Tongaren","Webuye East","Webuye West"],"Busia":["Budalangi","Butula","Funyula","Nambale","Teso North","Teso South"],"Elgeyo-Marakwet":["Keiyo North","Keiyo South","Marakwet East","Marakwet West"],"Embu":["Embu East","Embu North","Embu West","Manyatta","Mbeere North","Mbeere South","Runyenjes"],"Garissa":["Balambala","Dadaab","Fafi","Garissa Township","Hulugho","Ijara","Lagdera"],"Homa Bay":["Homabay Town","Kabondo Kasipul","Karachuonyo","Kasipul","Mbita","Ndhiwa","Rachuonyo North","Rachuonyo South","Suba North","Suba South"],"Isiolo":["Garbatulla","Isiolo","Merti"],"Kajiado":["Kajiado Central","Kajiado East","Kajiado North","Kajiado South","Loitokitok"],"Kakamega":["Butere","Ikolomani","Khwisero","Likuyani","Lugari","Lurambi","Malava","Matete","Mumias East","Mumias West","Navakholo","Shinyalu"],"Kericho":["Ainamoi","Belgut","Bureti","Kipkelion East","Kipkelion West","Soin/Sigowet"],"Kiambu":["Gatundu North","Gatundu South","Githunguri","Juja","Kabete","Kiambaa","Kiambu","Kikuyu","Lari","Limuru","Ruiru","Thika Town"],"Kilifi":["Ganze","Kaloleni","Kilifi North","Kilifi South","Magarini","Malindi","Rabai"],"Kirinyaga":["Gichugu","Kirinyaga Central","Mwea East","Mwea West","Ndia"],"Kisii":["Bobasi","Bomachoge Borabu","Bomachoge Chache","Bonchari","Kitutu Chache North","Kitutu Chache South","Nyaribari Chache","Nyaribari Masaba","South Mugirango","West Mugirango"],"Kisumu":["Kisumu Central","Kisumu East","Kisumu West","Muhoroni","Nyakach","Nyando","Seme"],"Kitui":["Kitui Central","Kitui East","Kitui Rural","Kitui South","Kitui West","Mwingi Central","Mwingi North","Mwingi West"],"Kwale":["Kinango","Lungalunga","Matuga","Msambweni"],"Laikipia":["Laikipia East","Laikipia North","Laikipia West","Nanyuki","Nyahururu"],"Lamu":["Lamu East","Lamu West"],"Machakos":["Kathiani","Machakos Town","Masinga","Matungulu","Mavoko","Mwala","Yatta"],"Makueni":["Kaiti","Kibwezi East","Kibwezi West","Kilome","Makueni","Mbooni"],"Mandera":["Banissa","Lafey","Mandera East","Mandera North","Mandera South","Mandera West"],"Marsabit":["Laisamis","Moyale","North Horr","Saku"],"Meru":["Buuri","Igembe Central","Igembe North","Igembe South","Imenti North","Imenti South","Tigania East","Tigania West"],"Migori":["Awendo","Kuria East","Kuria West","Mabera","Ntimaru","Nyatike","Rongo","Suna East","Suna West","Uriri"],"Mombasa":["Changamwe","Jomvu","Kisauni","Likoni","Mvita","Nyali"],"Murang'a":["Gatanga","Kahuro","Kandara","Kangema","Kigumo","Kiharu","Mathioya","Murang'a South"],"Nairobi":["Dagoretti North","Dagoretti South","Embakasi Central","Embakasi East","Embakasi North","Embakasi South","Embakasi West","Githurai","Highridge","Kabete","Kamukunji","Kasarani","Kibra","Lang'ata","Makadara","Mathare","Njiru","Roysambu","Ruaraka","Starehe","Westlands"],"Nakuru":["Bahati","Gilgil","Kuresoi North","Kuresoi South","Molo","Naivasha","Nakuru Town East","Nakuru Town West","Njoro","Rongai","Subukia"],"Nandi":["Aldai","Chesumei","Emgwen","Mosop","Nandi Hills","Tindiret"],"Narok":["Emurua Dikirr","Kilgoris","Narok East","Narok North","Narok South","Narok West"],"Nyamira":["Borabu","Manga","Masaba North","Nyamira North","Nyamira South"],"Nyandarua":["Kinangop","Kipipiri","Ndaragwa","Ol Kalou","Ol Joro Orok"],"Nyeri":["Kieni East","Kieni West","Mathira East","Mathira West","Mukurweini","Nyeri Town","Tetu"],"Samburu":["Samburu East","Samburu North","Samburu West"],"Siaya":["Alego Usonga","Bondo","Gem","Rarieda","Ugenya","Ugunja"],"Taita-Taveta":["Mwatate","Taveta","Voi","Wundanyi"],"Tana River":["Bura","Galole","Garsen"],"Tharaka-Nithi":["Chuka/Igambang'ombe","Maara","Tharaka North","Tharaka South"],"Trans Nzoia":["Cherangany","Endebess","Kiminini","Kwanza","Saboti"],"Turkana":["Loima","Turkana Central","Turkana East","Turkana North","Turkana South","Turkana West"],"Uasin Gishu":["Ainabkoi","Kapseret","Kesses","Moiben","Soy","Turbo"],"Vihiga":["Emuhaya","Hamisi","Luanda","Sabatia","Vihiga"],"Wajir":["Eldas","Tarbaj","Wajir East","Wajir North","Wajir South","Wajir West"],"West Pokot":["Kacheliba","Kapenguria","Pokot South","West Pokot"]};
 
 function getStatus(reading) {
   if (!reading) return "monitor";
@@ -22,9 +27,9 @@ function getInitials(name = "") {
 
 function getTrimester(week) {
   const w = Number(week);
-  if (w <= 12) return { label: "1st Trimester", weeks: "Wks 1–12" };
-  if (w <= 27) return { label: "2nd Trimester", weeks: "Wks 13–27" };
-  return { label: "3rd Trimester", weeks: "Wks 28–42" };
+  if (w <= 12) return { label: "1st Trimester", weeks: "Wks 1-12" };
+  if (w <= 27) return { label: "2nd Trimester", weeks: "Wks 13-27" };
+  return { label: "3rd Trimester", weeks: "Wks 28-42" };
 }
 
 function getDaysUntilDue(dueDate) {
@@ -35,6 +40,21 @@ function getDaysUntilDue(dueDate) {
 function calcAge(dob) {
   if (!dob) return null;
   return Math.floor((Date.now() - new Date(dob).getTime()) / (1000 * 60 * 60 * 24 * 365.25));
+}
+
+function fmtDateInput(isoOrDate) {
+  if (!isoOrDate) return "";
+  const d = new Date(isoOrDate);
+  if (isNaN(d)) return "";
+  return d.toISOString().slice(0, 10);
+}
+
+function stripCountryCode(phone) {
+  if (!phone) return { code: "+254", digits: "" };
+  for (const code of COUNTRY_CODES) {
+    if (phone.startsWith(code)) return { code, digits: phone.slice(code.length) };
+  }
+  return { code: "+254", digits: phone };
 }
 
 const STATUS_LABELS  = { stable: "Stable", monitor: "Monitor", urgent: "Urgent" };
@@ -53,7 +73,7 @@ function buildAlerts(reading, mother) {
   if (reading.bloodOxygen && reading.bloodOxygen < 95)
     alerts.push({ tone: "urgent", title: "Low oxygen saturation", detail: reading.bloodOxygen + "% SpO2 needs immediate confirmation." });
   if (reading.bodyTemperature && reading.bodyTemperature >= 38)
-    alerts.push({ tone: "urgent", title: "Fever range temperature", detail: reading.bodyTemperature.toFixed(1) + "°C may indicate infection." });
+    alerts.push({ tone: "urgent", title: "Fever range temperature", detail: reading.bodyTemperature.toFixed(1) + "C may indicate infection." });
   if (reading.heartRate && reading.heartRate > 100)
     alerts.push({ tone: "monitor", title: "Tachycardia watch", detail: reading.heartRate + " bpm above target band." });
   if (reading.stressLevel && reading.stressLevel >= 65)
@@ -80,7 +100,7 @@ function generateClinicalNote(mother, reading, status) {
   return (
     "Patient " + mother.name + " is " + (week ? "at " + week + " weeks gestation" : "at unknown gestation") +
     " (" + tri + "), age " + age + ". " +
-    "Latest vitals: HR " + hr + " bpm, SpO₂ " + spo2 + "%, BP " + bp + ". " +
+    "Latest vitals: HR " + hr + " bpm, SpO2 " + spo2 + "%, BP " + bp + ". " +
     "Current monitoring status: " + STATUS_LABELS[status] + ". " +
     (daysLeft !== null ? (daysLeft > 0 ? "Due in " + daysLeft + " day" + (daysLeft === 1 ? "" : "s") + "." : "Overdue by " + Math.abs(daysLeft) + " day" + (Math.abs(daysLeft) === 1 ? "" : "s") + ".") : "") +
     (status === "urgent" ? " Recommend: confirm readings manually, left lateral rest, repeat BP in 15 min, escalate to obstetric clinician." :
@@ -89,6 +109,171 @@ function generateClinicalNote(mother, reading, status) {
   );
 }
 
+/* ───────────────────────── Edit Modal ───────────────────────────── */
+function EditMotherModal({ mother, onClose, onSaved }) {
+  const ph = stripCountryCode(mother.phoneNumber);
+  const nk = stripCountryCode(mother.nextOfKinPhone);
+
+  const [form, setForm] = useState({
+    name:                  mother.name || "",
+    nationalId:            mother.nationalId || "",
+    dateOfBirth:           fmtDateInput(mother.dateOfBirth),
+    countryCode:           ph.code,
+    phoneDigits:           ph.digits,
+    nhifNumber:            mother.nhifNumber || "",
+    county:                mother.county || "",
+    subCounty:             mother.subCounty || "",
+    nextOfKinName:         mother.nextOfKinName || "",
+    nextOfKinCountryCode:  nk.code,
+    nextOfKinPhoneDigits:  nk.digits,
+    bloodType:             mother.bloodType || "",
+    weekOfPregnancy:       mother.weekOfPregnancy ? String(mother.weekOfPregnancy) : "",
+    dueDate:               fmtDateInput(mother.dueDate),
+    deviceId:              mother.deviceId || "",
+  });
+  const [saving, setSaving] = useState(false);
+  const [err,    setErr]    = useState("");
+
+  function update(field, value) {
+    setForm((prev) => {
+      const next = { ...prev, [field]: value };
+      if (field === "county") next.subCounty = "";
+      return next;
+    });
+  }
+
+  async function handleSave(e) {
+    e.preventDefault();
+    setSaving(true); setErr("");
+    try {
+      const payload = {
+        name:           form.name.trim(),
+        nationalId:     form.nationalId.trim() || undefined,
+        dateOfBirth:    form.dateOfBirth || undefined,
+        age:            form.dateOfBirth ? calcAge(form.dateOfBirth) : mother.age,
+        phoneNumber:    form.phoneDigits ? form.countryCode + form.phoneDigits : undefined,
+        nhifNumber:     form.nhifNumber.trim() || undefined,
+        county:         form.county || undefined,
+        subCounty:      form.subCounty.trim() || undefined,
+        nextOfKinName:  form.nextOfKinName.trim() || undefined,
+        nextOfKinPhone: form.nextOfKinPhoneDigits ? form.nextOfKinCountryCode + form.nextOfKinPhoneDigits : undefined,
+        bloodType:      form.bloodType || undefined,
+        weekOfPregnancy:form.weekOfPregnancy ? Number(form.weekOfPregnancy) : undefined,
+        dueDate:        form.dueDate || undefined,
+        deviceId:       form.deviceId.trim() || undefined,
+      };
+      const res = await updateMother(mother._id || mother.id, payload);
+      onSaved(res.data);
+    } catch (e2) {
+      setErr(e2?.response?.data?.message || "Save failed. Please try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const subCounties = COUNTY_SUBCOUNTIES[form.county] || [];
+
+  return (
+    <div className="md-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="md-modal">
+        <div className="md-modal__head">
+          <h2>Edit Mother Profile</h2>
+          <button className="md-modal__close" onClick={onClose} type="button">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+            </svg>
+          </button>
+        </div>
+        <form className="md-modal__body" onSubmit={handleSave}>
+          {err && <p className="md-modal__error">{err}</p>}
+
+          <div className="md-edit-grid">
+            <label className="md-edit-field">
+              <span>Full Name</span>
+              <input value={form.name} onChange={(e) => update("name", e.target.value)} placeholder="Full name" />
+            </label>
+            <label className="md-edit-field">
+              <span>National ID</span>
+              <input value={form.nationalId} onChange={(e) => update("nationalId", e.target.value.replace(/\D/g,""))} inputMode="numeric" placeholder="e.g. 12345678" />
+            </label>
+            <label className="md-edit-field">
+              <span>Date of Birth</span>
+              <input type="date" value={form.dateOfBirth} onChange={(e) => update("dateOfBirth", e.target.value)} />
+            </label>
+            <label className="md-edit-field">
+              <span>Phone Number</span>
+              <div className="md-edit-field__row">
+                <select value={form.countryCode} onChange={(e) => update("countryCode", e.target.value)} className="md-edit-cc">
+                  {COUNTRY_CODES.map((c) => <option key={c} value={c}>{c}</option>)}
+                </select>
+                <input value={form.phoneDigits} onChange={(e) => update("phoneDigits", e.target.value.replace(/\D/g,""))} inputMode="numeric" placeholder="712345678" />
+              </div>
+            </label>
+            <label className="md-edit-field">
+              <span>NHIF Number</span>
+              <input value={form.nhifNumber} onChange={(e) => update("nhifNumber", e.target.value)} placeholder="Optional" />
+            </label>
+            <label className="md-edit-field">
+              <span>Blood Group</span>
+              <select value={form.bloodType} onChange={(e) => update("bloodType", e.target.value)}>
+                <option value="">Select</option>
+                {BLOOD_GROUPS.map((b) => <option key={b} value={b}>{b}</option>)}
+              </select>
+            </label>
+            <label className="md-edit-field">
+              <span>County</span>
+              <select value={form.county} onChange={(e) => update("county", e.target.value)}>
+                <option value="">Select county</option>
+                {KENYA_COUNTIES.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+            </label>
+            <label className="md-edit-field">
+              <span>Sub-County</span>
+              <select value={form.subCounty} onChange={(e) => update("subCounty", e.target.value)} disabled={!form.county}>
+                <option value="">{form.county ? "Select sub-county" : "Select county first"}</option>
+                {subCounties.map((sc) => <option key={sc} value={sc}>{sc}</option>)}
+              </select>
+            </label>
+            <label className="md-edit-field">
+              <span>Next of Kin Name</span>
+              <input value={form.nextOfKinName} onChange={(e) => update("nextOfKinName", e.target.value)} placeholder="Emergency contact" />
+            </label>
+            <label className="md-edit-field">
+              <span>NOK Phone</span>
+              <div className="md-edit-field__row">
+                <select value={form.nextOfKinCountryCode} onChange={(e) => update("nextOfKinCountryCode", e.target.value)} className="md-edit-cc">
+                  {COUNTRY_CODES.map((c) => <option key={c} value={c}>{c}</option>)}
+                </select>
+                <input value={form.nextOfKinPhoneDigits} onChange={(e) => update("nextOfKinPhoneDigits", e.target.value.replace(/\D/g,""))} inputMode="numeric" placeholder="712345678" />
+              </div>
+            </label>
+            <label className="md-edit-field">
+              <span>Gestational Week</span>
+              <input type="number" min="1" max="42" value={form.weekOfPregnancy} onChange={(e) => update("weekOfPregnancy", e.target.value)} placeholder="1-42" />
+            </label>
+            <label className="md-edit-field">
+              <span>Due Date</span>
+              <input type="date" value={form.dueDate} onChange={(e) => update("dueDate", e.target.value)} />
+            </label>
+            <label className="md-edit-field md-edit-field--full">
+              <span>Device ID</span>
+              <input value={form.deviceId} onChange={(e) => update("deviceId", e.target.value)} placeholder="e.g. MTL-NS-3" />
+            </label>
+          </div>
+
+          <div className="md-modal__actions">
+            <button type="button" className="md-modal__cancel" onClick={onClose} disabled={saving}>Cancel</button>
+            <button type="submit" className="md-modal__save" disabled={saving || !form.name.trim()}>
+              {saving ? "Saving..." : "Save Changes"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+/* ───────────────────────── Main page ───────────────────────────── */
 export default function MotherDetails() {
   const { id }   = useParams();
   const navigate = useNavigate();
@@ -99,6 +284,7 @@ export default function MotherDetails() {
   const [loading,  setLoading]  = useState(true);
   const [error,    setError]    = useState("");
   const [notifySt, setNotifySt] = useState("");
+  const [editing,  setEditing]  = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -228,7 +414,14 @@ export default function MotherDetails() {
 
   return (
     <div className="md">
-      {/* Back */}
+      {editing && (
+        <EditMotherModal
+          mother={mother}
+          onClose={() => setEditing(false)}
+          onSaved={(updated) => { setMother(updated); setEditing(false); }}
+        />
+      )}
+
       <button className="md-back" onClick={() => navigate("/dashboard/patients")}>
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
           <polyline points="15 18 9 12 15 6"/>
@@ -236,7 +429,6 @@ export default function MotherDetails() {
         Back to Mothers
       </button>
 
-      {/* Profile header */}
       <div className="md-profile-header">
         <div className="md-avatar">{initials}</div>
         <div className="md-profile-info">
@@ -261,6 +453,17 @@ export default function MotherDetails() {
         </div>
         <div className="md-header-actions">
           <button
+            className="md-edit-btn"
+            onClick={() => setEditing(true)}
+            type="button"
+          >
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+              <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+            </svg>
+            Edit Profile
+          </button>
+          <button
             className="md-notify-btn"
             onClick={handleNotify}
             disabled={notifySt === "sending"}
@@ -273,7 +476,6 @@ export default function MotherDetails() {
         </div>
       </div>
 
-      {/* Vitals row */}
       <div className="md-vitals">
         {vitals.map((v) => (
           <div key={v.label} className={"md-vital md-vital--" + v.accent}>
@@ -289,12 +491,9 @@ export default function MotherDetails() {
         ))}
       </div>
 
-      {/* Main content grid */}
       <div className="md-content">
-        {/* Left column */}
         <div className="md-col-left">
 
-          {/* Demographics */}
           <div className="md-card">
             <h2 className="md-card__title">Demographics</h2>
             <div className="md-info-grid">
@@ -310,7 +509,6 @@ export default function MotherDetails() {
             </div>
           </div>
 
-          {/* Pregnancy */}
           <div className="md-card">
             <h2 className="md-card__title">Pregnancy Details</h2>
             <div className="md-info-grid">
@@ -321,7 +519,6 @@ export default function MotherDetails() {
             </div>
           </div>
 
-          {/* Emergency contacts */}
           <div className="md-card">
             <h2 className="md-card__title">Emergency Contacts</h2>
             <div className="md-info-grid">
@@ -330,7 +527,6 @@ export default function MotherDetails() {
             </div>
           </div>
 
-          {/* CHW + Device */}
           <div className="md-card">
             <h2 className="md-card__title">Care Assignment</h2>
             <div className="md-info-grid">
@@ -343,10 +539,8 @@ export default function MotherDetails() {
 
         </div>
 
-        {/* Right column */}
         <div className="md-col-right">
 
-          {/* Chart */}
           <div className="md-card md-card--chart">
             <div className="md-card__head">
               <h2 className="md-card__title">Heart Rate History</h2>
@@ -378,7 +572,6 @@ export default function MotherDetails() {
             </div>
           </div>
 
-          {/* Alerts */}
           <div className="md-card">
             <div className="md-card__head">
               <h2 className="md-card__title">Active Alerts</h2>
@@ -397,7 +590,6 @@ export default function MotherDetails() {
             </div>
           </div>
 
-          {/* Clinical note */}
           <div className="md-card">
             <div className="md-card__head">
               <h2 className="md-card__title">AI Clinical Summary</h2>
