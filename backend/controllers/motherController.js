@@ -33,7 +33,7 @@ exports.createMother = async (req, res) => {
 
 exports.updateMother = async (req, res) => {
   try {
-    const mother = await Mother.findByIdAndUpdate(req.params.id, req.body, { new: true });
+    const mother = await Mother.findByIdAndUpdate(req.params.id, { $set: req.body }, { new: true, runValidators: false });
     res.json(mother);
   } catch (err) { res.status(500).json({ message: err.message }); }
 };
