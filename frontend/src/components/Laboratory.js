@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useOutletContext } from "react-router-dom";
-import { createLabVisit, getAllLabVisits, getMothers } from "../services/api";
+import { createLabVisit, fulfillLabVisit, getAllLabVisits, getMothers } from "../services/api";
 import { LAB_TEST_CATALOG, LAB_STATUSES, evaluateLabResult } from "../data/labTests";
 import "./StaffDashboard.css";
 import "./MotherDetails.css";
@@ -42,6 +42,9 @@ export default function Laboratory() {
   const [showLog, setShowLog]         = useState(false);
   const [isCreating, setIsCreating]   = useState(false);
   const [createError, setCreateError] = useState("");
+  const [fulfilling, setFulfilling]     = useState(null);
+  const [isFulfilling, setIsFulfilling] = useState(false);
+  const [fulfillError, setFulfillError] = useState("");
 
   useEffect(() => {
     let mounted = true;
@@ -61,8 +64,21 @@ export default function Laboratory() {
     return () => { mounted = false; };
   }, []);
 
+  // Keep the list fresh as doctors order tests and other lab staff post
+  // results, without disturbing the current page/search or an open modal.
+  useEffect(() => {
+    const interval = setInterval(() => {
+      getAllLabVisits()
+        .then((res) => setVisits(res.data || []))
+        .catch(() => {});
+    }, 10000);
+    return () => clearInterval(interval);
+  }, []);
+
+  const pendingVisits = useMemo(() => visits.filter((v) => v.status === "ordered"), [visits]);
+
   const rows = useMemo(() =>
-    visits.map((v) => {
+    visits.filter((v) => v.status !== "ordered").map((v) => {
       const motherId = v.mother?._id || v.mother?.id || v.mother;
       return {
         id: v._id || v.id,
@@ -73,7 +89,7 @@ export default function Laboratory() {
         testsSummary: summarizeTests(v.tests),
         testCount: v.tests?.length || 0,
         flag: getVisitFlag(v.tests),
-        recordedBy: v.recordedBy?.name || "---",
+        recordedBy: v.recordedBy?.name || v.recordedByLabScientist?.name || "---",
       };
     }),
     [visits]
@@ -113,6 +129,21 @@ export default function Laboratory() {
     }
   }
 
+  async function handleFulfill(payload) {
+    setIsFulfilling(true);
+    setFulfillError("");
+    try {
+      const id = fulfilling._id || fulfilling.id;
+      const res = await fulfillLabVisit(id, payload);
+      setVisits((prev) => prev.map((v) => ((v._id || v.id) === id ? { ...v, ...res.data, mother: v.mother } : v)));
+      setFulfilling(null);
+    } catch (err) {
+      setFulfillError(err?.response?.data?.message || "Unable to save results.");
+    } finally {
+      setIsFulfilling(false);
+    }
+  }
+
   if (loading) {
     return (
       <div className="sd-loader">
@@ -148,6 +179,64 @@ export default function Laboratory() {
           </button>
         )}
       </div>
+
+      {/* Pending lab orders — requested by doctors, awaiting results */}
+      {pendingVisits.length > 0 && (
+        <div className="sd-card lab-pending-card">
+          <div className="sd-header lab-pending-card__head">
+            <div>
+              <h2>Pending Lab Orders</h2>
+              <p>{pendingVisits.length} {pendingVisits.length === 1 ? "order" : "orders"} awaiting results</p>
+            </div>
+          </div>
+          <div className="lab-pending-list">
+            {pendingVisits.map((v) => {
+              const motherId = v.mother?._id || v.mother?.id || v.mother;
+              return (
+                <div key={v._id || v.id} className="lab-pending-row">
+                  <div className="lab-pending-row__info">
+                    <div className="sd-name-cell">
+                      <span className="sd-avatar">{(v.mother?.name || "?").slice(0, 1).toUpperCase()}</span>
+                      <div>
+                        <div>{v.mother?.name || "Unknown mother"}</div>
+                        <div className="lab-mother-sub">
+                          {v.tests.map((t) => t.name).join(", ")}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="lab-pending-row__meta">
+                      Ordered by {v.orderedBy?.name || "a clinician"} &middot; {v.visitDate ? new Date(v.visitDate).toLocaleDateString("en-KE", { day: "numeric", month: "short", year: "numeric" }) : "---"}
+                    </div>
+                  </div>
+                  <div className="lab-pending-row__actions">
+                    {motherId && (
+                      <button
+                        className="sd-action-btn"
+                        title="View mother profile"
+                        onClick={() => navigate("/dashboard/patients/" + motherId)}
+                      >
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                          <circle cx="12" cy="12" r="3"/>
+                        </svg>
+                      </button>
+                    )}
+                    {canLog && (
+                      <button
+                        type="button"
+                        className="sd-register-btn lab-pending-row__enter-btn"
+                        onClick={() => { setFulfillError(""); setFulfilling(v); }}
+                      >
+                        Enter Results
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Search */}
       <div className="sd-search-bar">
@@ -255,6 +344,17 @@ export default function Laboratory() {
           isSubmitting={isCreating}
           onClose={() => { setCreateError(""); setShowLog(false); }}
           onSubmit={handleLog}
+        />
+      )}
+
+      {/* Enter results for a pending order */}
+      {fulfilling && canLog && (
+        <FulfillLabOrderModal
+          visit={fulfilling}
+          error={fulfillError}
+          isSubmitting={isFulfilling}
+          onClose={() => { setFulfillError(""); setFulfilling(null); }}
+          onSubmit={handleFulfill}
         />
       )}
     </div>
@@ -467,6 +567,137 @@ function LogLabVisitModal({ mothers, onClose, error, isSubmitting, onSubmit }) {
             <button type="button" onClick={onClose}>Cancel</button>
             <button type="submit" className="reg-submit" disabled={isSubmitting}>
               {isSubmitting ? "Saving..." : "Save Visit"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+/* ════════════════ FulfillLabOrderModal ════════════════ */
+
+function FulfillLabOrderModal({ visit, onClose, error, isSubmitting, onSubmit }) {
+  const [tests, setTests] = useState(
+    visit.tests.map((t) => ({ name: t.name, result: t.result || "", normalRange: t.normalRange || "", status: t.status || "pending" }))
+  );
+  const [notes, setNotes] = useState(visit.notes || "");
+  const [showErrors, setShowErrors] = useState(false);
+
+  function updateTest(i, field, value) {
+    setTests((prev) => prev.map((t, idx) => {
+      if (idx !== i) return t;
+      const next = { ...t, [field]: value };
+      if (field === "name" || field === "result") {
+        const suggestion = evaluateLabResult(next.name, next.result);
+        if (suggestion) Object.assign(next, suggestion);
+      }
+      return next;
+    }));
+  }
+  function addTestRow() {
+    setTests((prev) => [...prev, { name: "", result: "", normalRange: "", status: "pending" }]);
+  }
+  function removeTestRow(i) {
+    setTests((prev) => prev.filter((_, idx) => idx !== i));
+  }
+
+  const cleanTests = tests
+    .map((t) => ({ ...t, name: t.name.trim(), result: t.result.trim(), normalRange: t.normalRange.trim() }))
+    .filter((t) => t.name && t.result);
+
+  const isReady = cleanTests.length > 0 && notes.trim().length > 0;
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    if (isSubmitting) return;
+    if (!isReady) { setShowErrors(true); return; }
+    await onSubmit({ tests: cleanTests, notes: notes.trim() });
+  }
+
+  return (
+    <div className="reg-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="reg-modal">
+        <div className="reg-modal__header">
+          <div>
+            <h2 className="reg-modal__title">Enter Lab Results</h2>
+            <p className="reg-modal__sub">
+              For {visit.mother?.name || "this mother"} — requested by {visit.orderedBy?.name || "a clinician"}.
+            </p>
+          </div>
+          <button type="button" className="reg-modal__close" onClick={onClose}>&#x2715;</button>
+        </div>
+        <form className="reg-form" onSubmit={handleSubmit}>
+          <datalist id="labTestCatalogFulfill">
+            {LAB_TEST_CATALOG.map((n) => <option key={n} value={n} />)}
+          </datalist>
+
+          <div className="md-lab-form-rows lab-form-rows-spaced">
+            {tests.map((t, i) => (
+              <div key={i} className="md-lab-form-row">
+                <input
+                  className="md-lab-form-row__name"
+                  list="labTestCatalogFulfill"
+                  value={t.name}
+                  onChange={(e) => updateTest(i, "name", e.target.value)}
+                  placeholder="Test name"
+                />
+                <input
+                  className="md-lab-form-row__result"
+                  value={t.result}
+                  onChange={(e) => updateTest(i, "result", e.target.value)}
+                  placeholder="Result"
+                />
+                <input
+                  className="md-lab-form-row__range"
+                  value={t.normalRange}
+                  onChange={(e) => updateTest(i, "normalRange", e.target.value)}
+                  placeholder="Normal range"
+                />
+                <select
+                  className="md-lab-form-row__status"
+                  value={t.status}
+                  onChange={(e) => updateTest(i, "status", e.target.value)}
+                >
+                  {LAB_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
+                </select>
+                <button
+                  type="button"
+                  className="md-lab-form-row__remove"
+                  onClick={() => removeTestRow(i)}
+                  disabled={tests.length === 1}
+                  aria-label="Remove test"
+                >
+                  &times;
+                </button>
+              </div>
+            ))}
+          </div>
+
+          <button type="button" className="md-lab-form-add" onClick={addTestRow}>
+            + Add another test
+          </button>
+
+          <p className="md-lab-form-hint">
+            Normal range and status are suggested automatically from standard reference values for known tests — adjust them if needed.
+          </p>
+
+          <label className={"reg-field reg-field--full lab-notes-field" + (showErrors && !notes.trim() ? " reg-field--error" : "")}>
+            <span>Notes <em>*</em></span>
+            <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Clinical notes for this visit" required />
+          </label>
+
+          {showErrors && !isReady && (
+            <p className="reg-error" role="alert">
+              Add at least one test with a name and result, and include a note.
+            </p>
+          )}
+          {error && <p className="reg-error" role="alert">{error}</p>}
+
+          <div className="reg-actions">
+            <button type="button" onClick={onClose}>Cancel</button>
+            <button type="submit" className="reg-submit" disabled={isSubmitting}>
+              {isSubmitting ? "Posting..." : "Post Results"}
             </button>
           </div>
         </form>

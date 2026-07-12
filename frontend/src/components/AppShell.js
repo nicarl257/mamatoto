@@ -82,7 +82,7 @@ function IconEdit() {
 const NAV = [
   { to: '/dashboard',                  end: true, label: 'Dashboard',         icon: <IconDashboard /> },
   { to: '/dashboard/patients',         end: false, label: 'Mothers',           icon: <IconPatients /> },
-  { to: '/dashboard/community-workers',end: false, label: 'Community Workers', icon: <IconCHW /> },
+  { to: '/dashboard/staff',            end: false, label: 'Staff',             icon: <IconCHW /> },
   { to: '/dashboard/laboratory',       end: false, label: 'Laboratory',        icon: <IconLab /> },
   { to: '/dashboard/billing',          end: false, label: 'Billing',           icon: <IconBilling /> },
   { to: '/dashboard/referrals',        end: false, label: 'Referrals',         icon: <IconReferrals /> },

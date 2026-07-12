@@ -36,9 +36,10 @@ exports.updateMother = async (req, res) => {
     const mother = await Mother.findById(req.params.id);
     if (!mother) return res.status(404).json({ message: 'Mother not found' });
     const allowed = [
-      'name','nationalId','dateOfBirth','age','gender','phoneNumber','nhifNumber',
+      'name','nationalId','dateOfBirth','age','gender','maritalStatus','educationLevel',
+      'phoneNumber','nhifNumber',
       'county','subCounty','nextOfKinName','nextOfKinPhone','bloodType','allergies',
-      'weekOfPregnancy','dueDate','assignedCHW','deviceId','isActive',
+      'weekOfPregnancy','dueDate','assignedCHW','assignedClinician','deviceId','isActive',
     ];
     const update = {};
     allowed.forEach((key) => { if (req.body[key] !== undefined) update[key] = req.body[key]; });

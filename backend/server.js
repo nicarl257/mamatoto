@@ -38,6 +38,15 @@ app.use('/api/health',  require('./routes/health'));
 app.use('/api/mothers', require('./routes/mothers'));
 app.use('/api/chw',     require('./routes/chw'));
 app.use('/api/labs',    require('./routes/labs'));
+app.use('/api/visits',  require('./routes/visits'));
+app.use('/api/clinicians', require('./routes/clinicians'));
+app.use('/api/lab-scientists', require('./routes/labScientists'));
+app.use('/api/prescriptions', require('./routes/prescriptions'));
+app.use('/api/clinician-auth', require('./routes/clinicianAuth'));
+app.use('/api/clinician-portal', require('./routes/clinicianPortal'));
+app.use('/api/lab-scientist-auth', require('./routes/labScientistAuth'));
+app.use('/api/lab-scientist-portal', require('./routes/labScientistPortal'));
+app.use('/api/health-worker-auth', require('./routes/healthWorkerAuth'));
 
 // Socket.io: staff clients join a room per mother they're watching
 io.on('connection', (socket) => {

@@ -5,7 +5,11 @@ import { connectSocket, disconnectSocket } from './services/socket';
 import AppShell from './components/AppShell';
 import DashboardHome from './components/DashboardHome';
 import StaffDashboard from './components/StaffDashboard';
+import StaffLayout from './components/StaffLayout';
 import CommunityWorkers from './components/CommunityWorkers';
+import Clinicians from './components/Clinicians';
+import ClinicianDetails from './components/ClinicianDetails';
+import LabScientists from './components/LabScientists';
 import Laboratory from './components/Laboratory';
 import MotherDetails from './components/MotherDetails';
 import StaffLogin from './pages/StaffLogin';
@@ -13,6 +17,11 @@ import StaffSignup from './pages/StaffSignup';
 import MotherLogin from './pages/MotherLogin';
 import MotherRegister from './pages/MotherRegister';
 import MotherPortal from './components/MotherPortal';
+import DoctorShell from './pages/DoctorShell';
+import DoctorDashboard from './pages/DoctorDashboard';
+import DoctorMotherView from './pages/DoctorMotherView';
+import LabShell from './pages/LabShell';
+import LabDashboard from './pages/LabDashboard';
 
 function ComingSoon({ title }) {
   return (
@@ -34,6 +43,16 @@ function RequireStaffAuth({ children }) {
 function RequireMotherAuth({ children }) {
   const token = localStorage.getItem('mamatoto_mother_token');
   return token ? children : <Navigate to="/mother/login" replace />;
+}
+
+function RequireDoctorAuth({ children }) {
+  const token = localStorage.getItem('mamatoto_clinician_token');
+  return token ? children : <Navigate to="/login" replace />;
+}
+
+function RequireLabAuth({ children }) {
+  const token = localStorage.getItem('mamatoto_labscientist_token');
+  return token ? children : <Navigate to="/login" replace />;
 }
 
 function App() {
@@ -83,9 +102,19 @@ function App() {
               <MotherDetails />
             </RequireStaffAuth>
           } />
-          <Route path="community-workers" element={
+          <Route path="staff" element={
             <RequireStaffAuth>
-              <CommunityWorkers />
+              <StaffLayout />
+            </RequireStaffAuth>
+          }>
+            <Route index element={<Navigate to="community-workers" replace />} />
+            <Route path="community-workers" element={<CommunityWorkers />} />
+            <Route path="clinicians" element={<Clinicians />} />
+            <Route path="lab-scientists" element={<LabScientists />} />
+          </Route>
+          <Route path="staff/clinicians/:id" element={
+            <RequireStaffAuth>
+              <ClinicianDetails />
             </RequireStaffAuth>
           } />
           <Route path="laboratory" element={
@@ -109,6 +138,34 @@ function App() {
             </RequireMotherAuth>
           }
         />
+
+        {/* Doctor (clinician) portal routes — sign-in lives on the shared /login page */}
+        <Route path="/doctor/login" element={<Navigate to="/login" replace />} />
+        <Route
+          path="/doctor"
+          element={
+            <RequireDoctorAuth>
+              <DoctorShell />
+            </RequireDoctorAuth>
+          }
+        >
+          <Route index element={<Navigate to="dashboard" replace />} />
+          <Route path="dashboard" element={<DoctorDashboard />} />
+          <Route path="mothers/:id" element={<DoctorMotherView />} />
+        </Route>
+
+        {/* Lab scientist portal routes — sign-in also lives on the shared /login page */}
+        <Route
+          path="/lab"
+          element={
+            <RequireLabAuth>
+              <LabShell />
+            </RequireLabAuth>
+          }
+        >
+          <Route index element={<Navigate to="dashboard" replace />} />
+          <Route path="dashboard" element={<LabDashboard />} />
+        </Route>
 
         {/* Default: staff dashboard */}
         <Route path="*" element={<Navigate to="/dashboard" replace />} />

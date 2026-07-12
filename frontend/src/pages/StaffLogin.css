@@ -305,7 +305,47 @@
 
 .sl-card__link:hover { color: #35b6ba; }
 
+.sl-card__link--muted {
+  color: #8aa2b0;
+  font-size: 12px;
+  font-style: italic;
+  text-align: center;
+}
+.sl-card__link--muted:hover { color: #8aa2b0; }
+
 .sl-card__sep { color: #c5d5de; }
+
+/* ── Mode tabs ── */
+.sl-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  background: #f0f4f8;
+  border-radius: 9px;
+  margin: -4px 0 4px;
+}
+
+.sl-tab {
+  flex: 1;
+  padding: 8px 12px;
+  border: none;
+  background: transparent;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #6b8a90;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 0.15s, color 0.15s, box-shadow 0.15s;
+}
+
+.sl-tab:hover { color: #0D1F3C; }
+
+.sl-tab--active {
+  background: #ffffff;
+  color: #0D1F3C;
+  box-shadow: 0 1px 3px rgba(13,31,60,0.12);
+}
 
 /* ── Responsive ── */
 @media (max-width: 860px) {

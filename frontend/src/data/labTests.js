@@ -64,6 +64,18 @@ export function evaluateLabResult(name, result) {
   const match = resultText.match(/-?\d+(\.\d+)?/);
   if (!match) return { normalRange: ref.range, status: "pending" };
   const value = parseFloat(match[0]);
-  const status = value < ref.low ? "low" : value > ref.high ? "elevated" : "normal";
+
+  // Mildly outside the reference range reads as low/elevated. Results at
+  // least double (or half) the boundary are flagged as abnormal instead —
+  // a stand-in for a "critical value" alert, not a substitute for the lab
+  // scientist's own judgment on any individual result.
+  let status;
+  if (value < ref.low) {
+    status = value <= ref.low / 2 ? "abnormal" : "low";
+  } else if (value > ref.high) {
+    status = value >= ref.high * 2 ? "abnormal" : "elevated";
+  } else {
+    status = "normal";
+  }
   return { normalRange: ref.range, status };
 }

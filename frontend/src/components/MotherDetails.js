@@ -4,11 +4,14 @@ import { formatDistanceToNow } from "date-fns";
 import {
   AreaChart, Area, CartesianGrid, XAxis, YAxis, Tooltip, ResponsiveContainer,
 } from "recharts";
-import { getMother, getLatestReading, getReadings, getLabVisits, createLabVisit, getAiClinicalSummary, notifyMother, updateMother } from "../services/api";
+import { getMother, getLatestReading, getReadings, getLabVisits, createLabVisit, getAiClinicalSummary, getVisits, createVisit, getPrescriptions, createPrescription, getClinicians, notifyMother, updateMother } from "../services/api";
 import { LAB_TEST_CATALOG, LAB_STATUSES, evaluateLabResult } from "../data/labTests";
 import "./MotherDetails.css";
 
+const VISIT_TYPES = ["ANC", "Emergency", "Postnatal", "General"];
 const BLOOD_GROUPS = ["A+","A-","B+","B-","AB+","AB-","O+","O-"];
+const MARITAL_STATUSES = ["Single","Married","Divorced","Separated","Widowed"];
+const EDUCATION_LEVELS = ["None","Primary","Secondary","Tertiary","University"];
 const COUNTRY_CODES = ["+254","+255","+256","+250","+251","+252","+253","+211","+20","+27","+1","+44"];
 const COUNTY_SUBCOUNTIES = {"Baringo":["Baringo Central","Baringo North","Baringo South","Eldama Ravine","Mogotio","Tiaty"],"Bomet":["Bomet Central","Bomet East","Chepalungu","Konoin","Sotik"],"Bungoma":["Bumula","Kabuchai","Kanduyi","Kimilili","Mt Elgon","Sirisia","Tongaren","Webuye East","Webuye West"],"Busia":["Budalangi","Butula","Funyula","Nambale","Teso North","Teso South"],"Elgeyo-Marakwet":["Keiyo North","Keiyo South","Marakwet East","Marakwet West"],"Embu":["Embu East","Embu North","Embu West","Manyatta","Mbeere North","Mbeere South","Runyenjes"],"Garissa":["Balambala","Dadaab","Fafi","Garissa Township","Hulugho","Ijara","Lagdera"],"Homa Bay":["Homabay Town","Kabondo Kasipul","Karachuonyo","Kasipul","Mbita","Ndhiwa","Rachuonyo North","Rachuonyo South","Suba North","Suba South"],"Isiolo":["Garbatulla","Isiolo","Merti"],"Kajiado":["Kajiado Central","Kajiado East","Kajiado North","Kajiado South","Loitokitok"],"Kakamega":["Butere","Ikolomani","Khwisero","Likuyani","Lugari","Lurambi","Malava","Matete","Mumias East","Mumias West","Navakholo","Shinyalu"],"Kericho":["Ainamoi","Belgut","Bureti","Kipkelion East","Kipkelion West","Soin/Sigowet"],"Kiambu":["Gatundu North","Gatundu South","Githunguri","Juja","Kabete","Kiambaa","Kiambu","Kikuyu","Lari","Limuru","Ruiru","Thika Town"],"Kilifi":["Ganze","Kaloleni","Kilifi North","Kilifi South","Magarini","Malindi","Rabai"],"Kirinyaga":["Gichugu","Kirinyaga Central","Mwea East","Mwea West","Ndia"],"Kisii":["Bobasi","Bomachoge Borabu","Bomachoge Chache","Bonchari","Kitutu Chache North","Kitutu Chache South","Nyaribari Chache","Nyaribari Masaba","South Mugirango","West Mugirango"],"Kisumu":["Kisumu Central","Kisumu East","Kisumu West","Muhoroni","Nyakach","Nyando","Seme"],"Kitui":["Kitui Central","Kitui East","Kitui Rural","Kitui South","Kitui West","Mwingi Central","Mwingi North","Mwingi West"],"Kwale":["Kinango","Lungalunga","Matuga","Msambweni"],"Laikipia":["Laikipia East","Laikipia North","Laikipia West","Nanyuki","Nyahururu"],"Lamu":["Lamu East","Lamu West"],"Machakos":["Kathiani","Machakos Town","Masinga","Matungulu","Mavoko","Mwala","Yatta"],"Makueni":["Kaiti","Kibwezi East","Kibwezi West","Kilome","Makueni","Mbooni"],"Mandera":["Banissa","Lafey","Mandera East","Mandera North","Mandera South","Mandera West"],"Marsabit":["Laisamis","Moyale","North Horr","Saku"],"Meru":["Buuri","Igembe Central","Igembe North","Igembe South","Imenti North","Imenti South","Tigania East","Tigania West"],"Migori":["Awendo","Kuria East","Kuria West","Mabera","Ntimaru","Nyatike","Rongo","Suna East","Suna West","Uriri"],"Mombasa":["Changamwe","Jomvu","Kisauni","Likoni","Mvita","Nyali"],"Murang'a":["Gatanga","Kahuro","Kandara","Kangema","Kigumo","Kiharu","Mathioya","Murang'a South"],"Nairobi":["Dagoretti North","Dagoretti South","Embakasi Central","Embakasi East","Embakasi North","Embakasi South","Embakasi West","Githurai","Highridge","Kabete","Kamukunji","Kasarani","Kibra","Lang'ata","Makadara","Mathare","Njiru","Roysambu","Ruaraka","Starehe","Westlands"],"Nakuru":["Bahati","Gilgil","Kuresoi North","Kuresoi South","Molo","Naivasha","Nakuru Town East","Nakuru Town West","Njoro","Rongai","Subukia"],"Nandi":["Aldai","Chesumei","Emgwen","Mosop","Nandi Hills","Tindiret"],"Narok":["Emurua Dikirr","Kilgoris","Narok East","Narok North","Narok South","Narok West"],"Nyamira":["Borabu","Manga","Masaba North","Nyamira North","Nyamira South"],"Nyandarua":["Kinangop","Kipipiri","Ndaragwa","Ol Kalou","Ol Joro Orok"],"Nyeri":["Kieni East","Kieni West","Mathira East","Mathira West","Mukurweini","Nyeri Town","Tetu"],"Samburu":["Samburu East","Samburu North","Samburu West"],"Siaya":["Alego Usonga","Bondo","Gem","Rarieda","Ugenya","Ugunja"],"Taita-Taveta":["Mwatate","Taveta","Voi","Wundanyi"],"Tana River":["Bura","Galole","Garsen"],"Tharaka-Nithi":["Chuka/Igambang'ombe","Maara","Tharaka North","Tharaka South"],"Trans Nzoia":["Cherangany","Endebess","Kiminini","Kwanza","Saboti"],"Turkana":["Loima","Turkana Central","Turkana East","Turkana North","Turkana South","Turkana West"],"Uasin Gishu":["Ainabkoi","Kapseret","Kesses","Moiben","Soy","Turbo"],"Vihiga":["Emuhaya","Hamisi","Luanda","Sabatia","Vihiga"],"Wajir":["Eldas","Tarbaj","Wajir East","Wajir North","Wajir South","Wajir West"],"West Pokot":["Kacheliba","Kapenguria","Pokot South","West Pokot"]};
 const KENYA_COUNTIES = Object.keys(COUNTY_SUBCOUNTIES).sort();
@@ -120,6 +123,8 @@ function EditMotherModal({ mother, onClose, onSaved }) {
     name:                  mother.name || "",
     nationalId:            mother.nationalId || "",
     dateOfBirth:           fmtDateInput(mother.dateOfBirth),
+    maritalStatus:         mother.maritalStatus || "",
+    educationLevel:        mother.educationLevel || "",
     countryCode:           ph.code,
     phoneDigits:           ph.digits,
     nhifNumber:            mother.nhifNumber || "",
@@ -153,6 +158,8 @@ function EditMotherModal({ mother, onClose, onSaved }) {
         nationalId:     form.nationalId.trim() || undefined,
         dateOfBirth:    form.dateOfBirth || undefined,
         age:            form.dateOfBirth ? calcAge(form.dateOfBirth) : mother.age,
+        maritalStatus:  form.maritalStatus || undefined,
+        educationLevel: form.educationLevel || undefined,
         phoneNumber:    form.phoneDigits ? form.countryCode + form.phoneDigits : undefined,
         nhifNumber:     form.nhifNumber.trim() || undefined,
         county:         form.county || undefined,
@@ -209,6 +216,20 @@ function EditMotherModal({ mother, onClose, onSaved }) {
             <label className="md-edit-field">
               <span>Date of Birth</span>
               <input type="date" value={form.dateOfBirth} onChange={(e) => update("dateOfBirth", e.target.value)} />
+            </label>
+            <label className="md-edit-field">
+              <span>Marital Status</span>
+              <select value={form.maritalStatus} onChange={(e) => update("maritalStatus", e.target.value)}>
+                <option value="">Select</option>
+                {MARITAL_STATUSES.map((m) => <option key={m} value={m}>{m}</option>)}
+              </select>
+            </label>
+            <label className="md-edit-field">
+              <span>Education Level</span>
+              <select value={form.educationLevel} onChange={(e) => update("educationLevel", e.target.value)}>
+                <option value="">Select</option>
+                {EDUCATION_LEVELS.map((ed) => <option key={ed} value={ed}>{ed}</option>)}
+              </select>
             </label>
             <label className="md-edit-field">
               <span>Phone Number</span>
@@ -438,6 +459,9 @@ export default function MotherDetails() {
   const [reading,   setReading]   = useState(null);
   const [history,   setHistory]   = useState([]);
   const [labVisits, setLabVisits] = useState([]);
+  const [visits,    setVisits]    = useState([]);
+  const [prescriptions, setPrescriptions] = useState([]);
+  const [clinicians, setClinicians] = useState([]);
   const [loading,   setLoading]   = useState(true);
   const [error,     setError]     = useState("");
   const [notifySt,  setNotifySt]  = useState("");
@@ -446,22 +470,34 @@ export default function MotherDetails() {
   const [aiSummary, setAiSummary] = useState("");
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError,   setAiError]   = useState("");
+  const [showNewVisit,   setShowNewVisit]   = useState(false);
+  const [isCreatingVisit, setIsCreatingVisit] = useState(false);
+  const [newVisitError,  setNewVisitError]  = useState("");
+  const [showNewRx,      setShowNewRx]      = useState(false);
+  const [isCreatingRx,   setIsCreatingRx]   = useState(false);
+  const [newRxError,     setNewRxError]     = useState("");
 
   useEffect(() => {
     let mounted = true;
     async function load() {
       try {
-        const [mRes, rRes, hRes, lRes] = await Promise.all([
+        const [mRes, rRes, hRes, lRes, vRes, pRes, cRes] = await Promise.all([
           getMother(id),
           getLatestReading(id).catch(() => ({ data: null })),
           getReadings(id, { limit: 24 }).catch(() => ({ data: [] })),
           getLabVisits(id).catch(() => ({ data: [] })),
+          getVisits(id).catch(() => ({ data: [] })),
+          getPrescriptions(id).catch(() => ({ data: [] })),
+          getClinicians().catch(() => ({ data: [] })),
         ]);
         if (!mounted) return;
         setMother(mRes.data);
         setReading(rRes.data);
         setHistory((hRes.data || []).slice().reverse());
         setLabVisits(lRes.data || []);
+        setVisits(vRes.data || []);
+        setPrescriptions(pRes.data || []);
+        setClinicians(cRes.data || []);
       } catch (err) {
         if (mounted) setError(err?.response?.data?.message || "Unable to load mother profile.");
       } finally {
@@ -471,6 +507,39 @@ export default function MotherDetails() {
     load();
     return () => { mounted = false; };
   }, [id]);
+
+  async function handleCreatePrescription(payload) {
+    setIsCreatingRx(true);
+    setNewRxError("");
+    try {
+      const res = await createPrescription({ mother: id, ...payload });
+      setPrescriptions((prev) => [{ ...res.data, prescribedBy: { name: user?.name } }, ...prev]);
+      setShowNewRx(false);
+    } catch (err) {
+      setNewRxError(err?.response?.data?.message || "Unable to save prescription.");
+    } finally {
+      setIsCreatingRx(false);
+    }
+  }
+
+  async function handleCreateVisit({ clinician, ...payload }) {
+    setIsCreatingVisit(true);
+    setNewVisitError("");
+    try {
+      const res = await createVisit({ mother: id, ...payload });
+      setVisits((prev) => [res.data, ...prev]);
+      if (clinician) {
+        const assignedClinician = { name: clinician.name, phone: clinician.phone };
+        const mRes = await updateMother(id, { assignedClinician });
+        setMother(mRes.data);
+      }
+      setShowNewVisit(false);
+    } catch (err) {
+      setNewVisitError(err?.response?.data?.message || "Unable to create visit.");
+    } finally {
+      setIsCreatingVisit(false);
+    }
+  }
 
   const status = getStatus(reading);
   const alerts = useMemo(() => buildAlerts(reading, mother), [reading, mother]);
@@ -705,6 +774,8 @@ export default function MotherDetails() {
               <InfoRow label="National ID"    value={mother.nationalId || "---"} mono />
               <InfoRow label="Date of Birth"  value={mother.dateOfBirth ? new Date(mother.dateOfBirth).toLocaleDateString("en-KE", { day: "numeric", month: "long", year: "numeric" }) : "---"} />
               <InfoRow label="Age"            value={age ? age + " years" : "---"} />
+              <InfoRow label="Marital Status" value={mother.maritalStatus || "---"} />
+              <InfoRow label="Education Level" value={mother.educationLevel || "---"} />
               <InfoRow label="Phone"          value={mother.phoneNumber || "---"} mono />
               <InfoRow label="NHIF Number"    value={mother.nhifNumber || "---"} mono />
               <InfoRow label="Blood Group"    value={mother.bloodType || "---"} />
@@ -734,8 +805,10 @@ export default function MotherDetails() {
           <div className="md-card">
             <h2 className="md-card__title">Care Assignment</h2>
             <div className="md-info-grid">
-              <InfoRow label="Assigned CHW"   value={mother.assignedCHW?.name || "Not assigned"} />
-              <InfoRow label="CHW Phone"      value={mother.assignedCHW?.phone || "---"} mono />
+              <InfoRow label="Assigned CHW"       value={mother.assignedCHW?.name || "Not assigned"} />
+              <InfoRow label="CHW Phone"          value={mother.assignedCHW?.phone || "---"} mono />
+              <InfoRow label="Assigned Doctor"    value={mother.assignedClinician?.name || "Not assigned"} />
+              <InfoRow label="Doctor Phone"       value={mother.assignedClinician?.phone || "---"} mono />
               <InfoRow label="Device ID"      value={mother.deviceId || "No device"} mono />
               <InfoRow label="Registered"     value={mother.createdAt ? formatDistanceToNow(new Date(mother.createdAt), { addSuffix: true }) : "---"} />
             </div>
@@ -877,7 +950,271 @@ export default function MotherDetails() {
             </div>
           </div>
 
+          <div className="md-card">
+            <div className="md-card__head">
+              <h2 className="md-card__title">Billing</h2>
+              {canEditMother && (
+                <button
+                  type="button"
+                  className="md-lab-add-btn"
+                  onClick={() => { setNewVisitError(""); setShowNewVisit(true); }}
+                >
+                  + New Visit
+                </button>
+              )}
+            </div>
+
+            {visits.length > 0 ? (
+              <div className="md-visit-list">
+                {visits.map((v) => (
+                  <div key={v._id || v.id} className="md-visit-row">
+                    <div>
+                      <strong>{v.type} Visit #{v.visitNumber}</strong>
+                      <span className="md-visit-row__date">
+                        {new Date(v.visitDate).toLocaleDateString("en-KE", { day: "numeric", month: "short", year: "numeric" })}
+                      </span>
+                    </div>
+                    <span className={"md-visit-status md-visit-status--" + v.status}>{v.status}</span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="md-lab-empty">No visits recorded yet. Start a visit to begin this mother's billing timeline.</p>
+            )}
+          </div>
+
+          <div className="md-card">
+            <div className="md-card__head">
+              <h2 className="md-card__title">Prescriptions</h2>
+              {canEditMother && (
+                <button
+                  type="button"
+                  className="md-lab-add-btn"
+                  onClick={() => { setNewRxError(""); setShowNewRx(true); }}
+                >
+                  + Prescribe
+                </button>
+              )}
+            </div>
+
+            {prescriptions.length > 0 ? (
+              <div className="md-lab-visits">
+                {prescriptions.map((p) => (
+                  <div key={p._id || p.id} className="md-lab-visit">
+                    <div className="md-lab-visit__date">
+                      {new Date(p.date).toLocaleDateString("en-KE", { day: "numeric", month: "short", year: "numeric" })}
+                      {p.prescribedBy?.name ? ` — ${p.prescribedBy.name}` : ""}
+                    </div>
+                    {p.drugs.map((d, i) => (
+                      <div key={i} className="md-lab-test-row">
+                        <span className="md-lab-test-row__name">{d.name}</span>
+                        <span className="md-lab-test-row__result">
+                          {d.dosage}
+                          {d.quantity ? <span className="md-lab-test-row__range"> · {d.quantity}</span> : null}
+                        </span>
+                      </div>
+                    ))}
+                    {p.notes && <p className="md-lab-visit__notes">{p.notes}</p>}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="md-lab-empty">No medicines prescribed yet.</p>
+            )}
+          </div>
+
         </div>
+      </div>
+
+      {showNewVisit && canEditMother && (
+        <NewVisitModal
+          error={newVisitError}
+          isSubmitting={isCreatingVisit}
+          clinicians={clinicians}
+          currentClinicianPhone={mother.assignedClinician?.phone}
+          onClose={() => { setNewVisitError(""); setShowNewVisit(false); }}
+          onSubmit={handleCreateVisit}
+        />
+      )}
+
+      {showNewRx && canEditMother && (
+        <NewPrescriptionModal
+          error={newRxError}
+          isSubmitting={isCreatingRx}
+          onClose={() => { setNewRxError(""); setShowNewRx(false); }}
+          onSubmit={handleCreatePrescription}
+        />
+      )}
+    </div>
+  );
+}
+
+/* ───────────────────────── New Visit Modal ───────────────────────────── */
+function NewVisitModal({ onClose, error, isSubmitting, onSubmit, clinicians = [], currentClinicianPhone }) {
+  const [type, setType] = useState("ANC");
+  const [visitDate, setVisitDate] = useState(fmtDateInput(new Date()));
+
+  const deptDoctors = useMemo(
+    () => clinicians.filter((c) => c.department === type && c.status === "Active"),
+    [clinicians, type]
+  );
+
+  const [doctorPhone, setDoctorPhone] = useState(currentClinicianPhone || "");
+
+  useEffect(() => {
+    if (doctorPhone && !deptDoctors.some((c) => c.phone === doctorPhone)) {
+      setDoctorPhone("");
+    }
+  }, [deptDoctors, doctorPhone]);
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    if (isSubmitting) return;
+    const clinician = deptDoctors.find((c) => c.phone === doctorPhone) || null;
+    await onSubmit({ type, visitDate, clinician });
+  }
+
+  return (
+    <div className="md-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="md-modal">
+        <div className="md-modal__head">
+          <h2>New Visit</h2>
+          <button className="md-modal__close" onClick={onClose} type="button">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+            </svg>
+          </button>
+        </div>
+        <form className="md-modal__body" onSubmit={handleSubmit}>
+          {error && <p className="md-modal__error">{error}</p>}
+
+          <label className="md-edit-field">
+            <span>Visit Type</span>
+            <select value={type} onChange={(e) => setType(e.target.value)}>
+              {VISIT_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+            </select>
+          </label>
+
+          <label className="md-edit-field">
+            <span>Visit Date</span>
+            <input type="date" value={visitDate} onChange={(e) => setVisitDate(e.target.value)} />
+          </label>
+
+          <label className="md-edit-field md-edit-field--full">
+            <span>Assign to Doctor</span>
+            <select value={doctorPhone} onChange={(e) => setDoctorPhone(e.target.value)}>
+              <option value="">Not assigned yet</option>
+              {deptDoctors.map((c) => (
+                <option key={c._id} value={c.phone}>{c.name} — {c.specialty}</option>
+              ))}
+            </select>
+          </label>
+          {deptDoctors.length === 0 && (
+            <p className="md-lab-form-hint">No active doctors registered in the {type} department yet.</p>
+          )}
+
+          <div className="md-modal__actions">
+            <button type="button" className="md-modal__cancel" onClick={onClose} disabled={isSubmitting}>Cancel</button>
+            <button type="submit" className="md-modal__save" disabled={isSubmitting}>
+              {isSubmitting ? "Starting..." : "Start Visit"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+function NewPrescriptionModal({ onClose, error, isSubmitting, onSubmit }) {
+  const [drugs, setDrugs] = useState([{ name: "", dosage: "", quantity: "" }]);
+  const [notes, setNotes] = useState("");
+  const [localError, setLocalError] = useState("");
+
+  function updateDrug(i, field, value) {
+    setDrugs((prev) => prev.map((d, idx) => (idx === i ? { ...d, [field]: value } : d)));
+  }
+  function addDrugRow() {
+    setDrugs((prev) => [...prev, { name: "", dosage: "", quantity: "" }]);
+  }
+  function removeDrugRow(i) {
+    setDrugs((prev) => prev.filter((_, idx) => idx !== i));
+  }
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    if (isSubmitting) return;
+    setLocalError("");
+    const cleanDrugs = drugs
+      .map((d) => ({ ...d, name: d.name.trim(), dosage: d.dosage.trim(), quantity: d.quantity.trim() }))
+      .filter((d) => d.name);
+    if (!cleanDrugs.length) {
+      setLocalError("Add at least one drug with a name.");
+      return;
+    }
+    await onSubmit({ drugs: cleanDrugs, notes: notes.trim() });
+  }
+
+  return (
+    <div className="md-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="md-modal">
+        <div className="md-modal__head">
+          <h2>New Prescription</h2>
+          <button className="md-modal__close" onClick={onClose} type="button">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+            </svg>
+          </button>
+        </div>
+        <form className="md-modal__body" onSubmit={handleSubmit}>
+          {(localError || error) && <p className="md-modal__error">{localError || error}</p>}
+
+          <div className="md-lab-form-rows">
+            {drugs.map((d, i) => (
+              <div key={i} className="md-rx-form-row">
+                <input
+                  value={d.name}
+                  onChange={(e) => updateDrug(i, "name", e.target.value)}
+                  placeholder="Drug name"
+                />
+                <input
+                  value={d.dosage}
+                  onChange={(e) => updateDrug(i, "dosage", e.target.value)}
+                  placeholder="Dosage (e.g. 500mg twice daily)"
+                />
+                <input
+                  value={d.quantity}
+                  onChange={(e) => updateDrug(i, "quantity", e.target.value)}
+                  placeholder="Quantity"
+                />
+                <button
+                  type="button"
+                  className="md-lab-form-row__remove"
+                  onClick={() => removeDrugRow(i)}
+                  disabled={drugs.length === 1}
+                  aria-label="Remove drug"
+                >
+                  &times;
+                </button>
+              </div>
+            ))}
+          </div>
+
+          <button type="button" className="md-lab-form-add" onClick={addDrugRow}>
+            + Add another drug
+          </button>
+
+          <label className="md-edit-field md-edit-field--full">
+            <span>Notes</span>
+            <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Instructions or clinical notes (optional)" />
+          </label>
+
+          <div className="md-modal__actions">
+            <button type="button" className="md-modal__cancel" onClick={onClose} disabled={isSubmitting}>Cancel</button>
+            <button type="submit" className="md-modal__save" disabled={isSubmitting}>
+              {isSubmitting ? "Saving..." : "Save Prescription"}
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   );

@@ -310,10 +310,13 @@ const COUNTRY_CODES = [
 ];
 
 const BLOOD_GROUPS   = ["A+","A-","B+","B-","AB+","AB-","O+","O-"];
+const MARITAL_STATUSES = ["Single","Married","Divorced","Separated","Widowed"];
+const EDUCATION_LEVELS = ["None","Primary","Secondary","Tertiary","University"];
 
 function AddMotherModal({ onClose, error, isSubmitting, onSubmit }) {
   const [form, setForm] = useState({
     name:"", nationalId:"", dateOfBirth:"",
+    maritalStatus:"", educationLevel:"",
     countryCode:"+254", phoneDigits:"", nhifNumber:"",
     county:"", subCounty:"",
     nextOfKinName:"", nextOfKinCountryCode:"+254", nextOfKinPhoneDigits:"",
@@ -380,6 +383,8 @@ function AddMotherModal({ onClose, error, isSubmitting, onSubmit }) {
       nationalId:     form.nationalId.trim(),
       dateOfBirth:    form.dateOfBirth || undefined,
       age:            calcAge(form.dateOfBirth),
+      maritalStatus:  form.maritalStatus || undefined,
+      educationLevel: form.educationLevel || undefined,
       phoneNumber:    form.phoneDigits ? form.countryCode + form.phoneDigits : "",
       nhifNumber:     form.nhifNumber.trim() || undefined,
       county:         form.county || undefined,
@@ -417,6 +422,20 @@ function AddMotherModal({ onClose, error, isSubmitting, onSubmit }) {
             <label className={"reg-field" + err("dateOfBirth")}>
               <span>Date of Birth <em>*</em></span>
               <input type="date" value={form.dateOfBirth} onChange={(e) => update("dateOfBirth", e.target.value)} />
+            </label>
+            <label className="reg-field">
+              <span>Marital Status <span className="reg-optional">(optional)</span></span>
+              <select value={form.maritalStatus} onChange={(e) => update("maritalStatus", e.target.value)}>
+                <option value="">Select</option>
+                {MARITAL_STATUSES.map((m) => <option key={m} value={m}>{m}</option>)}
+              </select>
+            </label>
+            <label className="reg-field">
+              <span>Education Level <span className="reg-optional">(optional)</span></span>
+              <select value={form.educationLevel} onChange={(e) => update("educationLevel", e.target.value)}>
+                <option value="">Select</option>
+                {EDUCATION_LEVELS.map((ed) => <option key={ed} value={ed}>{ed}</option>)}
+              </select>
             </label>
             <label className={"reg-field" + err("phoneDigits")}>
               <span>Phone Number <em>*</em></span>
