@@ -22,6 +22,10 @@ export const colors = {
   card: '#FFFFFF',
   border: '#EAF1EF',
 
+  // Web app's navy (frontend/src/pages/StaffLogin.css .sl-left) — used for
+  // full-bleed shell backgrounds, not general UI chrome.
+  navy: '#0D1F3C',
+
   textPrimary: '#16211F',
   textSecondary: '#66716F',
   textMuted: '#9AAAA8',

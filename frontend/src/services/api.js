@@ -18,8 +18,7 @@ api.interceptors.request.use((config) => {
 const LIST_TTL = 15000;
 const READINGS_TTL = 10000; // vitals data — shorter, since it's live monitoring
 
-export const register = (name, email, password, role) =>
-  api.post('/auth/register', { name, email, password, role });
+export const register = (data) => api.post('/auth/register', data);
 export const login = (email, password) => api.post('/auth/login', { email, password });
 export const getCurrentUser = () => cachedGet('currentUser', LIST_TTL, () => api.get('/auth/me'));
 export const updateFacility = (data) => api.put('/auth/facility', data).then((res) => { invalidateCache('currentUser'); return res; });
@@ -53,6 +52,10 @@ export const getClinician = (id) => api.get(`/clinicians/${id}`);
 export const createClinician = (data) => api.post('/clinicians', data).then((res) => { invalidateCache('clinicians'); return res; });
 export const updateClinician = (id, data) => api.put(`/clinicians/${id}`, data).then((res) => { invalidateCache('clinicians'); return res; });
 export const getLabScientists = () => cachedGet('labScientists', LIST_TTL, () => api.get('/lab-scientists'));
+export const getNurses = () => cachedGet('nurses', LIST_TTL, () => api.get('/nurses'));
+export const getNurse = (id) => api.get(`/nurses/${id}`);
+export const approveNurse = (id) => api.put(`/nurses/${id}/approve`).then((res) => { invalidateCache('nurses'); return res; });
+export const rejectNurse = (id) => api.put(`/nurses/${id}/reject`).then((res) => { invalidateCache('nurses'); return res; });
 export const getLabScientist = (id) => api.get(`/lab-scientists/${id}`);
 export const createLabScientist = (data) => api.post('/lab-scientists', data).then((res) => { invalidateCache('labScientists'); return res; });
 export const updateLabScientist = (id, data) => api.put(`/lab-scientists/${id}`, data).then((res) => { invalidateCache('labScientists'); return res; });

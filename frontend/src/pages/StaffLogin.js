@@ -198,7 +198,7 @@ export default function StaffLogin() {
               className={"sl-tab" + (mode === "healthworker" ? " sl-tab--active" : "")}
               onClick={() => switchMode("healthworker")}
             >
-              Health Worker
+              HW
             </button>
             <button
               type="button"

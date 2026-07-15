@@ -40,6 +40,7 @@ app.use('/api/chw',     require('./routes/chw'));
 app.use('/api/labs',    require('./routes/labs'));
 app.use('/api/visits',  require('./routes/visits'));
 app.use('/api/clinicians', require('./routes/clinicians'));
+app.use('/api/nurses', require('./routes/nurses'));
 app.use('/api/lab-scientists', require('./routes/labScientists'));
 app.use('/api/prescriptions', require('./routes/prescriptions'));
 app.use('/api/clinician-auth', require('./routes/clinicianAuth'));

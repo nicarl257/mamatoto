@@ -4,18 +4,27 @@ const User = require('../models/User');
 const generateToken = (id) =>
   jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: '7d' });
 
-// Public self-signup — restricted to frontline roles. Admin/super_admin accounts
-// are created separately by a super_admin, never chosen by the registrant.
-const SELF_SIGNUP_ROLES = ['nurse', 'doctor'];
+// Public self-signup — nurses only. Doctors/lab scientists are onboarded
+// through the separate Clinician/LabScientist admin flows (ID + phone
+// login), and admin/super_admin accounts are created separately by a
+// super_admin, never chosen by the registrant.
+const SELF_SIGNUP_ROLES = ['nurse'];
 
 exports.register = async (req, res) => {
-  const { name, email, password } = req.body;
+  const { name, email, password, nationalId, phoneNumber } = req.body;
   const role = SELF_SIGNUP_ROLES.includes(req.body.role) ? req.body.role : 'nurse';
   try {
+    if (!nationalId?.trim() || !phoneNumber?.trim()) {
+      return res.status(400).json({ message: 'National ID and phone number are required' });
+    }
     const exists = await User.findOne({ email });
     if (exists) return res.status(400).json({ message: 'Email already exists' });
-    const user = await User.create({ name, email, password, role });
-    res.status(201).json({ token: generateToken(user._id), user: { id: user._id, name, email, role, facility: user.facility } });
+    await User.create({ name, email, password, role, nationalId, phoneNumber, approvalStatus: 'pending' });
+    // No token — the account can't sign in until an admin approves it.
+    res.status(201).json({
+      pending: true,
+      message: 'Account created. An admin will review and approve your account before you can sign in.',
+    });
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
@@ -27,6 +36,10 @@ exports.login = async (req, res) => {
     const user = await User.findOne({ email });
     if (!user || !(await user.matchPassword(password)))
       return res.status(401).json({ message: 'Invalid credentials' });
+    if (user.approvalStatus === 'pending')
+      return res.status(403).json({ message: 'Your account is awaiting admin approval.' });
+    if (user.approvalStatus === 'rejected')
+      return res.status(403).json({ message: 'Your account request was not approved. Contact your facility administrator.' });
     res.json({ token: generateToken(user._id), user: { id: user._id, name: user.name, email, role: user.role, facility: user.facility } });
   } catch (err) {
     res.status(500).json({ message: err.message });

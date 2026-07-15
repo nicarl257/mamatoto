@@ -6,6 +6,8 @@ import AppShell from './components/AppShell';
 import DashboardHome from './components/DashboardHome';
 import StaffDashboard from './components/StaffDashboard';
 import StaffLayout from './components/StaffLayout';
+import Nurses from './components/Nurses';
+import NurseDetails from './components/NurseDetails';
 import CommunityWorkers from './components/CommunityWorkers';
 import Clinicians from './components/Clinicians';
 import ClinicianDetails from './components/ClinicianDetails';
@@ -107,7 +109,8 @@ function App() {
               <StaffLayout />
             </RequireStaffAuth>
           }>
-            <Route index element={<Navigate to="community-workers" replace />} />
+            <Route index element={<Navigate to="nurses" replace />} />
+            <Route path="nurses" element={<Nurses />} />
             <Route path="community-workers" element={<CommunityWorkers />} />
             <Route path="clinicians" element={<Clinicians />} />
             <Route path="lab-scientists" element={<LabScientists />} />
@@ -115,6 +118,11 @@ function App() {
           <Route path="staff/clinicians/:id" element={
             <RequireStaffAuth>
               <ClinicianDetails />
+            </RequireStaffAuth>
+          } />
+          <Route path="staff/nurses/:id" element={
+            <RequireStaffAuth>
+              <NurseDetails />
             </RequireStaffAuth>
           } />
           <Route path="laboratory" element={

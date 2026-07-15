@@ -6,6 +6,12 @@ const userSchema = new mongoose.Schema({
   email: { type: String, required: true, unique: true },
   password: { type: String, required: true },
   role: { type: String, enum: ['nurse', 'doctor', 'admin', 'super_admin', 'patient'], default: 'nurse' },
+  nationalId: { type: String },
+  phoneNumber: { type: String },
+  // Self-signed-up nurses start pending until an admin/super_admin approves
+  // them (see nurseController). Accounts created any other way default to
+  // approved so this never blocks existing users or non-self-signup roles.
+  approvalStatus: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'approved' },
   facility: {
     name:   { type: String, default: 'Kapsabet Referral Hospital' },
     county: { type: String, default: 'Nandi' },

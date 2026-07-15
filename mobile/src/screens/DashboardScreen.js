@@ -3,7 +3,7 @@ import {
   ActivityIndicator, Alert, Linking, RefreshControl, ScrollView,
   StyleSheet, Text, TouchableOpacity, View,
 } from 'react-native';
-import { Bell, Siren } from 'lucide-react-native';
+import { Bell, Siren, RefreshCw, PhoneCall, Pill, History } from 'lucide-react-native';
 import { getMotherMe, fetchReadings } from '../services/api';
 import { colors, radius, spacing, cardShadow, vitalStateColors } from '../theme';
 import { getBabyDevelopment, formatFetalWeight } from '../data/babyDevelopment';
@@ -54,11 +54,11 @@ function VitalCard({ icon, label, value, unit, state, updated }) {
   );
 }
 
-function QuickAction({ icon, label, bg, onPress }) {
+function QuickAction({ icon: Icon, label, bg, onPress }) {
   return (
     <TouchableOpacity style={st.quickAction} onPress={onPress} activeOpacity={0.8}>
       <View style={[st.quickActionIcon, { backgroundColor: bg }]}>
-        <Text style={{ fontSize: 22 }}>{icon}</Text>
+        <Icon color={colors.textPrimary} size={24} strokeWidth={2} />
       </View>
       <Text style={st.quickActionLabel}>{label}</Text>
     </TouchableOpacity>
@@ -146,9 +146,9 @@ export default function DashboardScreen({ onLogout, navigation }) {
       {/* Header */}
       <View style={st.header}>
         <View style={st.headerTopRow}>
-          <View style={st.avatar}>
+          <TouchableOpacity style={st.avatar} onPress={() => navigation?.navigate?.('Profile')} activeOpacity={0.8}>
             <Text style={st.avatarText}>{initials(mother.name)}</Text>
-          </View>
+          </TouchableOpacity>
 
           <View style={st.headerIcons}>
             <TouchableOpacity style={st.iconBtn} onPress={() => navigation?.navigate?.('Alerts')}>
@@ -204,6 +204,17 @@ export default function DashboardScreen({ onLogout, navigation }) {
             </View>
           </View>
 
+          {/* Quick actions */}
+          <Text style={st.sectionTitle}>Quick Actions</Text>
+          <View style={st.quickActionsCard}>
+            <View style={st.quickActionsRow}>
+              <QuickAction icon={RefreshCw} label="Sync Device" bg={colors.primaryLight} onPress={() => navigation?.navigate?.('Device')} />
+              <QuickAction icon={PhoneCall} label="Call Midwife" bg={colors.softBlue} onPress={callMidwife} />
+              <QuickAction icon={Pill} label="Medication" bg={colors.amberLight} onPress={() => navigation?.navigate?.('Medication')} />
+              <QuickAction icon={History} label="History" bg={colors.mint} onPress={() => navigation?.navigate?.('History')} />
+            </View>
+          </View>
+
           {/* Latest vitals */}
           <Text style={st.sectionTitle}>Latest Vitals</Text>
           <View style={st.vitalsGrid}>
@@ -214,15 +225,6 @@ export default function DashboardScreen({ onLogout, navigation }) {
             <VitalCard icon="😌" label="Stress" unit="/100" value={latest.stressLevel} state={vitalState(latest.stressLevel, 'stressLevel')} updated={timeAgo(latest.timestamp)} />
             <VitalCard icon="🚶" label="Steps" value={latest.steps != null ? latest.steps.toLocaleString() : null} state={latest.steps != null ? 'normal' : 'empty'} updated={timeAgo(latest.timestamp)} />
             <VitalCard icon="😴" label="Sleep" unit="hrs" value={latest.sleepHours} state={latest.sleepHours != null ? 'normal' : 'empty'} updated={timeAgo(latest.timestamp)} />
-          </View>
-
-          {/* Quick actions */}
-          <Text style={st.sectionTitle}>Quick Actions</Text>
-          <View style={st.quickActionsRow}>
-            <QuickAction icon="🔄" label="Sync Watch" bg={colors.primaryLight} onPress={() => navigation?.navigate?.('Device')} />
-            <QuickAction icon="📞" label="Call Midwife" bg={colors.softBlue} onPress={callMidwife} />
-            <QuickAction icon="💊" label="Medication" bg={colors.amberLight} onPress={() => navigation?.navigate?.('Medication')} />
-            <QuickAction icon="🕐" label="History" bg={colors.mint} onPress={() => navigation?.navigate?.('History')} />
           </View>
 
           {/* Recent readings */}
@@ -271,10 +273,10 @@ const st = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
   },
   avatar: {
-    width: 60, height: 60, borderRadius: 30, backgroundColor: colors.primary,
+    width: 70, height: 70, borderRadius: 35, backgroundColor: colors.primary,
     alignItems: 'center', justifyContent: 'center',
   },
-  avatarText: { fontSize: 20, fontWeight: '700', color: colors.white },
+  avatarText: { fontSize: 23, fontWeight: '700', color: colors.white },
   headerIcons: { flexDirection: 'row', gap: 18 },
   iconBtn: {
     width: 50, height: 50, borderRadius: 25, backgroundColor: colors.primaryLight,
@@ -297,14 +299,14 @@ const st = StyleSheet.create({
   riskBadge: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10 },
   riskBadgeNormal: { backgroundColor: colors.primaryLight },
   riskBadgeAttention: { backgroundColor: colors.coralLight },
-  riskBadgeText: { fontSize: 11.5, fontWeight: '700' },
-  summaryBaby: { fontSize: 13.5, color: colors.textSecondary, lineHeight: 20, marginTop: 10 },
+  riskBadgeText: { fontSize: 13, fontWeight: '700' },
+  summaryBaby: { fontSize: 14.5, color: colors.textSecondary, lineHeight: 21, marginTop: 10 },
   summaryDivider: { height: 1, backgroundColor: colors.border, marginVertical: 14 },
   summaryRow: { flexDirection: 'row', alignItems: 'center' },
   summaryRowIcon: { fontSize: 16, marginRight: 8 },
-  summaryRowText: { flex: 1, fontSize: 12.5, color: colors.textSecondary, lineHeight: 18 },
+  summaryRowText: { flex: 1, fontSize: 14, color: colors.textSecondary, lineHeight: 19 },
 
-  sectionTitle: { fontSize: 14, fontWeight: '700', color: colors.textPrimary, marginLeft: spacing.md, marginTop: spacing.lg, marginBottom: spacing.sm },
+  sectionTitle: { fontSize: 15.5, fontWeight: '700', color: colors.textPrimary, marginLeft: spacing.md, marginTop: spacing.lg, marginBottom: spacing.sm },
 
   vitalsGrid: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: spacing.sm + 4 },
   vitalCard: {
@@ -313,28 +315,32 @@ const st = StyleSheet.create({
   vitalTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   vitalIcon: { fontSize: 20 },
   badge: { paddingHorizontal: 7, paddingVertical: 2.5, borderRadius: 8 },
-  badgeText: { fontSize: 9.5, fontWeight: '700', color: colors.white },
+  badgeText: { fontSize: 11, fontWeight: '700', color: colors.white },
   vitalValue: { fontSize: 22, fontWeight: '800', marginTop: 10 },
-  vitalUnit: { fontSize: 12, fontWeight: '400' },
-  vitalLabel: { fontSize: 11.5, color: colors.textSecondary, marginTop: 2, fontWeight: '600' },
-  vitalUpdated: { fontSize: 10, color: colors.textMuted, marginTop: 6 },
+  vitalUnit: { fontSize: 13, fontWeight: '400' },
+  vitalLabel: { fontSize: 13, color: colors.textSecondary, marginTop: 2, fontWeight: '600' },
+  vitalUpdated: { fontSize: 11.5, color: colors.textMuted, marginTop: 6 },
 
-  quickActionsRow: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: spacing.md },
+  quickActionsCard: {
+    marginHorizontal: spacing.md, backgroundColor: colors.white, borderRadius: radius.lg,
+    padding: spacing.lg, ...cardShadow,
+  },
+  quickActionsRow: { flexDirection: 'row', justifyContent: 'space-between' },
   quickAction: { alignItems: 'center', width: '23%' },
   quickActionIcon: {
     width: 54, height: 54, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center',
   },
-  quickActionLabel: { fontSize: 10.5, color: colors.textSecondary, marginTop: 6, fontWeight: '600', textAlign: 'center' },
+  quickActionLabel: { fontSize: 12, color: colors.textSecondary, marginTop: 6, fontWeight: '600', textAlign: 'center' },
 
   recentHeadRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingRight: spacing.md },
-  viewAllLink: { fontSize: 12.5, color: colors.primary, fontWeight: '700', marginTop: spacing.lg },
+  viewAllLink: { fontSize: 14, color: colors.primary, fontWeight: '700', marginTop: spacing.lg },
 
-  noReadings: { textAlign: 'center', color: colors.textMuted, marginTop: 24, fontSize: 14, paddingHorizontal: 32, lineHeight: 22 },
+  noReadings: { textAlign: 'center', color: colors.textMuted, marginTop: 24, fontSize: 15, paddingHorizontal: 32, lineHeight: 22 },
 
   timeline: { paddingHorizontal: spacing.md },
   timelineRow: { flexDirection: 'row', backgroundColor: colors.white, borderRadius: radius.sm, padding: 14, marginBottom: 10, ...cardShadow },
   timelineDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.primary, marginTop: 5, marginRight: 10 },
-  timelineTime: { fontSize: 11.5, color: colors.textSecondary, fontWeight: '700', marginBottom: 6 },
+  timelineTime: { fontSize: 13, color: colors.textSecondary, fontWeight: '700', marginBottom: 6 },
   timelineVitals: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  rv: { fontSize: 11.5, color: colors.textPrimary },
+  rv: { fontSize: 13, color: colors.textPrimary },
 });

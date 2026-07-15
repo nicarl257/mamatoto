@@ -1,19 +1,36 @@
 import React, { useRef, useState, useMemo } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { register } from "../services/api";
 import "./StaffLogin.css";
 
+// Mirrors COUNTRY_CODES in frontend/src/components/StaffDashboard.js — the
+// phone is stored server-side as countryCode + digits.
+const COUNTRY_CODES = [
+  { code: "+254", label: "KE +254" },
+  { code: "+256", label: "UG +256" },
+  { code: "+255", label: "TZ +255" },
+  { code: "+250", label: "RW +250" },
+  { code: "+251", label: "ET +251" },
+  { code: "+211", label: "SS +211" },
+  { code: "+257", label: "BI +257" },
+  { code: "+243", label: "CD +243" },
+  { code: "+1",   label: "US +1"   },
+  { code: "+44",  label: "GB +44"  },
+];
+
 export default function StaffSignup() {
-  const navigate = useNavigate();
   const [name, setName]                 = useState("");
   const [email, setEmail]               = useState("");
+  const [nationalId, setNationalId]     = useState("");
+  const [countryCode, setCountryCode]   = useState("+254");
+  const [phoneDigits, setPhoneDigits]   = useState("");
   const [password, setPassword]         = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [role, setRole]                 = useState("nurse");
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isLoading, setIsLoading]       = useState(false);
   const [error, setError]               = useState("");
+  const [submitted, setSubmitted]       = useState(false);
   const [pulses, setPulses]             = useState([]);
 
   const ecgRef = useRef(null);
@@ -21,6 +38,8 @@ export default function StaffSignup() {
   const isFormComplete =
     name.trim() &&
     email.trim() &&
+    nationalId.trim() &&
+    phoneDigits.trim() &&
     password.trim() &&
     confirmPassword.trim() &&
     password === confirmPassword &&
@@ -28,11 +47,11 @@ export default function StaffSignup() {
 
   const stripState = useMemo(() => {
     if (error) return "error";
-    const filled = [name.trim(), email.trim(), password.trim(), confirmPassword.trim()].filter(Boolean).length;
+    const filled = [name.trim(), email.trim(), nationalId.trim(), phoneDigits.trim(), password.trim(), confirmPassword.trim()].filter(Boolean).length;
     if (filled === 0) return "empty";
     if (isFormComplete) return "ready";
     return "partial";
-  }, [name, email, password, confirmPassword, isFormComplete, error]);
+  }, [name, email, nationalId, phoneDigits, password, confirmPassword, isFormComplete, error]);
 
   function triggerPulse() {
     if (!ecgRef.current) return;
@@ -48,7 +67,7 @@ export default function StaffSignup() {
     e.preventDefault();
     setError("");
 
-    if (!name.trim() || !email.trim() || !password.trim()) {
+    if (!name.trim() || !email.trim() || !nationalId.trim() || !phoneDigits.trim() || !password.trim()) {
       setError("Please fill in all required fields.");
       return;
     }
@@ -67,11 +86,14 @@ export default function StaffSignup() {
 
     setIsLoading(true);
     try {
-      const response = await register(name.trim(), email.trim(), password, role);
-      const token = response?.data?.token;
-      if (!token) throw new Error("Registration succeeded but no session token was returned.");
-      localStorage.setItem("mamatoto_link_token", token);
-      navigate("/dashboard");
+      await register({
+        name: name.trim(),
+        email: email.trim(),
+        password,
+        nationalId: nationalId.trim(),
+        phoneNumber: countryCode + phoneDigits.trim(),
+      });
+      setSubmitted(true);
     } catch (err) {
       setError(
         err?.response?.data?.message ||
@@ -138,121 +160,160 @@ export default function StaffSignup() {
 
       {/* ── Right panel — signup form ── */}
       <div className="sl-right">
-        <form
-          className={`sl-card sl-card--${stripState}`}
-          onSubmit={handleSubmit}
-          noValidate
-        >
-          <h2 className="sl-card__title">Create account</h2>
-          <p className="sl-card__subtitle">
-            Register as a nurse or doctor to join your facility's care team.
-          </p>
-
-          <label className="sl-field" htmlFor="name">
-            <span className="sl-field__label">Full name</span>
-            <input
-              id="name"
-              name="name"
-              type="text"
-              autoComplete="name"
-              value={name}
-              onChange={(e) => { setName(e.target.value); triggerPulse(); }}
-              disabled={isLoading}
-              placeholder="Your full name"
-            />
-          </label>
-
-          <label className="sl-field" htmlFor="email">
-            <span className="sl-field__label">Work email</span>
-            <input
-              id="email"
-              name="email"
-              type="email"
-              autoComplete="email"
-              value={email}
-              onChange={(e) => { setEmail(e.target.value); triggerPulse(); }}
-              disabled={isLoading}
-              placeholder="you@mamatotolink.org"
-            />
-          </label>
-
-          <label className="sl-field" htmlFor="role">
-            <span className="sl-field__label">Role</span>
-            <select
-              id="role"
-              name="role"
-              value={role}
-              onChange={(e) => { setRole(e.target.value); triggerPulse(); }}
-              disabled={isLoading}
-            >
-              <option value="nurse">Nurse</option>
-              <option value="doctor">Doctor</option>
-            </select>
-          </label>
-
-          <label className="sl-field" htmlFor="password">
-            <span className="sl-field__label">Password</span>
-            <div className="sl-field__row">
-              <input
-                id="password"
-                name="password"
-                type={showPassword ? "text" : "password"}
-                autoComplete="new-password"
-                value={password}
-                onChange={(e) => { setPassword(e.target.value); triggerPulse(); }}
-                disabled={isLoading}
-                placeholder="Create a password"
-              />
-              <button
-                type="button"
-                className="sl-field__toggle"
-                onClick={() => setShowPassword((v) => !v)}
-                aria-label={showPassword ? "Hide password" : "Show password"}
-              >
-                {showPassword ? "Hide" : "Show"}
-              </button>
-            </div>
-          </label>
-
-          <label className="sl-field" htmlFor="confirmPassword">
-            <span className="sl-field__label">Confirm password</span>
-            <div className="sl-field__row">
-              <input
-                id="confirmPassword"
-                name="confirmPassword"
-                type={showConfirmPassword ? "text" : "password"}
-                autoComplete="new-password"
-                value={confirmPassword}
-                onChange={(e) => { setConfirmPassword(e.target.value); triggerPulse(); }}
-                disabled={isLoading}
-                placeholder="Confirm your password"
-              />
-              <button
-                type="button"
-                className="sl-field__toggle"
-                onClick={() => setShowConfirmPassword((v) => !v)}
-                aria-label={showConfirmPassword ? "Hide password" : "Show password"}
-              >
-                {showConfirmPassword ? "Hide" : "Show"}
-              </button>
-            </div>
-          </label>
-
-          {error && <p className="sl-card__error" role="alert">{error}</p>}
-
-          <button
-            type="submit"
-            className="sl-card__submit"
-            disabled={isLoading || !isFormComplete}
-          >
-            {isLoading ? "Creating account…" : "Sign up"}
-          </button>
-
-          <div className="sl-card__footer">
-            <span>Already have an account?</span>
-            <Link to="/login" className="sl-card__link">Sign in</Link>
+        {submitted ? (
+          <div className="sl-card sl-card--ready">
+            <h2 className="sl-card__title">Request submitted</h2>
+            <p className="sl-card__subtitle">
+              An admin will review and approve your account before you can sign in.
+              You'll be notified once it's ready — no need to submit again.
+            </p>
+            <Link to="/login" className="sl-card__submit" style={{ display: "block", textAlign: "center", textDecoration: "none" }}>
+              Back to sign in
+            </Link>
           </div>
-        </form>
+        ) : (
+          <form
+            className={`sl-card sl-card--${stripState}`}
+            onSubmit={handleSubmit}
+            noValidate
+          >
+            <h2 className="sl-card__title">Create account</h2>
+            <p className="sl-card__subtitle">
+              Register as a nurse to join your facility's care team. Your account will need admin approval before you can sign in.
+            </p>
+
+            <label className="sl-field" htmlFor="name">
+              <span className="sl-field__label">Full name</span>
+              <input
+                id="name"
+                name="name"
+                type="text"
+                autoComplete="name"
+                value={name}
+                onChange={(e) => { setName(e.target.value); triggerPulse(); }}
+                disabled={isLoading}
+                placeholder="Your full name"
+              />
+            </label>
+
+            <label className="sl-field" htmlFor="email">
+              <span className="sl-field__label">Work email</span>
+              <input
+                id="email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                value={email}
+                onChange={(e) => { setEmail(e.target.value); triggerPulse(); }}
+                disabled={isLoading}
+                placeholder="you@mamatotolink.org"
+              />
+            </label>
+
+            <label className="sl-field" htmlFor="nationalId">
+              <span className="sl-field__label">National ID number</span>
+              <input
+                id="nationalId"
+                name="nationalId"
+                type="text"
+                value={nationalId}
+                onChange={(e) => { setNationalId(e.target.value); triggerPulse(); }}
+                disabled={isLoading}
+                placeholder="27725393"
+              />
+            </label>
+
+            <label className="sl-field" htmlFor="signupPhone">
+              <span className="sl-field__label">Phone number</span>
+              <div className="sl-field__phone-row">
+                <select
+                  className="sl-field__cc"
+                  value={countryCode}
+                  onChange={(e) => setCountryCode(e.target.value)}
+                  disabled={isLoading}
+                  aria-label="Country code"
+                >
+                  {COUNTRY_CODES.map(({ code, label }) => <option key={code} value={code}>{label}</option>)}
+                </select>
+                <input
+                  id="signupPhone"
+                  name="signupPhone"
+                  type="tel"
+                  inputMode="numeric"
+                  autoComplete="tel"
+                  value={phoneDigits}
+                  onChange={(e) => { setPhoneDigits(e.target.value.replace(/\D/g, "")); triggerPulse(); }}
+                  disabled={isLoading}
+                  placeholder="712 345 678"
+                  maxLength={10}
+                />
+              </div>
+            </label>
+
+            <label className="sl-field" htmlFor="password">
+              <span className="sl-field__label">Password</span>
+              <div className="sl-field__row">
+                <input
+                  id="password"
+                  name="password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="new-password"
+                  value={password}
+                  onChange={(e) => { setPassword(e.target.value); triggerPulse(); }}
+                  disabled={isLoading}
+                  placeholder="Create a password"
+                />
+                <button
+                  type="button"
+                  className="sl-field__toggle"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                >
+                  {showPassword ? "Hide" : "Show"}
+                </button>
+              </div>
+            </label>
+
+            <label className="sl-field" htmlFor="confirmPassword">
+              <span className="sl-field__label">Confirm password</span>
+              <div className="sl-field__row">
+                <input
+                  id="confirmPassword"
+                  name="confirmPassword"
+                  type={showConfirmPassword ? "text" : "password"}
+                  autoComplete="new-password"
+                  value={confirmPassword}
+                  onChange={(e) => { setConfirmPassword(e.target.value); triggerPulse(); }}
+                  disabled={isLoading}
+                  placeholder="Confirm your password"
+                />
+                <button
+                  type="button"
+                  className="sl-field__toggle"
+                  onClick={() => setShowConfirmPassword((v) => !v)}
+                  aria-label={showConfirmPassword ? "Hide password" : "Show password"}
+                >
+                  {showConfirmPassword ? "Hide" : "Show"}
+                </button>
+              </div>
+            </label>
+
+            {error && <p className="sl-card__error" role="alert">{error}</p>}
+
+            <button
+              type="submit"
+              className="sl-card__submit"
+              disabled={isLoading || !isFormComplete}
+            >
+              {isLoading ? "Creating account…" : "Sign up"}
+            </button>
+
+            <div className="sl-card__footer">
+              <span>Already have an account?</span>
+              <Link to="/login" className="sl-card__link">Sign in</Link>
+            </div>
+          </form>
+        )}
       </div>
     </div>
   );

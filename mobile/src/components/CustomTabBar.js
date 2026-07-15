@@ -36,7 +36,7 @@ export default function CustomTabBar({ state, navigation, insets }) {
       <View style={styles.bar}>
         {TAB_ITEMS.map(({ name, Icon }) => {
           const focused = isFocused(name);
-          const tint = focused ? colors.primary : INACTIVE_TINT;
+          const tint = focused ? colors.navy : INACTIVE_TINT;
           return (
             <TouchableOpacity key={name} style={styles.item} activeOpacity={0.7} onPress={() => handlePress(name)}>
               <Icon color={tint} size={24} strokeWidth={2} />
@@ -59,17 +59,23 @@ const styles = StyleSheet.create({
   },
   bar: {
     flexDirection: 'row',
-    backgroundColor: colors.white,
+    backgroundColor: 'rgba(255,255,255,0.82)',
     borderRadius: 32,
     paddingVertical: 18,
     paddingHorizontal: 6,
     width: '92%',
     justifyContent: 'space-between',
+    // No `elevation` here on purpose — Android renders elevation's shadow
+    // assuming an opaque surface, which shows up as a hard white edge
+    // through a translucent backgroundColor. shadowColor/shadowOpacity/etc
+    // are iOS-only (theme.js's cardShadow comment) and safely no-op on
+    // Android, so the bar just reads as flat translucent there instead.
     shadowColor: '#000',
     shadowOpacity: 0.1,
     shadowRadius: 16,
     shadowOffset: { width: 0, height: 6 },
-    elevation: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.5)',
   },
   item: {
     flex: 1,
@@ -84,6 +90,6 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   dotActive: {
-    backgroundColor: colors.primary,
+    backgroundColor: colors.navy,
   },
 });
