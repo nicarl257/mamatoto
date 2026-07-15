@@ -1,6 +1,7 @@
 import axios from 'axios';
+import { API_BASE_URL } from './apiBaseUrl';
 
-const motherApi = axios.create({ baseURL: '/api' });
+const motherApi = axios.create({ baseURL: API_BASE_URL });
 
 motherApi.interceptors.request.use((config) => {
   const token = localStorage.getItem('mamatoto_mother_token');

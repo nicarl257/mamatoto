@@ -1,6 +1,7 @@
 import axios from 'axios';
+import { API_BASE_URL } from './apiBaseUrl';
 
-const clinicianApi = axios.create({ baseURL: '/api' });
+const clinicianApi = axios.create({ baseURL: API_BASE_URL });
 
 clinicianApi.interceptors.request.use((config) => {
   const token = localStorage.getItem('mamatoto_clinician_token');

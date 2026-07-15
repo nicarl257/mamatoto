@@ -1,6 +1,7 @@
 import axios from 'axios';
+import { API_BASE_URL } from './apiBaseUrl';
 
-const labApi = axios.create({ baseURL: '/api' });
+const labApi = axios.create({ baseURL: API_BASE_URL });
 
 labApi.interceptors.request.use((config) => {
   const token = localStorage.getItem('mamatoto_labscientist_token');
