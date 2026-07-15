@@ -4,7 +4,7 @@ import { formatDistanceToNow } from "date-fns";
 import {
   AreaChart, Area, CartesianGrid, XAxis, YAxis, Tooltip, ResponsiveContainer,
 } from "recharts";
-import { getMother, getLatestReading, getReadings, getLabVisits, createLabVisit, getAiClinicalSummary, getVisits, createVisit, getPrescriptions, createPrescription, getClinicians, notifyMother, updateMother } from "../services/api";
+import { getMother, getLatestReading, getReadings, getLabVisits, createLabVisit, getVisits, createVisit, getPrescriptions, createPrescription, getClinicians, notifyMother, updateMother } from "../services/api";
 import { LAB_TEST_CATALOG, LAB_STATUSES, evaluateLabResult } from "../data/labTests";
 import "./MotherDetails.css";
 
@@ -467,9 +467,6 @@ export default function MotherDetails() {
   const [notifySt,  setNotifySt]  = useState("");
   const [editing,   setEditing]   = useState(false);
   const [addingLab, setAddingLab] = useState(false);
-  const [aiSummary, setAiSummary] = useState("");
-  const [aiLoading, setAiLoading] = useState(false);
-  const [aiError,   setAiError]   = useState("");
   const [showNewVisit,   setShowNewVisit]   = useState(false);
   const [isCreatingVisit, setIsCreatingVisit] = useState(false);
   const [newVisitError,  setNewVisitError]  = useState("");
@@ -563,19 +560,6 @@ export default function MotherDetails() {
       setNotifySt("Failed to send");
     } finally {
       setTimeout(() => setNotifySt(""), 4000);
-    }
-  }
-
-  async function handleGenerateAiSummary() {
-    setAiLoading(true);
-    setAiError("");
-    try {
-      const res = await getAiClinicalSummary(id, status);
-      setAiSummary(res.data.summary);
-    } catch (e) {
-      setAiError(e?.response?.data?.message || "Failed to generate AI summary.");
-    } finally {
-      setAiLoading(false);
     }
   }
 
@@ -911,18 +895,12 @@ export default function MotherDetails() {
           <div className="md-card">
             <div className="md-card__head">
               <h2 className="md-card__title">Clinical Summary</h2>
-              <span className={"md-card__badge " + (aiSummary ? "md-card__badge--synced" : "md-card__badge--template")}>
-                {aiSummary ? "AI-Generated" : "Template"}
-              </span>
+              <span className="md-card__badge md-card__badge--template">Template</span>
             </div>
-            <p className="md-clinical-note">{aiSummary || clinicalNote}</p>
-            {aiError && <p className="md-modal__error">{aiError}</p>}
+            <p className="md-clinical-note">{clinicalNote}</p>
             <div className="md-clinical-actions">
-              <button className="md-copy-btn" onClick={() => navigator.clipboard?.writeText(aiSummary || clinicalNote)}>
+              <button className="md-copy-btn" onClick={() => navigator.clipboard?.writeText(clinicalNote)}>
                 Copy to clipboard
-              </button>
-              <button className="md-ai-btn" onClick={handleGenerateAiSummary} disabled={aiLoading}>
-                {aiLoading ? "Generating…" : aiSummary ? "Regenerate with AI" : "Generate with AI"}
               </button>
             </div>
           </div>

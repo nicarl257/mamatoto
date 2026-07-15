@@ -79,6 +79,13 @@ function IconEdit() {
     </svg>
   );
 }
+function IconChevronLeft() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="15 18 9 12 15 6" />
+    </svg>
+  );
+}
 
 const NAV = [
   { to: '/dashboard',                  end: true, label: 'Dashboard',         icon: <IconDashboard /> },
@@ -103,7 +110,16 @@ export default function AppShell({ apiStatus, socketStatus }) {
   const navigate = useNavigate();
   const [user, setUser] = useState(null);
   const [showFacilityModal, setShowFacilityModal] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem('mamatoto_sidebar_collapsed') === '1');
   const now = useLiveClock();
+
+  function toggleSidebar() {
+    setCollapsed((prev) => {
+      const next = !prev;
+      localStorage.setItem('mamatoto_sidebar_collapsed', next ? '1' : '0');
+      return next;
+    });
+  }
 
   useEffect(() => {
     getCurrentUser()
@@ -128,7 +144,18 @@ export default function AppShell({ apiStatus, socketStatus }) {
   return (
     <div className="shell">
       {/* ── Sidebar ── */}
-      <aside className="shell__sidebar">
+      <aside className={`shell__sidebar${collapsed ? ' is-collapsed' : ''}`}>
+        <button
+          type="button"
+          className="shell__collapse-btn"
+          onClick={toggleSidebar}
+          title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          aria-expanded={!collapsed}
+        >
+          <IconChevronLeft />
+        </button>
+
         <div className="shell__brand">
           <div className="shell__brand-mark">
             <svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -160,29 +187,31 @@ export default function AppShell({ apiStatus, socketStatus }) {
               to={item.to}
               end={item.end}
               className={({ isActive }) => `shell__nav-item${isActive ? ' is-active' : ''}`}
+              title={collapsed ? item.label : undefined}
             >
               <span className="shell__nav-icon">{item.icon}</span>
-              {item.label}
+              <span className="shell__nav-label">{item.label}</span>
             </NavLink>
           ))}
         </nav>
 
         <div className="shell__sidebar-footer">
           <div className={`shell__system-dot ${isOnline ? 'online' : 'offline'}`} />
-          <span>{isOnline ? 'System online' : 'System offline'}</span>
+          <span className="shell__nav-label">{isOnline ? 'System online' : 'System offline'}</span>
         </div>
 
         <NavLink
           to="/dashboard/settings"
           className={({ isActive }) => `shell__settings-link${isActive ? ' is-active' : ''}`}
+          title={collapsed ? 'Settings' : undefined}
         >
           <span className="shell__nav-icon"><IconSettings /></span>
-          Settings
+          <span className="shell__nav-label">Settings</span>
         </NavLink>
       </aside>
 
       {/* ── Body ── */}
-      <div className="shell__body">
+      <div className={`shell__body${collapsed ? ' is-collapsed' : ''}`}>
         {/* ── Header ── */}
         <header className="shell__header">
           <div className="shell__header-left">

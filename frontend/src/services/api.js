@@ -31,7 +31,6 @@ export const getAllLabVisits = () => api.get('/labs');
 export const getLabVisits = (motherId) => api.get(`/labs/${motherId}`);
 export const createLabVisit = (data) => api.post('/labs', data);
 export const fulfillLabVisit = (id, data) => api.put(`/labs/${id}`, data);
-export const getAiClinicalSummary = (id, status) => api.post(`/mothers/${id}/clinical-summary`, { status });
 export const getLatestReading = (motherId) => api.get(`/health/${motherId}/latest`);
 export const getLatestReadingsBatch = (motherIds) => {
   const key = 'latest-batch:' + [...(motherIds || [])].sort().join(',');

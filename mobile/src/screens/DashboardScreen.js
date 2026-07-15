@@ -205,8 +205,8 @@ export default function DashboardScreen({ onLogout, navigation }) {
           </View>
 
           {/* Quick actions */}
-          <Text style={st.sectionTitle}>Quick Actions</Text>
           <View style={st.quickActionsCard}>
+            <Text style={st.cardSectionTitle}>Quick Actions</Text>
             <View style={st.quickActionsRow}>
               <QuickAction icon={RefreshCw} label="Sync Device" bg={colors.primaryLight} onPress={() => navigation?.navigate?.('Device')} />
               <QuickAction icon={PhoneCall} label="Call Midwife" bg={colors.softBlue} onPress={callMidwife} />
@@ -216,15 +216,15 @@ export default function DashboardScreen({ onLogout, navigation }) {
           </View>
 
           {/* Latest vitals */}
-          <Text style={st.sectionTitle}>Latest Vitals</Text>
-          <View style={st.vitalsGrid}>
-            <VitalCard icon="❤️" label="Heart Rate" unit="bpm" value={latest.heartRate} state={vitalState(latest.heartRate, 'heartRate')} updated={timeAgo(latest.timestamp)} />
-            <VitalCard icon="🩸" label="Blood Pressure" value={latest.bloodPressure ?? null} state={latest.bloodPressure ? 'normal' : 'empty'} updated={timeAgo(latest.timestamp)} />
-            <VitalCard icon="🫁" label="Blood Oxygen" unit="%" value={latest.bloodOxygen} state={vitalState(latest.bloodOxygen, 'bloodOxygen')} updated={timeAgo(latest.timestamp)} />
-            <VitalCard icon="🌡" label="Temperature" unit="°C" value={latest.bodyTemperature} state={vitalState(latest.bodyTemperature, 'bodyTemperature')} updated={timeAgo(latest.timestamp)} />
-            <VitalCard icon="😌" label="Stress" unit="/100" value={latest.stressLevel} state={vitalState(latest.stressLevel, 'stressLevel')} updated={timeAgo(latest.timestamp)} />
-            <VitalCard icon="🚶" label="Steps" value={latest.steps != null ? latest.steps.toLocaleString() : null} state={latest.steps != null ? 'normal' : 'empty'} updated={timeAgo(latest.timestamp)} />
-            <VitalCard icon="😴" label="Sleep" unit="hrs" value={latest.sleepHours} state={latest.sleepHours != null ? 'normal' : 'empty'} updated={timeAgo(latest.timestamp)} />
+          <View style={st.vitalsCard}>
+            <Text style={st.cardSectionTitle}>Latest Vitals</Text>
+            <View style={st.vitalsGrid}>
+              <VitalCard icon="❤️" label="Heart Rate" unit="bpm" value={latest.heartRate} state={vitalState(latest.heartRate, 'heartRate')} updated={timeAgo(latest.timestamp)} />
+              <VitalCard icon="🩸" label="Blood Pressure" value={latest.bloodPressure ?? null} state={latest.bloodPressure ? 'normal' : 'empty'} updated={timeAgo(latest.timestamp)} />
+              <VitalCard icon="🫁" label="Blood Oxygen" unit="%" value={latest.bloodOxygen} state={vitalState(latest.bloodOxygen, 'bloodOxygen')} updated={timeAgo(latest.timestamp)} />
+              <VitalCard icon="🚶" label="Steps" value={latest.steps != null ? latest.steps.toLocaleString() : null} state={latest.steps != null ? 'normal' : 'empty'} updated={timeAgo(latest.timestamp)} />
+              <VitalCard icon="😴" label="Sleep" unit="hrs" value={latest.sleepHours} state={latest.sleepHours != null ? 'normal' : 'empty'} updated={timeAgo(latest.timestamp)} />
+            </View>
           </View>
 
           {/* Recent readings */}
@@ -307,8 +307,16 @@ const st = StyleSheet.create({
   summaryRowText: { flex: 1, fontSize: 14, color: colors.textSecondary, lineHeight: 19 },
 
   sectionTitle: { fontSize: 15.5, fontWeight: '700', color: colors.textPrimary, marginLeft: spacing.md, marginTop: spacing.lg, marginBottom: spacing.sm },
+  // Same type style as sectionTitle, but for titles living inside a card
+  // (Quick Actions, Latest Vitals) — the card's own padding/marginTop
+  // already provides the spacing sectionTitle would otherwise add.
+  cardSectionTitle: { fontSize: 15.5, fontWeight: '700', color: colors.textPrimary, marginBottom: spacing.sm },
 
-  vitalsGrid: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: spacing.sm + 4 },
+  vitalsCard: {
+    marginHorizontal: spacing.md, marginTop: spacing.lg, backgroundColor: colors.white,
+    borderRadius: radius.lg, padding: spacing.lg, ...cardShadow,
+  },
+  vitalsGrid: { flexDirection: 'row', flexWrap: 'wrap' },
   vitalCard: {
     width: '45%', margin: '2.5%', borderRadius: radius.md, padding: 14, borderWidth: 1.5,
   },
@@ -322,8 +330,8 @@ const st = StyleSheet.create({
   vitalUpdated: { fontSize: 11.5, color: colors.textMuted, marginTop: 6 },
 
   quickActionsCard: {
-    marginHorizontal: spacing.md, backgroundColor: colors.white, borderRadius: radius.lg,
-    padding: spacing.lg, ...cardShadow,
+    marginHorizontal: spacing.md, marginTop: spacing.lg, backgroundColor: colors.white,
+    borderRadius: radius.lg, padding: spacing.lg, ...cardShadow,
   },
   quickActionsRow: { flexDirection: 'row', justifyContent: 'space-between' },
   quickAction: { alignItems: 'center', width: '23%' },
