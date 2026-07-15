@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
 
@@ -9,7 +10,22 @@
     <!-- Android 11 and below (API 30-) -->
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
-    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="30" />
+
+    <!-- Background GPS pings (locationTracking.js) + foreground service that
+         keeps it alive when the app is closed. Fine/coarse location are no
+         longer BLE-scoped (the old maxSdkVersion=30 cap on FINE_LOCATION is
+         gone) since real GPS tracking now needs them on every Android version. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <!-- Android 13+ requires runtime consent to show the foreground-service notification -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- react-native-background-actions's own manifest only declares
+         FOREGROUND_SERVICE, not this — without it, starting the service
+         throws SecurityException("...has android.permission.WAKE_LOCK")
+         the instant it tries to run, on every launch, in any permission mode. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <application
       android:name=".MainApplication"
@@ -32,5 +48,14 @@
             <category android:name="android.intent.category.LAUNCHER" />
         </intent-filter>
       </activity>
+
+      <!-- react-native-background-actions declares this service without a
+           foregroundServiceType; targetSdk 36 requires one to be declared
+           whenever FOREGROUND_SERVICE_LOCATION is requested, or starting the
+           service throws at runtime. Merged onto the library's own entry. -->
+      <service
+        android:name="com.asterinet.react.bgactions.RNBackgroundActionsTask"
+        android:foregroundServiceType="location"
+        tools:node="merge" />
     </application>
 </manifest>

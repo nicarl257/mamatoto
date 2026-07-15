@@ -572,7 +572,12 @@
 }
 
 /* Bell */
+.shell__notif {
+  position: relative;
+}
+
 .shell__notif-btn {
+  position: relative;
   width: 36px;
   height: 36px;
   border-radius: 10px;
@@ -588,6 +593,104 @@
 .shell__notif-btn:hover {
   background: #eef2f7;
   color: #0D1F3C;
+}
+
+.shell__notif-badge {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #C0392B;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #fff;
+  box-sizing: border-box;
+}
+
+.shell__notif-panel {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: 320px;
+  max-height: 380px;
+  overflow-y: auto;
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 8px 32px rgba(13, 31, 60, 0.18);
+  border: 1px solid #eef2f7;
+  z-index: 50;
+}
+
+.shell__notif-panel__title {
+  margin: 0;
+  padding: 14px 16px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #4a6073;
+  border-bottom: 1px solid #eef2f7;
+}
+
+.shell__notif-panel__empty {
+  margin: 0;
+  padding: 24px 16px;
+  font-size: 13px;
+  color: #8aa2b0;
+  text-align: center;
+}
+
+.shell__notif-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid #f4f8fc;
+}
+
+.shell__notif-item:last-child {
+  border-bottom: none;
+}
+
+.shell__notif-item strong {
+  display: block;
+  font-size: 13.5px;
+  color: #0D1F3C;
+}
+
+.shell__notif-item__time {
+  display: block;
+  font-size: 11.5px;
+  color: #C0392B;
+  font-weight: 600;
+  margin-top: 2px;
+}
+
+.shell__notif-item__watch {
+  flex-shrink: 0;
+  padding: 6px 10px;
+  border: 1px solid #35b6ba;
+  border-radius: 7px;
+  background: #eafbfb;
+  color: #0f766e;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.shell__notif-item__watch:hover {
+  background: #35b6ba;
+  color: #fff;
 }
 
 /* User group */

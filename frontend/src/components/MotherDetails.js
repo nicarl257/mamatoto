@@ -4,7 +4,7 @@ import { formatDistanceToNow } from "date-fns";
 import {
   AreaChart, Area, CartesianGrid, XAxis, YAxis, Tooltip, ResponsiveContainer,
 } from "recharts";
-import { getMother, getLatestReading, getReadings, getLabVisits, createLabVisit, getVisits, createVisit, getPrescriptions, createPrescription, getClinicians, notifyMother, updateMother } from "../services/api";
+import { getMother, getLatestReading, getReadings, getLabVisits, createLabVisit, getVisits, createVisit, getPrescriptions, createPrescription, getClinicians, notifyMother, updateMother, getMotherLocation } from "../services/api";
 import { LAB_TEST_CATALOG, LAB_STATUSES, evaluateLabResult } from "../data/labTests";
 import "./MotherDetails.css";
 
@@ -462,6 +462,8 @@ export default function MotherDetails() {
   const [visits,    setVisits]    = useState([]);
   const [prescriptions, setPrescriptions] = useState([]);
   const [clinicians, setClinicians] = useState([]);
+  const [location,  setLocation]  = useState(null);
+  const [showMapModal, setShowMapModal] = useState(false);
   const [loading,   setLoading]   = useState(true);
   const [error,     setError]     = useState("");
   const [notifySt,  setNotifySt]  = useState("");
@@ -478,7 +480,7 @@ export default function MotherDetails() {
     let mounted = true;
     async function load() {
       try {
-        const [mRes, rRes, hRes, lRes, vRes, pRes, cRes] = await Promise.all([
+        const [mRes, rRes, hRes, lRes, vRes, pRes, cRes, locRes] = await Promise.all([
           getMother(id),
           getLatestReading(id).catch(() => ({ data: null })),
           getReadings(id, { limit: 24 }).catch(() => ({ data: [] })),
@@ -486,6 +488,7 @@ export default function MotherDetails() {
           getVisits(id).catch(() => ({ data: [] })),
           getPrescriptions(id).catch(() => ({ data: [] })),
           getClinicians().catch(() => ({ data: [] })),
+          getMotherLocation(id).catch(() => ({ data: null })),
         ]);
         if (!mounted) return;
         setMother(mRes.data);
@@ -495,6 +498,7 @@ export default function MotherDetails() {
         setVisits(vRes.data || []);
         setPrescriptions(pRes.data || []);
         setClinicians(cRes.data || []);
+        setLocation(locRes.data);
       } catch (err) {
         if (mounted) setError(err?.response?.data?.message || "Unable to load mother profile.");
       } finally {
@@ -594,6 +598,7 @@ export default function MotherDetails() {
   const completedVisits = new Set(
     labVisits.map((v) => new Date(v.visitDate).toISOString().slice(0, 10))
   ).size;
+  const completedAncVisits = visits.filter((v) => v.status === "closed").length;
 
   const vitals = [
     {
@@ -634,16 +639,16 @@ export default function MotherDetails() {
       })(),
     },
     {
-      label: "Stress Index",
-      value: reading?.stressLevel != null ? reading.stressLevel + " /100" : "---",
+      label: "Steps",
+      value: reading?.steps != null ? reading.steps.toLocaleString() : "---",
       icon: (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <circle cx="12" cy="12" r="10"/>
-          <path d="M8 15s1.5-2 4-2 4 2 4 2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/>
+          <circle cx="12" cy="12" r="9"/>
+          <path d="M7.5 13.5l2.8-3 2.3 2 3.9-4.5"/>
+          <path d="M13.2 7.6h3.3v3.3"/>
         </svg>
       ),
       accent: "violet",
-      state: reading?.stressLevel >= 65 ? "High" : reading?.stressLevel != null ? "Normal" : null,
     },
   ];
 
@@ -674,6 +679,14 @@ export default function MotherDetails() {
               setLabVisits(fresh.data || []);
             } catch { /* keep existing state if refetch fails */ }
           }}
+        />
+      )}
+
+      {showMapModal && location && (
+        <LocationMapModal
+          motherName={mother.name}
+          location={location}
+          onClose={() => setShowMapModal(false)}
         />
       )}
 
@@ -796,6 +809,46 @@ export default function MotherDetails() {
               <InfoRow label="Device ID"      value={mother.deviceId || "No device"} mono />
               <InfoRow label="Registered"     value={mother.createdAt ? formatDistanceToNow(new Date(mother.createdAt), { addSuffix: true }) : "---"} />
             </div>
+          </div>
+
+          <div className="md-card">
+            <div className="md-card__head">
+              <h2 className="md-card__title">Last Known Location</h2>
+              {location && (
+                <span className="md-card__badge md-card__badge--synced">
+                  {formatDistanceToNow(new Date(location.createdAt), { addSuffix: true })}
+                </span>
+              )}
+            </div>
+            {location ? (
+              <>
+                <div
+                  className="md-map-thumb"
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setShowMapModal(true)}
+                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") setShowMapModal(true); }}
+                  aria-label="Enlarge map"
+                >
+                  <iframe
+                    title="Mother's last known location"
+                    src={`https://www.google.com/maps?q=${location.lat},${location.lng}&z=14&output=embed`}
+                    loading="lazy"
+                  />
+                  <span className="md-map-thumb__hint">Click to enlarge</span>
+                </div>
+                <a
+                  className="md-map-directions-btn"
+                  href={`https://www.google.com/maps/dir/?api=1&destination=${location.lat},${location.lng}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Get driving directions
+                </a>
+              </>
+            ) : (
+              <p className="md-lab-empty">No location data yet. The mobile app hasn't sent a GPS ping.</p>
+            )}
           </div>
 
         </div>
@@ -965,8 +1018,8 @@ export default function MotherDetails() {
                 <span className="md-lab-stat__label">Recommended visits</span>
               </div>
               <div className="md-lab-stat">
-                <span className={"md-lab-stat__value" + (completedVisits === 0 ? " md-lab-stat__value--muted" : "")}>
-                  {completedVisits}
+                <span className={"md-lab-stat__value" + (completedAncVisits === 0 ? " md-lab-stat__value--muted" : "")}>
+                  {completedAncVisits}
                 </span>
                 <span className="md-lab-stat__label">Completed</span>
               </div>
@@ -978,7 +1031,7 @@ export default function MotherDetails() {
 
             <div className="md-lab-dots">
               {Array.from({ length: labVisitTarget }).map((_, i) => (
-                <span key={i} className={"md-lab-dot" + (i < completedVisits ? " md-lab-dot--done" : "")} title={"Visit " + (i + 1)} />
+                <span key={i} className={"md-lab-dot" + (i < completedAncVisits ? " md-lab-dot--done" : "")} title={"Visit " + (i + 1)} />
               ))}
             </div>
 
@@ -1023,6 +1076,40 @@ export default function MotherDetails() {
           onSubmit={handleCreatePrescription}
         />
       )}
+    </div>
+  );
+}
+
+/* ───────────────────────── Location Map Modal ───────────────────────────── */
+function LocationMapModal({ motherName, location, onClose }) {
+  return (
+    <div className="md-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="md-modal md-modal--map">
+        <div className="md-modal__head">
+          <h2>{motherName}'s Last Known Location</h2>
+          <button className="md-modal__close" onClick={onClose} type="button">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+            </svg>
+          </button>
+        </div>
+        <iframe
+          title="Mother's last known location, enlarged"
+          className="md-map-modal__frame"
+          src={`https://www.google.com/maps?q=${location.lat},${location.lng}&z=16&output=embed`}
+        />
+        <div className="md-map-modal__footer">
+          <span>Updated {formatDistanceToNow(new Date(location.createdAt), { addSuffix: true })}</span>
+          <a
+            className="md-map-directions-btn"
+            href={`https://www.google.com/maps/dir/?api=1&destination=${location.lat},${location.lng}`}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Open in Google Maps for directions
+          </a>
+        </div>
+      </div>
     </div>
   );
 }

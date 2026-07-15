@@ -5,11 +5,12 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { restoreSession, logout } from './src/services/api';
+import { startLocationTracking, stopLocationTracking } from './src/services/locationTracking';
 import { colors } from './src/theme';
 import CustomTabBar from './src/components/CustomTabBar';
 import LoginScreen from './src/screens/LoginScreen';
 import DashboardScreen from './src/screens/DashboardScreen';
-import HistoryScreen from './src/screens/HistoryScreen';
+import ExploreScreen from './src/screens/ExploreScreen';
 import ArduinoSyncScreen from './src/screens/ArduinoSyncScreen';
 import AlertsScreen from './src/screens/AlertsScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
@@ -28,7 +29,7 @@ function MotherTabs({ onLogout }) {
       <Tab.Screen name="Home">
         {(props) => <DashboardScreen {...props} onLogout={onLogout} />}
       </Tab.Screen>
-      <Tab.Screen name="Explore" component={HistoryScreen} />
+      <Tab.Screen name="Explore" component={ExploreScreen} />
       <Tab.Screen name="Device" component={ArduinoSyncScreen} />
       <Tab.Screen name="Alerts" component={AlertsScreen} />
       <Tab.Screen name="Profile">
@@ -49,6 +50,16 @@ export default function App() {
     });
   }, []);
 
+  // Background location + step tracking runs for as long as she's signed
+  // in, independent of which screen/tab is open.
+  useEffect(() => {
+    if (token) {
+      startLocationTracking().catch((err) => console.warn('startLocationTracking failed:', err.message));
+    } else {
+      stopLocationTracking();
+    }
+  }, [token]);
+
   if (checking) return null;
 
   function handleLogin({ token: newToken }) {
@@ -56,6 +67,7 @@ export default function App() {
   }
 
   async function handleLogout() {
+    await stopLocationTracking();
     await logout();
     setToken(null);
   }

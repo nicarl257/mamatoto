@@ -1,38 +1,56 @@
 import { io } from 'socket.io-client';
 import { SOCKET_ORIGIN } from './apiBaseUrl';
 
-let socket;
+// Created eagerly at module load (not inside a React effect). On mount,
+// child components' effects run before their parents' — AppShell's effect
+// (which calls onEmergency) used to run before App's effect (which used to
+// create the socket), so `socket` was still undefined and the listener
+// silently never attached. Having a stable socket instance from the moment
+// this module is imported means every `on*` helper below always has
+// something real to attach to, regardless of effect order.
+const socket = io(SOCKET_ORIGIN, {
+  path: '/socket.io',
+  transports: ['polling', 'websocket'],
+  reconnectionAttempts: 3,
+  timeout: 10000,
+  autoConnect: false,
+});
 
 export const connectSocket = () => {
-  socket = io(SOCKET_ORIGIN, {
-    path: '/socket.io',
-    transports: ['polling', 'websocket'],
-    reconnectionAttempts: 3,
-    timeout: 10000,
-  });
+  if (!socket.connected) socket.connect();
   return socket;
 };
 
 export const watchMother = (motherId) => {
-  if (socket) socket.emit('watch_mother', motherId);
+  socket.emit('watch_mother', motherId);
 };
 
 export const onNewReading = (callback) => {
-  if (socket) socket.on('new_reading', callback);
+  socket.on('new_reading', callback);
 };
 
 export const onAlert = (callback) => {
-  if (socket) socket.on('alert', callback);
+  socket.on('alert', callback);
+};
+
+// Mother-triggered SOS button — unscoped broadcast (see server.js), same as
+// onAlert, so any connected staff member sees it regardless of assignment.
+export const onEmergency = (callback) => {
+  socket.on('emergency', callback);
 };
 
 export const offNewReading = (callback) => {
-  if (socket) socket.off('new_reading', callback);
+  socket.off('new_reading', callback);
 };
 
 export const offAlert = (callback) => {
-  if (socket) socket.off('alert', callback);
+  socket.off('alert', callback);
+};
+
+export const offEmergency = (callback) => {
+  socket.off('emergency', callback);
 };
 
 export const disconnectSocket = () => {
-  if (socket) socket.disconnect();
+  socket.disconnect();
 };

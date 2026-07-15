@@ -1,9 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Outlet, NavLink, useNavigate } from 'react-router-dom';
-import { getCurrentUser, updateFacility } from '../services/api';
+import { getCurrentUser, updateFacility, getEmergencies, acknowledgeEmergency } from '../services/api';
+import { onEmergency, offEmergency } from '../services/socket';
 import { clearAllCache } from '../services/cache';
 import { KENYA_HOSPITALS, DEFAULT_FACILITY, HOSPITAL_LEVELS } from '../data/kenyaHospitals';
 import './AppShell.css';
+
+function timeAgo(ts) {
+  const mins = Math.round((Date.now() - new Date(ts).getTime()) / 60000);
+  if (mins < 1) return 'just now';
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.round(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  return new Date(ts).toLocaleDateString('en-KE', { day: 'numeric', month: 'short' });
+}
 
 function IconDashboard() {
   return (
@@ -111,6 +121,9 @@ export default function AppShell({ apiStatus, socketStatus }) {
   const [user, setUser] = useState(null);
   const [showFacilityModal, setShowFacilityModal] = useState(false);
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('mamatoto_sidebar_collapsed') === '1');
+  const [emergencies, setEmergencies] = useState([]);
+  const [showNotifPanel, setShowNotifPanel] = useState(false);
+  const notifRef = useRef(null);
   const now = useLiveClock();
 
   function toggleSidebar() {
@@ -126,6 +139,37 @@ export default function AppShell({ apiStatus, socketStatus }) {
       .then((r) => setUser(r.data?.user || null))
       .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    getEmergencies()
+      .then((r) => setEmergencies(r.data || []))
+      .catch(() => {});
+
+    function handleIncoming(payload) {
+      setEmergencies((prev) => [{ ...payload, acknowledged: false, mother: { _id: payload.motherId, name: payload.motherName } }, ...prev]);
+    }
+    onEmergency(handleIncoming);
+    return () => offEmergency(handleIncoming);
+  }, []);
+
+  useEffect(() => {
+    function handleClickOutside(e) {
+      if (notifRef.current && !notifRef.current.contains(e.target)) setShowNotifPanel(false);
+    }
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  async function handleAcknowledge(id) {
+    setEmergencies((prev) => prev.filter((e) => e._id !== id));
+    try { await acknowledgeEmergency(id); } catch { /* already removed from view; next fetch will reconcile */ }
+  }
+
+  function handleWatchMother(emergency) {
+    setShowNotifPanel(false);
+    handleAcknowledge(emergency._id);
+    if (emergency.mother?._id) navigate(`/dashboard/patients/${emergency.mother._id}`);
+  }
 
   function handleLogout() {
     localStorage.removeItem('mamatoto_link_token');
@@ -257,9 +301,44 @@ export default function AppShell({ apiStatus, socketStatus }) {
           </div>
 
           <div className="shell__header-right">
-            <button className="shell__notif-btn" type="button" aria-label="Notifications">
-              <IconBell />
-            </button>
+            <div className="shell__notif" ref={notifRef}>
+              <button
+                className="shell__notif-btn"
+                type="button"
+                aria-label="Notifications"
+                onClick={() => setShowNotifPanel((v) => !v)}
+              >
+                <IconBell />
+                {emergencies.length > 0 && (
+                  <span className="shell__notif-badge">{emergencies.length > 9 ? '9+' : emergencies.length}</span>
+                )}
+              </button>
+
+              {showNotifPanel && (
+                <div className="shell__notif-panel">
+                  <p className="shell__notif-panel__title">Emergencies</p>
+                  {emergencies.length === 0 ? (
+                    <p className="shell__notif-panel__empty">No active emergencies.</p>
+                  ) : (
+                    emergencies.map((e) => (
+                      <div key={e._id} className="shell__notif-item">
+                        <div>
+                          <strong>{e.mother?.name || 'Unknown mother'}</strong>
+                          <span className="shell__notif-item__time">{timeAgo(e.createdAt)}</span>
+                        </div>
+                        <button
+                          type="button"
+                          className="shell__notif-item__watch"
+                          onClick={() => handleWatchMother(e)}
+                        >
+                          Watch Mother
+                        </button>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+            </div>
 
             <div className="shell__hdr-divider" />
 

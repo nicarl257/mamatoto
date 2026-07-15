@@ -4,7 +4,9 @@ import {
   StyleSheet, Text, TouchableOpacity, View,
 } from 'react-native';
 import { Bell, Siren, RefreshCw, PhoneCall, Pill, History } from 'lucide-react-native';
-import { getMotherMe, fetchReadings } from '../services/api';
+import { getMotherMe, fetchReadings, triggerEmergency } from '../services/api';
+import { setLocationEmergencyMode } from '../services/locationTracking';
+import { getStepTrackingStatus } from '../services/stepTracking';
 import { colors, radius, spacing, cardShadow, vitalStateColors } from '../theme';
 import { getBabyDevelopment, formatFetalWeight } from '../data/babyDevelopment';
 import { getRiskStatus, vitalState } from '../utils/pregnancy';
@@ -101,6 +103,22 @@ export default function DashboardScreen({ onLogout, navigation }) {
     if (mother) { setLoading(true); load(mother); }
   }, [mother, load]);
 
+  // Switches locationTracking's GPS ping interval from every 2h to every
+  // 3min the moment a reading crosses the same thresholds used for alerts.
+  // Must run before the early returns below (hooks can't be conditional).
+  useEffect(() => {
+    setLocationEmergencyMode(getRiskStatus(readings[0]) === 'attention');
+  }, [readings]);
+
+  // Polls the same live counter the Explore tab shows (stepTracking.js),
+  // instead of re-deriving a separate total from a one-off readings fetch —
+  // so both screens always agree and this updates without a pull-to-refresh.
+  const [stepsToday, setStepsToday] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setStepsToday(getStepTrackingStatus().stepsToday), 4000);
+    return () => clearInterval(id);
+  }, []);
+
   if (error) {
     return (
       <View style={[st.shell, { alignItems: 'center', justifyContent: 'center', padding: 24 }]}>
@@ -114,7 +132,11 @@ export default function DashboardScreen({ onLogout, navigation }) {
   }
 
   const latest = readings[0] || {};
-  const firstName = (mother.name || '').trim().split(' ')[0] || 'there';
+  // "Brenda Kamikazi" -> "Brenda K." — first name plus last name's initial.
+  const nameParts = (mother.name || '').trim().split(/\s+/).filter(Boolean);
+  const displayName = nameParts.length > 1
+    ? `${nameParts[0]} ${nameParts[nameParts.length - 1][0]}.`
+    : nameParts[0] || 'there';
   const risk = getRiskStatus(latest);
   const baby = getBabyDevelopment(mother.weekOfPregnancy);
   // Mirrors the server's visitReminders window (backend/services/visitReminders.js)
@@ -134,14 +156,20 @@ export default function DashboardScreen({ onLogout, navigation }) {
     Linking.openURL(`tel:${emergencyPhone}`);
   }
 
+  function notifyStaffOfEmergency() {
+    // Fire-and-forget — must never block or fail the actual phone call.
+    triggerEmergency().catch((err) => console.warn('Emergency signal failed:', err.message));
+  }
+
   function callSOS() {
     if (!emergencyPhone) {
-      Alert.alert('No emergency contact on file', 'Please contact your health facility directly.');
+      notifyStaffOfEmergency();
+      Alert.alert('No emergency contact on file', 'Your care team has been notified. Please also contact your health facility directly.');
       return;
     }
     Alert.alert('Emergency call', `Call ${mother.assignedClinician?.name || mother.assignedCHW?.name || 'your care team'} now?`, [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Call', style: 'destructive', onPress: () => Linking.openURL(`tel:${emergencyPhone}`) },
+      { text: 'Call', style: 'destructive', onPress: () => { notifyStaffOfEmergency(); Linking.openURL(`tel:${emergencyPhone}`); } },
     ]);
   }
 
@@ -172,7 +200,7 @@ export default function DashboardScreen({ onLogout, navigation }) {
         </View>
 
         <Text style={st.greetingSub}>{timeOfDayGreeting()}</Text>
-        <Text style={st.greeting}>{firstName}</Text>
+        <Text style={st.greetingName}>{displayName}</Text>
       </View>
 
       {loading ? (
@@ -211,15 +239,15 @@ export default function DashboardScreen({ onLogout, navigation }) {
                   visitUrgency === 'overdue' && st.summaryRowOverdue,
                   visitUrgency === 'soon' && st.summaryRowSoon,
                 ]}>
-                  <Text style={st.summaryRowIcon}>🏥</Text>
                   <Text style={[
                     st.summaryRowText,
                     visitUrgency === 'overdue' && st.summaryRowTextOverdue,
                     visitUrgency === 'soon' && st.summaryRowTextSoon,
                   ]}>
+                    <Text style={st.summaryRowLabel}>NEXT VISIT</Text>
                     {visitUrgency === 'overdue'
-                      ? `Visit was due ${new Date(mother.nextVisitDate).toLocaleDateString([], { month: 'long', day: 'numeric' })} — please book soon`
-                      : `Next visit: ${new Date(mother.nextVisitDate).toLocaleDateString([], { month: 'long', day: 'numeric', year: 'numeric' })}`}
+                      ? ` was due ${new Date(mother.nextVisitDate).toLocaleDateString([], { month: 'long', day: 'numeric' })} — please book soon`
+                      : `: ${new Date(mother.nextVisitDate).toLocaleDateString([], { month: 'long', day: 'numeric', year: 'numeric' })}`}
                   </Text>
                 </View>
               </>
@@ -244,7 +272,7 @@ export default function DashboardScreen({ onLogout, navigation }) {
               <VitalCard icon="❤️" label="Heart Rate" unit="bpm" value={latest.heartRate} state={vitalState(latest.heartRate, 'heartRate')} updated={timeAgo(latest.timestamp)} />
               <VitalCard icon="🩸" label="Blood Pressure" value={latest.bloodPressure ?? null} state={latest.bloodPressure ? 'normal' : 'empty'} updated={timeAgo(latest.timestamp)} />
               <VitalCard icon="🫁" label="Blood Oxygen" unit="%" value={latest.bloodOxygen} state={vitalState(latest.bloodOxygen, 'bloodOxygen')} updated={timeAgo(latest.timestamp)} />
-              <VitalCard icon="🚶" label="Steps" value={latest.steps != null ? latest.steps.toLocaleString() : null} state={latest.steps != null ? 'normal' : 'empty'} updated={timeAgo(latest.timestamp)} />
+              <VitalCard icon="🚶" label="Steps Today" value={stepsToday > 0 ? stepsToday.toLocaleString() : null} state={stepsToday > 0 ? 'normal' : 'empty'} updated="Since midnight" />
               <VitalCard icon="😴" label="Sleep" unit="hrs" value={latest.sleepHours} state={latest.sleepHours != null ? 'normal' : 'empty'} updated={timeAgo(latest.timestamp)} />
             </View>
           </View>
@@ -289,16 +317,19 @@ const st = StyleSheet.create({
   shell: { flex: 1, backgroundColor: colors.background },
 
   header: {
-    paddingHorizontal: spacing.md, paddingTop: 28, paddingBottom: 28,
+    paddingHorizontal: spacing.md, paddingTop: 44, paddingBottom: 28,
   },
   headerTopRow: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    // 'flex-start', not 'center': the avatar (84) is taller than the icon
+    // buttons (50), so centering them left the avatar's top edge poking up
+    // above the icons' top edge instead of lining up with it.
+    flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between',
   },
   avatar: {
-    width: 70, height: 70, borderRadius: 35, backgroundColor: colors.primary,
+    width: 84, height: 84, borderRadius: 42, backgroundColor: colors.primary,
     alignItems: 'center', justifyContent: 'center', marginLeft: 10,
   },
-  avatarText: { fontSize: 23, fontWeight: '700', color: colors.white },
+  avatarText: { fontSize: 27, fontWeight: '700', color: colors.white },
   headerIcons: { flexDirection: 'row', gap: 18 },
   iconBtn: {
     width: 50, height: 50, borderRadius: 25, backgroundColor: colors.primaryLight,
@@ -309,8 +340,11 @@ const st = StyleSheet.create({
     position: 'absolute', top: 10, right: 11, width: 9, height: 9,
     borderRadius: 4.5, backgroundColor: colors.coral, borderWidth: 1.5, borderColor: colors.white,
   },
-  greetingSub: { fontSize: FONT.body, fontWeight: '500', color: colors.textSecondary, marginTop: 32 },
-  greeting: { fontSize: 54, fontWeight: '800', color: colors.textPrimary, lineHeight: 58, marginTop: 4 },
+  // marginLeft matches the avatar's own marginLeft (10) so both align to
+  // the same left edge, instead of the text starting further left than it.
+  greetingSub: { fontSize: 40, fontWeight: '800', color: colors.textSecondary, marginTop: 32, lineHeight: 44, marginLeft: 10 },
+  // Same marginLeft as greetingSub — flush with it, not indented further.
+  greetingName: { fontSize: 24, fontWeight: '700', color: colors.textPrimary, lineHeight: 28, marginTop: 4, marginLeft: 10 },
 
   summaryCard: {
     marginHorizontal: spacing.md, backgroundColor: colors.white, borderRadius: radius.lg,
@@ -332,8 +366,8 @@ const st = StyleSheet.create({
   // Visit within 3 days (matches backend visitReminders.REMINDER_WINDOW_DAYS)
   summaryRowSoon: { backgroundColor: colors.amberLight },
   summaryRowOverdue: { backgroundColor: colors.coralLight },
-  summaryRowIcon: { fontSize: 16, marginRight: 8 },
   summaryRowText: { flex: 1, fontSize: FONT.body, color: colors.textSecondary, lineHeight: 19 },
+  summaryRowLabel: { fontWeight: '800' },
   summaryRowTextSoon: { color: '#A9701C', fontWeight: '700' },
   summaryRowTextOverdue: { color: '#C43A2D', fontWeight: '700' },
 

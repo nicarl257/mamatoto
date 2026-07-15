@@ -8,10 +8,12 @@
     "lint": "eslint .",
     "start": "react-native start",
     "test": "jest",
-    "preview:web": "vite --config vite.preview.config.js"
+    "preview:web": "vite --config vite.preview.config.js",
+    "postinstall": "node scripts/patch-native-deps.js"
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "^3.1.1",
+    "@react-native-community/geolocation": "^3.4.0",
     "@react-native/new-app-screen": "0.86.0",
     "@react-navigation/bottom-tabs": "^7.18.8",
     "@react-navigation/native": "^7.3.8",
@@ -20,9 +22,11 @@
     "lucide-react-native": "^1.24.0",
     "react": "19.2.3",
     "react-native": "0.86.0",
+    "react-native-background-actions": "^4.1.0",
     "react-native-ble-plx": "^3.5.1",
     "react-native-safe-area-context": "^5.8.0",
     "react-native-screens": "^4.25.2",
+    "react-native-sensors": "^7.3.6",
     "react-native-svg": "^15.15.5"
   },
   "devDependencies": {

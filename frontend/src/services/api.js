@@ -42,6 +42,7 @@ export const createCHW = (data) => api.post('/chw', data).then((res) => { invali
 export const updateCHW = (id, data) => api.put(`/chw/${id}`, data).then((res) => { invalidateCache('chws'); return res; });
 export const deleteCHW = (id) => api.delete(`/chw/${id}`).then((res) => { invalidateCache('chws'); return res; });
 export const notifyMother = (id) => api.post(`/mothers/${id}/notify`);
+export const getMotherLocation = (id) => api.get(`/mothers/${id}/location`);
 export const getVisits = (motherId) => api.get(`/visits/${motherId}`);
 export const createVisit = (data) => api.post('/visits', data);
 export const getPrescriptions = (motherId) => api.get(`/prescriptions/${motherId}`);
@@ -58,5 +59,7 @@ export const rejectNurse = (id) => api.put(`/nurses/${id}/reject`).then((res) =>
 export const getLabScientist = (id) => api.get(`/lab-scientists/${id}`);
 export const createLabScientist = (data) => api.post('/lab-scientists', data).then((res) => { invalidateCache('labScientists'); return res; });
 export const updateLabScientist = (id, data) => api.put(`/lab-scientists/${id}`, data).then((res) => { invalidateCache('labScientists'); return res; });
+export const getEmergencies = () => api.get('/emergencies');
+export const acknowledgeEmergency = (id) => api.put(`/emergencies/${id}/acknowledge`);
 
 export default api;
