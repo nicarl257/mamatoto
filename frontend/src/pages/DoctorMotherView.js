@@ -544,6 +544,7 @@ function VisitDetailModal({ visit, labOrders, visitPrescriptions, onClose, onSav
   const [isProcessing, setIsProcessing] = useState(false);
   const busy = isSubmitting || isProcessing;
   const [notes, setNotes] = useState(visit.notes || "");
+  const [nextVisitDate, setNextVisitDate] = useState(visit.nextVisitDate ? visit.nextVisitDate.slice(0, 10) : "");
   const [rxDrugs, setRxDrugs] = useState([{ name: "", dosage: "", quantity: "" }]);
   const [rxNotes, setRxNotes] = useState("");
   const [closeError, setCloseError] = useState("");
@@ -591,7 +592,7 @@ function VisitDetailModal({ visit, labOrders, visitPrescriptions, onClose, onSav
     if (busy) return;
     setIsProcessing(true);
     try {
-      await onSave({ notes, vitals: vitalsPayload(), preventiveCare: preventiveCarePayload() });
+      await onSave({ notes, vitals: vitalsPayload(), preventiveCare: preventiveCarePayload(), nextVisitDate: nextVisitDate || null });
     } finally {
       setIsProcessing(false);
     }
@@ -627,7 +628,7 @@ function VisitDetailModal({ visit, labOrders, visitPrescriptions, onClose, onSav
         }
       }
 
-      await onSave({ notes, vitals: vitalsPayload(), preventiveCare: preventiveCarePayload(), close: true });
+      await onSave({ notes, vitals: vitalsPayload(), preventiveCare: preventiveCarePayload(), nextVisitDate: nextVisitDate || null, close: true });
     } finally {
       setIsProcessing(false);
     }
@@ -910,6 +911,21 @@ function VisitDetailModal({ visit, labOrders, visitPrescriptions, onClose, onSav
           ) : (
             <div className="md-edit-field md-edit-field--full">
               <p className="md-lab-visit__notes">{visit.notes || "No notes were recorded for this visit."}</p>
+            </div>
+          )}
+
+          <p className="md-modal__section">Next Visit</p>
+          {isOpen ? (
+            <label className="md-edit-field">
+              <span>Recommended Return Date</span>
+              <input type="date" value={nextVisitDate} onChange={(e) => setNextVisitDate(e.target.value)} />
+            </label>
+          ) : (
+            <div className="md-info-grid">
+              <InfoRow
+                label="Next Visit"
+                value={visit.nextVisitDate ? new Date(visit.nextVisitDate).toLocaleDateString("en-KE", { day: "numeric", month: "long", year: "numeric" }) : "Not scheduled"}
+              />
             </div>
           )}
 

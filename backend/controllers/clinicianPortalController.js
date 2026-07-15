@@ -118,6 +118,7 @@ exports.updateMyVisit = async (req, res) => {
     if (req.body.notes !== undefined) visit.notes = req.body.notes;
     if (req.body.vitals) visit.vitals = { ...visit.vitals?.toObject?.(), ...req.body.vitals };
     if (req.body.preventiveCare) visit.preventiveCare = { ...visit.preventiveCare?.toObject?.(), ...req.body.preventiveCare };
+    if (req.body.nextVisitDate !== undefined) visit.nextVisitDate = req.body.nextVisitDate || null;
     if (req.body.close) {
       visit.status = 'closed';
       visit.closedAt = new Date();

@@ -13,7 +13,7 @@ const TAB_ITEMS = [
   { name: 'Profile', Icon: User },
 ];
 
-const INACTIVE_TINT = '#1A1A1A';
+const INACTIVE_TINT = 'rgba(255,255,255,0.55)';
 
 export default function CustomTabBar({ state, navigation, insets }) {
   const bottomInset = insets?.bottom ?? 0;
@@ -36,7 +36,7 @@ export default function CustomTabBar({ state, navigation, insets }) {
       <View style={styles.bar}>
         {TAB_ITEMS.map(({ name, Icon }) => {
           const focused = isFocused(name);
-          const tint = focused ? colors.navy : INACTIVE_TINT;
+          const tint = focused ? '#FFFFFF' : INACTIVE_TINT;
           return (
             <TouchableOpacity key={name} style={styles.item} activeOpacity={0.7} onPress={() => handlePress(name)}>
               <Icon color={tint} size={24} strokeWidth={2} />
@@ -59,23 +59,19 @@ const styles = StyleSheet.create({
   },
   bar: {
     flexDirection: 'row',
-    backgroundColor: 'rgba(255,255,255,0.82)',
+    backgroundColor: colors.primary,
     borderRadius: 32,
     paddingVertical: 18,
     paddingHorizontal: 6,
     width: '92%',
     justifyContent: 'space-between',
-    // No `elevation` here on purpose — Android renders elevation's shadow
-    // assuming an opaque surface, which shows up as a hard white edge
-    // through a translucent backgroundColor. shadowColor/shadowOpacity/etc
-    // are iOS-only (theme.js's cardShadow comment) and safely no-op on
-    // Android, so the bar just reads as flat translucent there instead.
+    // Opaque now, so elevation's shadow is safe again — it was only the
+    // translucent-white version that showed a hard edge artifact.
     shadowColor: '#000',
-    shadowOpacity: 0.1,
+    shadowOpacity: 0.15,
     shadowRadius: 16,
     shadowOffset: { width: 0, height: 6 },
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.5)',
+    elevation: 8,
   },
   item: {
     flex: 1,
@@ -90,6 +86,6 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   dotActive: {
-    backgroundColor: colors.navy,
+    backgroundColor: '#FFFFFF',
   },
 });

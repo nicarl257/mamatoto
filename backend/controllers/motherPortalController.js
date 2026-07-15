@@ -3,9 +3,17 @@ const LabVisit = require('../models/LabVisit');
 const Visit = require('../models/Visit');
 const Prescription = require('../models/Prescription');
 
-// GET /api/mother-portal/me
+// GET /api/mother-portal/me — includes nextVisitDate from whichever visit
+// most recently had one set, so the mobile app shows the clinician's actual
+// recommendation instead of a locally-guessed schedule.
 exports.getMe = async (req, res) => {
-  res.json(req.motherRecord);
+  try {
+    const upcoming = await Visit.findOne({ mother: req.motherRecord._id, nextVisitDate: { $ne: null } })
+      .sort({ closedAt: -1, visitDate: -1 });
+    const mother = req.motherRecord.toObject();
+    mother.nextVisitDate = upcoming?.nextVisitDate || null;
+    res.json(mother);
+  } catch (err) { res.status(500).json({ message: err.message }); }
 };
 
 // GET /api/mother-portal/readings

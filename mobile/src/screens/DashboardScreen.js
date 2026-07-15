@@ -7,7 +7,12 @@ import { Bell, Siren, RefreshCw, PhoneCall, Pill, History } from 'lucide-react-n
 import { getMotherMe, fetchReadings } from '../services/api';
 import { colors, radius, spacing, cardShadow, vitalStateColors } from '../theme';
 import { getBabyDevelopment, formatFetalWeight } from '../data/babyDevelopment';
-import { getNextAncContact, getRiskStatus, vitalState } from '../utils/pregnancy';
+import { getRiskStatus, vitalState } from '../utils/pregnancy';
+
+// One small type scale instead of a dozen near-duplicate sizes (11.5, 12,
+// 12.5, 13...) scattered per style everything that isn't the greeting or
+// a headline number/value reads at one of these three sizes.
+const FONT = { heading: 16, body: 14, caption: 12 };
 
 function initials(name = '') {
   return name.trim().split(' ').map((n) => n[0] || '').join('').slice(0, 2).toUpperCase();
@@ -112,7 +117,12 @@ export default function DashboardScreen({ onLogout, navigation }) {
   const firstName = (mother.name || '').trim().split(' ')[0] || 'there';
   const risk = getRiskStatus(latest);
   const baby = getBabyDevelopment(mother.weekOfPregnancy);
-  const nextVisit = getNextAncContact(mother.weekOfPregnancy, mother.dueDate);
+  // Mirrors the server's visitReminders window (backend/services/visitReminders.js)
+  // so the in-app highlight and the SMS reminder agree on what counts as "soon".
+  const daysUntilVisit = mother.nextVisitDate
+    ? Math.ceil((new Date(mother.nextVisitDate) - Date.now()) / (24 * 60 * 60 * 1000))
+    : null;
+  const visitUrgency = daysUntilVisit == null ? null : daysUntilVisit < 0 ? 'overdue' : daysUntilVisit <= 3 ? 'soon' : null;
   const emergencyPhone = mother.assignedClinician?.phone || mother.assignedCHW?.phone;
   const hasAlerts = readings.slice(0, 5).some((r) => r.alerts?.length);
 
@@ -192,16 +202,28 @@ export default function DashboardScreen({ onLogout, navigation }) {
               </Text>
             )}
 
-            <View style={st.summaryDivider} />
-
-            <View style={st.summaryRow}>
-              <Text style={st.summaryRowIcon}>🏥</Text>
-              <Text style={st.summaryRowText}>
-                {nextVisit
-                  ? `Recommended next visit: Week ${nextVisit.week}${nextVisit.date ? ` · ~${nextVisit.date.toLocaleDateString([], { month: 'short', day: 'numeric' })}` : ''}`
-                  : 'Talk to your facility about your next ANC visit'}
-              </Text>
-            </View>
+            {/* Only the clinician's actual scheduled date — no guessed fallback */}
+            {mother.nextVisitDate && (
+              <>
+                <View style={st.summaryDivider} />
+                <View style={[
+                  st.summaryRow,
+                  visitUrgency === 'overdue' && st.summaryRowOverdue,
+                  visitUrgency === 'soon' && st.summaryRowSoon,
+                ]}>
+                  <Text style={st.summaryRowIcon}>🏥</Text>
+                  <Text style={[
+                    st.summaryRowText,
+                    visitUrgency === 'overdue' && st.summaryRowTextOverdue,
+                    visitUrgency === 'soon' && st.summaryRowTextSoon,
+                  ]}>
+                    {visitUrgency === 'overdue'
+                      ? `Visit was due ${new Date(mother.nextVisitDate).toLocaleDateString([], { month: 'long', day: 'numeric' })} — please book soon`
+                      : `Next visit: ${new Date(mother.nextVisitDate).toLocaleDateString([], { month: 'long', day: 'numeric', year: 'numeric' })}`}
+                  </Text>
+                </View>
+              </>
+            )}
           </View>
 
           {/* Quick actions */}
@@ -274,7 +296,7 @@ const st = StyleSheet.create({
   },
   avatar: {
     width: 70, height: 70, borderRadius: 35, backgroundColor: colors.primary,
-    alignItems: 'center', justifyContent: 'center',
+    alignItems: 'center', justifyContent: 'center', marginLeft: 10,
   },
   avatarText: { fontSize: 23, fontWeight: '700', color: colors.white },
   headerIcons: { flexDirection: 'row', gap: 18 },
@@ -287,47 +309,59 @@ const st = StyleSheet.create({
     position: 'absolute', top: 10, right: 11, width: 9, height: 9,
     borderRadius: 4.5, backgroundColor: colors.coral, borderWidth: 1.5, borderColor: colors.white,
   },
-  greetingSub: { fontSize: 17, fontWeight: '500', color: colors.textSecondary, marginTop: 32 },
-  greeting: { fontSize: 40, fontWeight: '800', color: colors.textPrimary, lineHeight: 44, marginTop: 4 },
+  greetingSub: { fontSize: FONT.body, fontWeight: '500', color: colors.textSecondary, marginTop: 32 },
+  greeting: { fontSize: 54, fontWeight: '800', color: colors.textPrimary, lineHeight: 58, marginTop: 4 },
 
   summaryCard: {
     marginHorizontal: spacing.md, backgroundColor: colors.white, borderRadius: radius.lg,
     padding: spacing.lg, ...cardShadow,
   },
   summaryTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  summaryWeek: { fontSize: 20, fontWeight: '800', color: colors.textPrimary },
+  // Same size/weight as cardSectionTitle below — "Week 40" is this card's
+  // title exactly like "Quick Actions"/"Latest Vitals" are theirs.
+  summaryWeek: { fontSize: FONT.heading, fontWeight: '700', color: colors.textPrimary },
   riskBadge: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10 },
   riskBadgeNormal: { backgroundColor: colors.primaryLight },
   riskBadgeAttention: { backgroundColor: colors.coralLight },
-  riskBadgeText: { fontSize: 13, fontWeight: '700' },
-  summaryBaby: { fontSize: 14.5, color: colors.textSecondary, lineHeight: 21, marginTop: 10 },
+  riskBadgeText: { fontSize: FONT.body, fontWeight: '700' },
+  summaryBaby: { fontSize: FONT.body, color: colors.textSecondary, lineHeight: 21, marginTop: 10 },
   summaryDivider: { height: 1, backgroundColor: colors.border, marginVertical: 14 },
-  summaryRow: { flexDirection: 'row', alignItems: 'center' },
+  summaryRow: {
+    flexDirection: 'row', alignItems: 'center', padding: 10, borderRadius: radius.sm,
+  },
+  // Visit within 3 days (matches backend visitReminders.REMINDER_WINDOW_DAYS)
+  summaryRowSoon: { backgroundColor: colors.amberLight },
+  summaryRowOverdue: { backgroundColor: colors.coralLight },
   summaryRowIcon: { fontSize: 16, marginRight: 8 },
-  summaryRowText: { flex: 1, fontSize: 14, color: colors.textSecondary, lineHeight: 19 },
+  summaryRowText: { flex: 1, fontSize: FONT.body, color: colors.textSecondary, lineHeight: 19 },
+  summaryRowTextSoon: { color: '#A9701C', fontWeight: '700' },
+  summaryRowTextOverdue: { color: '#C43A2D', fontWeight: '700' },
 
-  sectionTitle: { fontSize: 15.5, fontWeight: '700', color: colors.textPrimary, marginLeft: spacing.md, marginTop: spacing.lg, marginBottom: spacing.sm },
+  sectionTitle: { fontSize: FONT.heading, fontWeight: '700', color: colors.textPrimary, marginLeft: spacing.md, marginTop: spacing.lg, marginBottom: spacing.sm },
   // Same type style as sectionTitle, but for titles living inside a card
   // (Quick Actions, Latest Vitals) — the card's own padding/marginTop
   // already provides the spacing sectionTitle would otherwise add.
-  cardSectionTitle: { fontSize: 15.5, fontWeight: '700', color: colors.textPrimary, marginBottom: spacing.sm },
+  cardSectionTitle: { fontSize: FONT.heading, fontWeight: '700', color: colors.textPrimary, marginBottom: spacing.sm },
 
   vitalsCard: {
     marginHorizontal: spacing.md, marginTop: spacing.lg, backgroundColor: colors.white,
     borderRadius: radius.lg, padding: spacing.lg, ...cardShadow,
   },
-  vitalsGrid: { flexDirection: 'row', flexWrap: 'wrap' },
+  vitalsGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
+  // Fixed width + justifyContent:'space-between' on the row, instead of
+  // percentage margins — percentage margin/width combos don't reliably
+  // resolve to two even columns once nested inside a padded card.
   vitalCard: {
-    width: '45%', margin: '2.5%', borderRadius: radius.md, padding: 14, borderWidth: 1.5,
+    width: '48%', marginBottom: 12, borderRadius: radius.md, padding: 14, borderWidth: 1.5,
   },
   vitalTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   vitalIcon: { fontSize: 20 },
   badge: { paddingHorizontal: 7, paddingVertical: 2.5, borderRadius: 8 },
-  badgeText: { fontSize: 11, fontWeight: '700', color: colors.white },
+  badgeText: { fontSize: FONT.caption, fontWeight: '700', color: colors.white },
   vitalValue: { fontSize: 22, fontWeight: '800', marginTop: 10 },
-  vitalUnit: { fontSize: 13, fontWeight: '400' },
-  vitalLabel: { fontSize: 13, color: colors.textSecondary, marginTop: 2, fontWeight: '600' },
-  vitalUpdated: { fontSize: 11.5, color: colors.textMuted, marginTop: 6 },
+  vitalUnit: { fontSize: FONT.body, fontWeight: '400' },
+  vitalLabel: { fontSize: FONT.body, color: colors.textSecondary, marginTop: 2, fontWeight: '600' },
+  vitalUpdated: { fontSize: FONT.caption, color: colors.textMuted, marginTop: 6 },
 
   quickActionsCard: {
     marginHorizontal: spacing.md, marginTop: spacing.lg, backgroundColor: colors.white,
@@ -338,17 +372,17 @@ const st = StyleSheet.create({
   quickActionIcon: {
     width: 54, height: 54, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center',
   },
-  quickActionLabel: { fontSize: 12, color: colors.textSecondary, marginTop: 6, fontWeight: '600', textAlign: 'center' },
+  quickActionLabel: { fontSize: FONT.body, color: colors.textSecondary, marginTop: 6, fontWeight: '600', textAlign: 'center' },
 
   recentHeadRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingRight: spacing.md },
-  viewAllLink: { fontSize: 14, color: colors.primary, fontWeight: '700', marginTop: spacing.lg },
+  viewAllLink: { fontSize: FONT.body, color: colors.primary, fontWeight: '700', marginTop: spacing.lg },
 
-  noReadings: { textAlign: 'center', color: colors.textMuted, marginTop: 24, fontSize: 15, paddingHorizontal: 32, lineHeight: 22 },
+  noReadings: { textAlign: 'center', color: colors.textMuted, marginTop: 24, fontSize: FONT.body, paddingHorizontal: 32, lineHeight: 22 },
 
   timeline: { paddingHorizontal: spacing.md },
   timelineRow: { flexDirection: 'row', backgroundColor: colors.white, borderRadius: radius.sm, padding: 14, marginBottom: 10, ...cardShadow },
   timelineDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.primary, marginTop: 5, marginRight: 10 },
-  timelineTime: { fontSize: 13, color: colors.textSecondary, fontWeight: '700', marginBottom: 6 },
+  timelineTime: { fontSize: FONT.body, color: colors.textSecondary, fontWeight: '700', marginBottom: 6 },
   timelineVitals: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  rv: { fontSize: 13, color: colors.textPrimary },
+  rv: { fontSize: FONT.body, color: colors.textPrimary },
 });

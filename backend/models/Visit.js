@@ -32,6 +32,8 @@ const visitSchema = new mongoose.Schema({
   notes:       { type: String }, // findings/decisions the clinician recorded during the visit
   vitals:          { type: vitalsSchema, default: () => ({}) },
   preventiveCare:  { type: preventiveCareSchema, default: () => ({}) },
+  nextVisitDate: { type: Date }, // clinician's recommended date to come back, set at/before closing
+  reminderSentAt: { type: Date }, // set once the visitReminders job has texted the mother about nextVisitDate
   closedAt:    { type: Date },
   createdBy:   { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   createdByClinician: { type: mongoose.Schema.Types.ObjectId, ref: 'Clinician' },

@@ -3,7 +3,9 @@ const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
 const cors = require('cors');
+const cron = require('node-cron');
 const connectDB = require('./config/db');
+const { sendDueVisitReminders } = require('./services/visitReminders');
 
 const app = express();
 const server = http.createServer(app);
@@ -63,6 +65,14 @@ app.get('/api/ping', (req, res) => {
   const Mother = require('./models/Mother');
   const schemaFields = Object.keys(Mother.schema.paths).filter((p) => !p.startsWith('_'));
   res.json({ status: 'MamaToto Link API running ✓', schemaFields });
+});
+
+// Daily at 08:00 server time — texts mothers whose doctor-set next visit
+// date is coming up within visitReminders.REMINDER_WINDOW_DAYS.
+cron.schedule('0 8 * * *', () => {
+  sendDueVisitReminders()
+    .then((sent) => sent && console.log(`Visit reminders: sent ${sent}`))
+    .catch((err) => console.error('Visit reminder job failed:', err.message));
 });
 
 const PORT = process.env.PORT || 5000;
