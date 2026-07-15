@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { cachedGet, invalidateCache } from './cache';
 
 const api = axios.create({ baseURL: '/api' });
 
@@ -10,15 +11,21 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+// Reference-ish lists (mothers, CHWs, clinicians, lab scientists) don't change
+// on every keystroke, so a short TTL avoids re-fetching the same data every
+// time a tab is revisited, while mutations below invalidate immediately.
+const LIST_TTL = 15000;
+const READINGS_TTL = 10000; // vitals data — shorter, since it's live monitoring
+
 export const register = (name, email, password, role) =>
   api.post('/auth/register', { name, email, password, role });
 export const login = (email, password) => api.post('/auth/login', { email, password });
-export const getCurrentUser = () => api.get('/auth/me');
-export const updateFacility = (data) => api.put('/auth/facility', data);
-export const getMothers = () => api.get('/mothers');
+export const getCurrentUser = () => cachedGet('currentUser', LIST_TTL, () => api.get('/auth/me'));
+export const updateFacility = (data) => api.put('/auth/facility', data).then((res) => { invalidateCache('currentUser'); return res; });
+export const getMothers = () => cachedGet('mothers', LIST_TTL, () => api.get('/mothers'));
 export const getMother = (id) => api.get(`/mothers/${id}`);
-export const createMother = (data) => api.post('/mothers', data);
-export const updateMother = (id, data) => api.put(`/mothers/${id}`, data);
+export const createMother = (data) => api.post('/mothers', data).then((res) => { invalidateCache('mothers'); return res; });
+export const updateMother = (id, data) => api.put(`/mothers/${id}`, data).then((res) => { invalidateCache('mothers'); return res; });
 export const getReadings = (motherId, params) => api.get(`/health/${motherId}`, { params });
 export const getAllLabVisits = () => api.get('/labs');
 export const getLabVisits = (motherId) => api.get(`/labs/${motherId}`);
@@ -26,23 +33,27 @@ export const createLabVisit = (data) => api.post('/labs', data);
 export const fulfillLabVisit = (id, data) => api.put(`/labs/${id}`, data);
 export const getAiClinicalSummary = (id, status) => api.post(`/mothers/${id}/clinical-summary`, { status });
 export const getLatestReading = (motherId) => api.get(`/health/${motherId}/latest`);
-export const ingestReading = (data) => api.post('/health', data);
-export const getCHWs = (params) => api.get('/chw', { params });
-export const createCHW = (data) => api.post('/chw', data);
-export const updateCHW = (id, data) => api.put(`/chw/${id}`, data);
-export const deleteCHW = (id) => api.delete(`/chw/${id}`);
+export const getLatestReadingsBatch = (motherIds) => {
+  const key = 'latest-batch:' + [...(motherIds || [])].sort().join(',');
+  return cachedGet(key, READINGS_TTL, () => api.post('/health/latest-batch', { motherIds }));
+};
+export const ingestReading = (data) => api.post('/health', data).then((res) => { invalidateCache('latest-batch:'); return res; });
+export const getCHWs = (params) => (params ? api.get('/chw', { params }) : cachedGet('chws', LIST_TTL, () => api.get('/chw')));
+export const createCHW = (data) => api.post('/chw', data).then((res) => { invalidateCache('chws'); return res; });
+export const updateCHW = (id, data) => api.put(`/chw/${id}`, data).then((res) => { invalidateCache('chws'); return res; });
+export const deleteCHW = (id) => api.delete(`/chw/${id}`).then((res) => { invalidateCache('chws'); return res; });
 export const notifyMother = (id) => api.post(`/mothers/${id}/notify`);
 export const getVisits = (motherId) => api.get(`/visits/${motherId}`);
 export const createVisit = (data) => api.post('/visits', data);
 export const getPrescriptions = (motherId) => api.get(`/prescriptions/${motherId}`);
 export const createPrescription = (data) => api.post('/prescriptions', data);
-export const getClinicians = () => api.get('/clinicians');
+export const getClinicians = () => cachedGet('clinicians', LIST_TTL, () => api.get('/clinicians'));
 export const getClinician = (id) => api.get(`/clinicians/${id}`);
-export const createClinician = (data) => api.post('/clinicians', data);
-export const updateClinician = (id, data) => api.put(`/clinicians/${id}`, data);
-export const getLabScientists = () => api.get('/lab-scientists');
+export const createClinician = (data) => api.post('/clinicians', data).then((res) => { invalidateCache('clinicians'); return res; });
+export const updateClinician = (id, data) => api.put(`/clinicians/${id}`, data).then((res) => { invalidateCache('clinicians'); return res; });
+export const getLabScientists = () => cachedGet('labScientists', LIST_TTL, () => api.get('/lab-scientists'));
 export const getLabScientist = (id) => api.get(`/lab-scientists/${id}`);
-export const createLabScientist = (data) => api.post('/lab-scientists', data);
-export const updateLabScientist = (id, data) => api.put(`/lab-scientists/${id}`, data);
+export const createLabScientist = (data) => api.post('/lab-scientists', data).then((res) => { invalidateCache('labScientists'); return res; });
+export const updateLabScientist = (id, data) => api.put(`/lab-scientists/${id}`, data).then((res) => { invalidateCache('labScientists'); return res; });
 
 export default api;

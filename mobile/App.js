@@ -3,132 +3,90 @@ import { StatusBar } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { Text } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { restoreSession, logout } from './src/services/api';
+import { colors } from './src/theme';
+import CustomTabBar from './src/components/CustomTabBar';
 import LoginScreen from './src/screens/LoginScreen';
-import PatientListScreen from './src/screens/PatientListScreen';
-import PatientDetailScreen from './src/screens/PatientDetailScreen';
-import PatientMyVitalsScreen from './src/screens/PatientMyVitalsScreen';
-import SyncTab from './src/screens/SyncTab';
+import DashboardScreen from './src/screens/DashboardScreen';
+import HistoryScreen from './src/screens/HistoryScreen';
+import ArduinoSyncScreen from './src/screens/ArduinoSyncScreen';
+import AlertsScreen from './src/screens/AlertsScreen';
+import ProfileScreen from './src/screens/ProfileScreen';
+import MedicationScreen from './src/screens/MedicationScreen';
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
 
-// ── Staff side ────────────────────────────────────────────────────────────────
-
-function PatientsStack({ onLogout }) {
-  return (
-    <Stack.Navigator screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="PatientList">
-        {(props) => <PatientListScreen {...props} onLogout={onLogout} />}
-      </Stack.Screen>
-      <Stack.Screen
-        name="PatientDetail"
-        component={PatientDetailScreen}
-        options={({ route }) => ({
-          headerShown: true,
-          title: route.params?.mother?.name ?? 'Patient',
-          headerStyle: { backgroundColor: '#0f766e' },
-          headerTintColor: '#fff',
-          headerTitleStyle: { fontWeight: '700' },
-        })}
-      />
-    </Stack.Navigator>
-  );
+function renderTabBar(props) {
+  return <CustomTabBar {...props} />;
 }
 
-function StaffTabs({ onLogout }) {
+function MotherTabs({ onLogout }) {
   return (
-    <Tab.Navigator
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: '#0f766e',
-        tabBarInactiveTintColor: '#94a3b8',
-        tabBarStyle: { borderTopColor: '#e2e8f0' },
-      }}
-    >
-      <Tab.Screen
-        name="Patients"
-        options={{ tabBarIcon: () => <Text style={{ fontSize: 20 }}>👩‍⚕️</Text>, tabBarLabel: 'Patients' }}
-      >
-        {() => <PatientsStack onLogout={onLogout} />}
+    <Tab.Navigator screenOptions={{ headerShown: false }} tabBar={renderTabBar}>
+      <Tab.Screen name="Home">
+        {(props) => <DashboardScreen {...props} onLogout={onLogout} />}
+      </Tab.Screen>
+      <Tab.Screen name="Explore" component={HistoryScreen} />
+      <Tab.Screen name="Device" component={ArduinoSyncScreen} />
+      <Tab.Screen name="Alerts" component={AlertsScreen} />
+      <Tab.Screen name="Profile">
+        {(props) => <ProfileScreen {...props} onLogout={onLogout} />}
       </Tab.Screen>
     </Tab.Navigator>
   );
 }
 
-// ── Patient side ──────────────────────────────────────────────────────────────
-
-function PatientTabs({ onLogout }) {
-  return (
-    <Tab.Navigator
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: '#0f766e',
-        tabBarInactiveTintColor: '#94a3b8',
-        tabBarStyle: { borderTopColor: '#e2e8f0' },
-      }}
-    >
-      <Tab.Screen
-        name="MyVitals"
-        component={PatientMyVitalsScreen}
-        options={{ tabBarIcon: () => <Text style={{ fontSize: 20 }}>💓</Text>, tabBarLabel: 'My Vitals' }}
-      />
-      <Tab.Screen
-        name="WatchSync"
-        component={SyncTab}
-        options={{ tabBarIcon: () => <Text style={{ fontSize: 20 }}>⌚</Text>, tabBarLabel: 'Watch Sync' }}
-      />
-    </Tab.Navigator>
-  );
-}
-
-// ── Root ──────────────────────────────────────────────────────────────────────
-
 export default function App() {
-  const [session, setSession] = useState({ token: null, role: null });
+  const [token, setToken] = useState(null);
   const [checking, setChecking] = useState(true);
 
   useEffect(() => {
-    restoreSession().then(({ token, role }) => {
-      setSession({ token, role });
+    restoreSession().then((session) => {
+      setToken(session.token);
       setChecking(false);
     });
   }, []);
 
   if (checking) return null;
 
-  function handleLogin({ token, role }) {
-    setSession({ token, role });
+  function handleLogin({ token: newToken }) {
+    setToken(newToken);
   }
 
   async function handleLogout() {
     await logout();
-    setSession({ token: null, role: null });
+    setToken(null);
   }
 
-  const { token, role } = session;
-
   return (
-    <>
-      <StatusBar barStyle="light-content" backgroundColor="#0f766e" />
+    <SafeAreaProvider>
+      <StatusBar barStyle="dark-content" backgroundColor={colors.background} />
       <NavigationContainer>
         <Stack.Navigator screenOptions={{ headerShown: false }}>
           {!token ? (
             <Stack.Screen name="Login">
               {(props) => <LoginScreen {...props} onLogin={handleLogin} />}
             </Stack.Screen>
-          ) : role === 'patient' ? (
-            <Stack.Screen name="PatientMain">
-              {() => <PatientTabs onLogout={handleLogout} />}
-            </Stack.Screen>
           ) : (
-            <Stack.Screen name="StaffMain">
-              {() => <StaffTabs onLogout={handleLogout} />}
+            <Stack.Screen name="MotherMain">
+              {() => (
+                <Stack.Navigator screenOptions={{ headerShown: false }}>
+                  <Stack.Screen name="MotherTabs">
+                    {() => <MotherTabs onLogout={handleLogout} />}
+                  </Stack.Screen>
+                  <Stack.Screen
+                    name="Medication"
+                    component={MedicationScreen}
+                    options={{ presentation: 'modal' }}
+                  />
+                </Stack.Navigator>
+              )}
             </Stack.Screen>
           )}
         </Stack.Navigator>
       </NavigationContainer>
-    </>
+    </SafeAreaProvider>
   );
 }

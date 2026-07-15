@@ -1,15 +1,31 @@
 import React, { useRef, useState, useMemo } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { login } from "../services/api";
+import { clearAllCache } from "../services/cache";
 import { loginHealthWorker } from "../services/api_healthworker";
+import { loginMother } from "../services/api_mother";
 import "./StaffLogin.css";
+
+const COUNTRY_CODES = [
+  { code: "+254", label: "KE +254" },
+  { code: "+256", label: "UG +256" },
+  { code: "+255", label: "TZ +255" },
+  { code: "+250", label: "RW +250" },
+  { code: "+251", label: "ET +251" },
+  { code: "+211", label: "SS +211" },
+  { code: "+257", label: "BI +257" },
+  { code: "+243", label: "CD +243" },
+  { code: "+1",   label: "US +1"   },
+  { code: "+44",  label: "GB +44"  },
+];
 
 export default function StaffLogin() {
   const navigate = useNavigate();
-  const [mode, setMode]                 = useState("staff"); // "staff" | "healthworker"
+  const [mode, setMode]                 = useState("staff"); // "staff" | "healthworker" | "mother"
   const [email, setEmail]               = useState("");
   const [password, setPassword]         = useState("");
   const [nationalId, setNationalId]     = useState("");
+  const [countryCode, setCountryCode]   = useState("+254");
   const [phone, setPhone]               = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading]       = useState(false);
@@ -17,6 +33,7 @@ export default function StaffLogin() {
   const [pulses, setPulses]             = useState([]);
 
   const ecgRef = useRef(null);
+  const isIdMode = mode === "healthworker" || mode === "mother";
 
   const primaryValue   = mode === "staff" ? email : nationalId;
   const secondaryValue = mode === "staff" ? password : phone;
@@ -57,10 +74,11 @@ export default function StaffLogin() {
         const token = response?.data?.token;
         if (!token) throw new Error("Sign-in succeeded but no session token was returned.");
         localStorage.setItem("mamatoto_link_token", token);
+        clearAllCache();
         navigate("/dashboard");
-      } else {
+      } else if (mode === "healthworker") {
         const digits = phone.trim().replace(/^0/, "");
-        const response = await loginHealthWorker(nationalId.trim(), "+254" + digits);
+        const response = await loginHealthWorker(nationalId.trim(), countryCode + digits);
         const { token, workerType } = response?.data || {};
         if (!token) throw new Error("Sign-in succeeded but no session token was returned.");
         if (workerType === "labScientist") {
@@ -70,6 +88,13 @@ export default function StaffLogin() {
           localStorage.setItem("mamatoto_clinician_token", token);
           navigate("/doctor/dashboard");
         }
+      } else {
+        const digits = phone.trim().replace(/^0/, "");
+        const response = await loginMother(nationalId.trim(), countryCode + digits);
+        const token = response?.data?.token;
+        if (!token) throw new Error("Sign-in succeeded but no session token was returned.");
+        localStorage.setItem("mamatoto_mother_token", token);
+        navigate("/mother/portal");
       }
     } catch (err) {
       setError(
@@ -90,7 +115,23 @@ export default function StaffLogin() {
       {/* ── Left panel — navy brand ── */}
       <div className="sl-left">
         <div className="sl-brand">
-          <div className="sl-brand__mark">M</div>
+          <div className="sl-brand__mark">
+            <svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path
+                d="M 38 12 C 38 10, 42 10, 46 10 L 54 10 C 58 10, 62 10, 62 14
+                   L 62 38 C 62 48, 54 54, 42 57 C 28 60, 16 60, 10 59
+                   C 10 55, 10 47, 10 44 C 10 40, 12 38, 16 38 L 38 38 Z"
+                fill="#4493f8"
+              />
+              <path
+                d="M 44 60 C 56 57, 64 52, 64 42 L 64 38 C 64 38, 76 38, 84 38
+                   C 88 38, 90 40, 90 44 L 90 56 C 90 60, 88 62, 84 62 L 62 62
+                   C 62 62, 62 76, 62 84 C 62 88, 60 90, 56 90 L 44 90
+                   C 40 90, 38 88, 38 84 L 38 64 C 39 63, 41 61, 44 60 Z"
+                fill="#1f5fc4"
+              />
+            </svg>
+          </div>
           <h1 className="sl-brand__name">MamaToto Link</h1>
           <p className="sl-brand__sub">Maternal Monitoring</p>
           <p className="sl-brand__tagline">
@@ -135,7 +176,9 @@ export default function StaffLogin() {
           <p className="sl-card__subtitle">
             {mode === "staff"
               ? "Use the credentials issued by your facility coordinator."
-              : "Sign in with your National ID and phone number. We'll recognize whether you're a doctor or a lab scientist."}
+              : mode === "healthworker"
+              ? "Sign in with your National ID and phone number. We'll recognize whether you're a doctor or a lab scientist."
+              : "Sign in with the National ID and phone number your health facility has on file."}
           </p>
 
           <div className="sl-tabs" role="tablist">
@@ -157,9 +200,18 @@ export default function StaffLogin() {
             >
               Health Worker
             </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === "mother"}
+              className={"sl-tab" + (mode === "mother" ? " sl-tab--active" : "")}
+              onClick={() => switchMode("mother")}
+            >
+              Mother
+            </button>
           </div>
 
-          {mode === "staff" ? (
+          {mode === "staff" && (
             <>
               <label className="sl-field" htmlFor="email">
                 <span className="sl-field__label">Work email</span>
@@ -199,7 +251,9 @@ export default function StaffLogin() {
                 </div>
               </label>
             </>
-          ) : (
+          )}
+
+          {isIdMode && (
             <>
               <label className="sl-field" htmlFor="nationalId">
                 <span className="sl-field__label">National ID number</span>
@@ -214,19 +268,28 @@ export default function StaffLogin() {
                 />
               </label>
 
-              <label className="sl-field" htmlFor="healthWorkerPhone">
+              <label className="sl-field" htmlFor="idModePhone">
                 <span className="sl-field__label">Phone number</span>
-                <div className="sl-field__row">
+                <div className="sl-field__phone-row">
+                  <select
+                    className="sl-field__cc"
+                    value={countryCode}
+                    onChange={(e) => setCountryCode(e.target.value)}
+                    disabled={isLoading}
+                    aria-label="Country code"
+                  >
+                    {COUNTRY_CODES.map(({ code, label }) => <option key={code} value={code}>{label}</option>)}
+                  </select>
                   <input
-                    id="healthWorkerPhone"
-                    name="healthWorkerPhone"
+                    id="idModePhone"
+                    name="idModePhone"
                     type="tel"
                     inputMode="numeric"
                     autoComplete="tel"
                     value={phone}
                     onChange={(e) => { setPhone(e.target.value.replace(/\D/g, "")); triggerPulse(); }}
                     disabled={isLoading}
-                    placeholder="0718 827 638"
+                    placeholder="712 345 678"
                     maxLength={10}
                   />
                 </div>
@@ -245,15 +308,21 @@ export default function StaffLogin() {
           </button>
 
           <div className="sl-card__footer">
-            {mode === "staff" ? (
+            {mode === "staff" && (
               <>
                 <a className="sl-card__link" href="/help/password">Forgot password?</a>
                 <span className="sl-card__sep">·</span>
                 <Link to="/signup" className="sl-card__link">Create account</Link>
               </>
-            ) : (
+            )}
+            {mode === "healthworker" && (
               <span className="sl-card__link sl-card__link--muted">
                 OTP verification is coming soon — for now this confirms your identity.
+              </span>
+            )}
+            {mode === "mother" && (
+              <span className="sl-card__link sl-card__link--muted">
+                Not registered yet? Visit your health facility to get set up.
               </span>
             )}
           </div>

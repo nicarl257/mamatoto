@@ -47,6 +47,8 @@ app.use('/api/clinician-portal', require('./routes/clinicianPortal'));
 app.use('/api/lab-scientist-auth', require('./routes/labScientistAuth'));
 app.use('/api/lab-scientist-portal', require('./routes/labScientistPortal'));
 app.use('/api/health-worker-auth', require('./routes/healthWorkerAuth'));
+app.use('/api/mother-auth', require('./routes/motherAuth'));
+app.use('/api/mother-portal', require('./routes/motherPortal'));
 
 // Socket.io: staff clients join a room per mother they're watching
 io.on('connection', (socket) => {

@@ -1,6 +1,6 @@
 ﻿import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useOutletContext } from "react-router-dom";
-import { createMother, getCHWs, getLatestReading, getMothers } from "../services/api";
+import { createMother, getCHWs, getLatestReadingsBatch, getMothers } from "../services/api";
 import { COUNTY_SUBCOUNTIES, KENYA_COUNTIES } from "../data/kenyaCounties";
 import "./StaffDashboard.css";
 
@@ -46,14 +46,9 @@ export default function StaffDashboard() {
         const all  = res.data || [];
         if (!mounted) return;
         setDbMothers(all);
-        const pairs = await Promise.all(
-          all.map(async (m) => {
-            const id = m._id || m.id;
-            try { const r = await getLatestReading(id); return [id, r.data]; }
-            catch { return [id, null]; }
-          })
-        );
-        if (mounted) setReadings(Object.fromEntries(pairs));
+        const ids = all.map((m) => m._id || m.id);
+        const readingsRes = await getLatestReadingsBatch(ids);
+        if (mounted) setReadings(readingsRes.data || {});
       } catch (err) {
         if (mounted) setLoadError(err?.response?.data?.message || "Failed to load mothers.");
       } finally {

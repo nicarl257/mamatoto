@@ -5,7 +5,7 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell, Legend, AreaChart, Area,
 } from "recharts";
-import { getCHWs, getLatestReading, getMothers } from "../services/api";
+import { getCHWs, getLatestReadingsBatch, getMothers } from "../services/api";
 import "./DashboardHome.css";
 
 function getStatus(reading) {
@@ -71,14 +71,9 @@ export default function DashboardHome() {
         if (!mounted) return;
         setMothers(allMothers);
         setChwCount(chwRes.data?.length || 0);
-        const pairs = await Promise.all(
-          allMothers.map(async (m) => {
-            const id = m._id || m.id;
-            try { const r = await getLatestReading(id); return [id, r.data]; }
-            catch { return [id, null]; }
-          })
-        );
-        if (mounted) setReadings(Object.fromEntries(pairs));
+        const ids = allMothers.map((m) => m._id || m.id);
+        const readingsRes = await getLatestReadingsBatch(ids);
+        if (mounted) setReadings(readingsRes.data || {});
       } finally {
         if (mounted) setLoading(false);
       }

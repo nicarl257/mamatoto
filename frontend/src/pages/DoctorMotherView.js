@@ -21,6 +21,16 @@ const VISIT_TYPES = ["ANC", "Emergency", "Postnatal", "General"];
 const PRESENTATIONS = ["Vertex", "Breech", "Transverse"];
 const TT_DOSES = ["TT1", "TT2", "TT3", "TT4", "TT5"];
 const IPTP_DOSES = ["IPTp1", "IPTp2", "IPTp3"];
+const RISK_MAP = { unmonitored: "Unknown", stable: "Low", monitor: "Medium", urgent: "High" };
+
+function getStatus(reading) {
+  if (!reading) return "unmonitored";
+  if (reading.alerts?.some((a) => a.severity === "high")) return "urgent";
+  if (reading.alerts?.length) return "monitor";
+  if (reading.heartRate > 100 || reading.bloodOxygen < 95 || reading.bodyTemperature >= 38 || reading.stressLevel >= 65)
+    return "urgent";
+  return "stable";
+}
 
 function getInitials(name = "") {
   return name.trim().split(/\s+/).map((p) => p[0]).join("").slice(0, 2).toUpperCase();
@@ -101,6 +111,17 @@ export default function DoctorMotherView() {
     return () => { mounted = false; };
   }, [id, navigate]);
 
+  // Keep lab orders fresh so a result the lab just posted shows up here
+  // (including inside an open visit's Lab Orders section) without a reload.
+  useEffect(() => {
+    const interval = setInterval(() => {
+      getMyMotherLabs(id)
+        .then((res) => setLabVisits(res.data || []))
+        .catch(() => {});
+    }, 10000);
+    return () => clearInterval(interval);
+  }, [id]);
+
   async function handleCreateVisit(payload) {
     setIsCreatingVisit(true);
     setNewVisitError("");
@@ -177,6 +198,11 @@ export default function DoctorMotherView() {
   }
 
   const age = mother.age || calcAge(mother.dateOfBirth);
+  const status = getStatus(reading);
+  const labVisitTarget = (status === "monitor" || status === "urgent") ? 11 : 8;
+  const completedVisits = new Set(
+    labVisits.map((v) => new Date(v.visitDate).toISOString().slice(0, 10))
+  ).size;
 
   const vitals = [
     {
@@ -336,38 +362,6 @@ export default function DoctorMotherView() {
 
               <div className="md-card">
                 <div className="md-card__head">
-                  <h2 className="md-card__title">Visit History</h2>
-                  <button
-                    type="button"
-                    className="md-lab-add-btn"
-                    onClick={() => { setNewVisitError(""); setShowNewVisit(true); }}
-                  >
-                    + New Visit
-                  </button>
-                </div>
-                {visits.length > 0 ? (
-                  <div className="md-lab-visits">
-                    {visits.map((v) => (
-                      <div
-                        key={v._id}
-                        className="md-lab-test-row md-lab-test-row--clickable"
-                        onClick={() => { setVisitSaveError(""); setViewingVisit(v); }}
-                      >
-                        <span className="md-lab-test-row__name">{v.type} · #{v.visitNumber}</span>
-                        <span className="md-lab-test-row__result">
-                          {new Date(v.visitDate).toLocaleDateString("en-KE", { day: "numeric", month: "short", year: "numeric" })}
-                        </span>
-                        <span className={"md-lab-test-row__flag md-lab-test-row__flag--" + (v.status === "closed" ? "normal" : "pending")}>{v.status}</span>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="md-lab-empty">No visits recorded yet.</p>
-                )}
-              </div>
-
-              <div className="md-card">
-                <div className="md-card__head">
                   <h2 className="md-card__title">Prescriptions</h2>
                   <button
                     type="button"
@@ -400,6 +394,62 @@ export default function DoctorMotherView() {
                   </div>
                 ) : (
                   <p className="md-lab-empty">No medicines prescribed yet.</p>
+                )}
+              </div>
+
+              <div className="md-card">
+                <div className="md-card__head">
+                  <h2 className="md-card__title">Visit</h2>
+                  <button
+                    type="button"
+                    className="md-lab-add-btn"
+                    onClick={() => { setNewVisitError(""); setShowNewVisit(true); }}
+                  >
+                    + New Visit
+                  </button>
+                </div>
+
+                <div className="md-lab-stats">
+                  <div className="md-lab-stat">
+                    <span className="md-lab-stat__value">{labVisitTarget}</span>
+                    <span className="md-lab-stat__label">Recommended visits</span>
+                  </div>
+                  <div className="md-lab-stat">
+                    <span className={"md-lab-stat__value" + (completedVisits === 0 ? " md-lab-stat__value--muted" : "")}>
+                      {completedVisits}
+                    </span>
+                    <span className="md-lab-stat__label">Completed</span>
+                  </div>
+                </div>
+
+                <p className="md-lab-basis">
+                  Based on <strong>{RISK_MAP[status]} preeclampsia risk</strong> — {labVisitTarget} visits recommended across the pregnancy.
+                </p>
+
+                <div className="md-lab-dots">
+                  {Array.from({ length: labVisitTarget }).map((_, i) => (
+                    <span key={i} className={"md-lab-dot" + (i < completedVisits ? " md-lab-dot--done" : "")} title={"Visit " + (i + 1)} />
+                  ))}
+                </div>
+
+                {visits.length > 0 ? (
+                  <div className="md-lab-visits">
+                    {visits.map((v) => (
+                      <div
+                        key={v._id}
+                        className="md-lab-test-row md-lab-test-row--clickable"
+                        onClick={() => { setVisitSaveError(""); setViewingVisit(v); }}
+                      >
+                        <span className="md-lab-test-row__name">{v.type} · #{v.visitNumber}</span>
+                        <span className="md-lab-test-row__result">
+                          {new Date(v.visitDate).toLocaleDateString("en-KE", { day: "numeric", month: "short", year: "numeric" })}
+                        </span>
+                        <span className={"md-lab-test-row__flag md-lab-test-row__flag--" + (v.status === "closed" ? "normal" : "pending")}>{v.status}</span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="md-lab-empty">No visits recorded yet. Start a visit to begin tracking this mother's care.</p>
                 )}
               </div>
 
@@ -491,6 +541,8 @@ function NewVisitModal({ onClose, error, isSubmitting, onSubmit }) {
 
 function VisitDetailModal({ visit, labOrders, visitPrescriptions, onClose, onSave, onOrderLab, onPrescribe, error, isSubmitting }) {
   const isOpen = visit.status === "open";
+  const [isProcessing, setIsProcessing] = useState(false);
+  const busy = isSubmitting || isProcessing;
   const [notes, setNotes] = useState(visit.notes || "");
   const [rxDrugs, setRxDrugs] = useState([{ name: "", dosage: "", quantity: "" }]);
   const [rxNotes, setRxNotes] = useState("");
@@ -536,8 +588,13 @@ function VisitDetailModal({ visit, labOrders, visitPrescriptions, onClose, onSav
 
   async function handleSaveDraft(e) {
     e.preventDefault();
-    if (isSubmitting) return;
-    await onSave({ notes, vitals: vitalsPayload(), preventiveCare: preventiveCarePayload() });
+    if (busy) return;
+    setIsProcessing(true);
+    try {
+      await onSave({ notes, vitals: vitalsPayload(), preventiveCare: preventiveCarePayload() });
+    } finally {
+      setIsProcessing(false);
+    }
   }
 
   function updateRxDrug(i, field, value) {
@@ -552,23 +609,28 @@ function VisitDetailModal({ visit, labOrders, visitPrescriptions, onClose, onSav
 
   async function handleClose(e) {
     e.preventDefault();
-    if (isSubmitting) return;
+    if (busy) return;
+    setIsProcessing(true);
     setCloseError("");
 
-    const cleanDrugs = rxDrugs
-      .map((d) => ({ ...d, name: d.name.trim(), dosage: d.dosage.trim(), quantity: d.quantity.trim() }))
-      .filter((d) => d.name);
+    try {
+      const cleanDrugs = rxDrugs
+        .map((d) => ({ ...d, name: d.name.trim(), dosage: d.dosage.trim(), quantity: d.quantity.trim() }))
+        .filter((d) => d.name);
 
-    if (cleanDrugs.length) {
-      try {
-        await onPrescribe(cleanDrugs, rxNotes.trim());
-      } catch (err) {
-        setCloseError(err?.response?.data?.message || "Unable to save the prescription.");
-        return;
+      if (cleanDrugs.length) {
+        try {
+          await onPrescribe(cleanDrugs, rxNotes.trim());
+        } catch (err) {
+          setCloseError(err?.response?.data?.message || "Unable to save the prescription.");
+          return;
+        }
       }
-    }
 
-    await onSave({ notes, vitals: vitalsPayload(), preventiveCare: preventiveCarePayload(), close: true });
+      await onSave({ notes, vitals: vitalsPayload(), preventiveCare: preventiveCarePayload(), close: true });
+    } finally {
+      setIsProcessing(false);
+    }
   }
 
   function updateOrderTest(i, value) {
@@ -852,16 +914,16 @@ function VisitDetailModal({ visit, labOrders, visitPrescriptions, onClose, onSav
           )}
 
           <div className="md-modal__actions">
-            <button type="button" className="md-modal__cancel" onClick={onClose} disabled={isSubmitting}>
+            <button type="button" className="md-modal__cancel" onClick={onClose} disabled={busy}>
               {isOpen ? "Cancel" : "Close"}
             </button>
             {isOpen && (
               <>
-                <button type="button" className="md-modal__cancel" onClick={handleSaveDraft} disabled={isSubmitting}>
-                  {isSubmitting ? "Saving..." : "Save Notes"}
+                <button type="button" className="md-modal__cancel" onClick={handleSaveDraft} disabled={busy}>
+                  {busy ? "Saving..." : "Save Notes"}
                 </button>
-                <button type="submit" className="md-modal__save" disabled={isSubmitting}>
-                  {isSubmitting ? "Closing..." : "Close Visit"}
+                <button type="submit" className="md-modal__save" disabled={busy}>
+                  {busy ? "Closing..." : "Close Visit"}
                 </button>
               </>
             )}

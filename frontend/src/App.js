@@ -14,9 +14,9 @@ import Laboratory from './components/Laboratory';
 import MotherDetails from './components/MotherDetails';
 import StaffLogin from './pages/StaffLogin';
 import StaffSignup from './pages/StaffSignup';
-import MotherLogin from './pages/MotherLogin';
 import MotherRegister from './pages/MotherRegister';
-import MotherPortal from './components/MotherPortal';
+import MotherShell from './pages/MotherShell';
+import MotherDashboard from './pages/MotherDashboard';
 import DoctorShell from './pages/DoctorShell';
 import DoctorDashboard from './pages/DoctorDashboard';
 import DoctorMotherView from './pages/DoctorMotherView';
@@ -42,7 +42,7 @@ function RequireStaffAuth({ children }) {
 
 function RequireMotherAuth({ children }) {
   const token = localStorage.getItem('mamatoto_mother_token');
-  return token ? children : <Navigate to="/mother/login" replace />;
+  return token ? children : <Navigate to="/login" replace />;
 }
 
 function RequireDoctorAuth({ children }) {
@@ -127,17 +127,20 @@ function App() {
           <Route path="settings"          element={<ComingSoon title="Settings" />} />
         </Route>
 
-        {/* Mother (patient) routes */}
-        <Route path="/mother/login" element={<MotherLogin />} />
+        {/* Mother (patient) routes — sign-in lives on the shared /login page */}
+        <Route path="/mother/login" element={<Navigate to="/login" replace />} />
         <Route path="/mother/register" element={<MotherRegister />} />
         <Route
-          path="/mother/portal"
+          path="/mother"
           element={
             <RequireMotherAuth>
-              <MotherPortal />
+              <MotherShell />
             </RequireMotherAuth>
           }
-        />
+        >
+          <Route index element={<Navigate to="portal" replace />} />
+          <Route path="portal" element={<MotherDashboard />} />
+        </Route>
 
         {/* Doctor (clinician) portal routes — sign-in lives on the shared /login page */}
         <Route path="/doctor/login" element={<Navigate to="/login" replace />} />

@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const HealthReading = require('../models/HealthReading');
 const Mother = require('../models/Mother');
 const { sendAlertSMS } = require('../services/sms');
@@ -96,6 +97,34 @@ exports.getLatest = async (req, res) => {
   try {
     const reading = await HealthReading.findOne({ motherId: req.params.motherId }).sort({ timestamp: -1 });
     res.json(reading);
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+};
+
+// POST /api/health/latest-batch  — { motherIds?: string[] }
+// Returns { [motherId]: reading | undefined } for the latest reading per mother
+// in a single query, instead of making callers fetch one-by-one per mother.
+exports.getLatestBatch = async (req, res) => {
+  try {
+    const { motherIds } = req.body || {};
+    const pipeline = [];
+    if (Array.isArray(motherIds)) {
+      // $in: [] correctly matches nothing — an explicit empty selection
+      // should return no readings, not fall through to "all mothers".
+      const ids = motherIds
+        .filter((id) => mongoose.Types.ObjectId.isValid(id))
+        .map((id) => new mongoose.Types.ObjectId(id));
+      pipeline.push({ $match: { motherId: { $in: ids } } });
+    }
+    pipeline.push(
+      { $sort: { motherId: 1, timestamp: -1 } },
+      { $group: { _id: '$motherId', reading: { $first: '$$ROOT' } } }
+    );
+    const rows = await HealthReading.aggregate(pipeline);
+    const result = {};
+    rows.forEach((r) => { result[r._id.toString()] = r.reading; });
+    res.json(result);
   } catch (err) {
     res.status(500).json({ message: err.message });
   }

@@ -1,0 +1,340 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  ActivityIndicator, Alert, Linking, RefreshControl, ScrollView,
+  StyleSheet, Text, TouchableOpacity, View,
+} from 'react-native';
+import { Bell, Siren } from 'lucide-react-native';
+import { getMotherMe, fetchReadings } from '../services/api';
+import { colors, radius, spacing, cardShadow, vitalStateColors } from '../theme';
+import { getBabyDevelopment, formatFetalWeight } from '../data/babyDevelopment';
+import { getNextAncContact, getRiskStatus, vitalState } from '../utils/pregnancy';
+
+function initials(name = '') {
+  return name.trim().split(' ').map((n) => n[0] || '').join('').slice(0, 2).toUpperCase();
+}
+
+function timeOfDayGreeting() {
+  const hour = new Date().getHours();
+  if (hour < 12) return 'Good Morning';
+  if (hour < 17) return 'Good Afternoon';
+  return 'Good Evening';
+}
+
+function timeAgo(ts) {
+  if (!ts) return 'No data yet';
+  const diffMs = Date.now() - new Date(ts).getTime();
+  const mins = Math.round(diffMs / 60000);
+  if (mins < 1) return 'Just now';
+  if (mins < 60) return `${mins} min ago`;
+  const hours = Math.round(mins / 60);
+  if (hours < 24) return `${hours} hr ago`;
+  const d = new Date(ts);
+  return d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+}
+
+function VitalCard({ icon, label, value, unit, state, updated }) {
+  const c = vitalStateColors[state || 'empty'];
+  return (
+    <View style={[st.vitalCard, { backgroundColor: c.bg, borderColor: c.border }]}>
+      <View style={st.vitalTopRow}>
+        <Text style={st.vitalIcon}>{icon}</Text>
+        {state !== 'empty' && (
+          <View style={[st.badge, { backgroundColor: c.text }]}>
+            <Text style={st.badgeText}>{state === 'normal' ? 'Normal' : c.label}</Text>
+          </View>
+        )}
+      </View>
+      <Text style={[st.vitalValue, { color: c.text }]}>
+        {value != null ? value : '—'}
+        {value != null && unit ? <Text style={st.vitalUnit}> {unit}</Text> : null}
+      </Text>
+      <Text style={st.vitalLabel}>{label}</Text>
+      <Text style={st.vitalUpdated}>{value != null ? updated : 'No data yet'}</Text>
+    </View>
+  );
+}
+
+function QuickAction({ icon, label, bg, onPress }) {
+  return (
+    <TouchableOpacity style={st.quickAction} onPress={onPress} activeOpacity={0.8}>
+      <View style={[st.quickActionIcon, { backgroundColor: bg }]}>
+        <Text style={{ fontSize: 22 }}>{icon}</Text>
+      </View>
+      <Text style={st.quickActionLabel}>{label}</Text>
+    </TouchableOpacity>
+  );
+}
+
+export default function DashboardScreen({ onLogout, navigation }) {
+  const [mother, setMother] = useState(null);
+  const [readings, setReadings] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    getMotherMe()
+      .then(setMother)
+      .catch((err) => setError(err?.response?.data?.message || err.message || 'Unable to load your profile.'));
+  }, []);
+
+  const load = useCallback(async (m) => {
+    const target = m || mother;
+    if (!target) return;
+    try {
+      const data = await fetchReadings(target._id, 30);
+      setReadings(data);
+    } catch (err) {
+      console.warn('Failed to load readings', err.message);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, [mother]);
+
+  useEffect(() => {
+    if (mother) { setLoading(true); load(mother); }
+  }, [mother, load]);
+
+  if (error) {
+    return (
+      <View style={[st.shell, { alignItems: 'center', justifyContent: 'center', padding: 24 }]}>
+        <Text style={{ color: colors.coral, textAlign: 'center' }}>{error}</Text>
+      </View>
+    );
+  }
+
+  if (!mother) {
+    return <View style={st.shell}><ActivityIndicator color={colors.primary} style={{ marginTop: 80 }} /></View>;
+  }
+
+  const latest = readings[0] || {};
+  const firstName = (mother.name || '').trim().split(' ')[0] || 'there';
+  const risk = getRiskStatus(latest);
+  const baby = getBabyDevelopment(mother.weekOfPregnancy);
+  const nextVisit = getNextAncContact(mother.weekOfPregnancy, mother.dueDate);
+  const emergencyPhone = mother.assignedClinician?.phone || mother.assignedCHW?.phone;
+  const hasAlerts = readings.slice(0, 5).some((r) => r.alerts?.length);
+
+  function callMidwife() {
+    if (!emergencyPhone) {
+      Alert.alert('No contact on file', 'Your facility has not assigned a clinician or CHW contact yet.');
+      return;
+    }
+    Linking.openURL(`tel:${emergencyPhone}`);
+  }
+
+  function callSOS() {
+    if (!emergencyPhone) {
+      Alert.alert('No emergency contact on file', 'Please contact your health facility directly.');
+      return;
+    }
+    Alert.alert('Emergency call', `Call ${mother.assignedClinician?.name || mother.assignedCHW?.name || 'your care team'} now?`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Call', style: 'destructive', onPress: () => Linking.openURL(`tel:${emergencyPhone}`) },
+    ]);
+  }
+
+  return (
+    <ScrollView
+      style={st.shell}
+      contentContainerStyle={{ paddingBottom: 110 }}
+      refreshControl={
+        <RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} colors={[colors.primary]} />
+      }
+    >
+      {/* Header */}
+      <View style={st.header}>
+        <View style={st.headerTopRow}>
+          <View style={st.avatar}>
+            <Text style={st.avatarText}>{initials(mother.name)}</Text>
+          </View>
+
+          <View style={st.headerIcons}>
+            <TouchableOpacity style={st.iconBtn} onPress={() => navigation?.navigate?.('Alerts')}>
+              <Bell color={colors.textPrimary} size={23} strokeWidth={2} />
+              {hasAlerts && <View style={st.notifDot} />}
+            </TouchableOpacity>
+            <TouchableOpacity style={[st.iconBtn, st.sosIconBtn]} onPress={callSOS}>
+              <Siren color={colors.coral} size={23} strokeWidth={2} />
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        <Text style={st.greetingSub}>{timeOfDayGreeting()}</Text>
+        <Text style={st.greeting}>{firstName}</Text>
+      </View>
+
+      {loading ? (
+        <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: 60 }} />
+      ) : (
+        <>
+          {/* Pregnancy summary card */}
+          <View style={st.summaryCard}>
+            <View style={st.summaryTopRow}>
+              <Text style={st.summaryWeek}>Week {mother.weekOfPregnancy ?? '?'}</Text>
+              <View style={[st.riskBadge, risk === 'attention' ? st.riskBadgeAttention : st.riskBadgeNormal]}>
+                <Text style={[st.riskBadgeText, { color: risk === 'attention' ? '#C43A2D' : colors.primaryDark }]}>
+                  {risk === 'attention' ? 'Needs Attention' : risk === 'unknown' ? 'No data yet' : 'Normal'}
+                </Text>
+              </View>
+            </View>
+
+            {baby && (
+              <Text style={st.summaryBaby}>
+                <Text style={{ fontWeight: '700' }}>
+                  {[
+                    baby.weightG != null && `Est. weight ${formatFetalWeight(baby.weightG)}`,
+                    `Length ${baby.lengthCm} cm`,
+                  ].filter(Boolean).join(' · ')}
+                </Text>
+                {'. '}{baby.note}
+              </Text>
+            )}
+
+            <View style={st.summaryDivider} />
+
+            <View style={st.summaryRow}>
+              <Text style={st.summaryRowIcon}>🏥</Text>
+              <Text style={st.summaryRowText}>
+                {nextVisit
+                  ? `Recommended next visit: Week ${nextVisit.week}${nextVisit.date ? ` · ~${nextVisit.date.toLocaleDateString([], { month: 'short', day: 'numeric' })}` : ''}`
+                  : 'Talk to your facility about your next ANC visit'}
+              </Text>
+            </View>
+          </View>
+
+          {/* Latest vitals */}
+          <Text style={st.sectionTitle}>Latest Vitals</Text>
+          <View style={st.vitalsGrid}>
+            <VitalCard icon="❤️" label="Heart Rate" unit="bpm" value={latest.heartRate} state={vitalState(latest.heartRate, 'heartRate')} updated={timeAgo(latest.timestamp)} />
+            <VitalCard icon="🩸" label="Blood Pressure" value={latest.bloodPressure ?? null} state={latest.bloodPressure ? 'normal' : 'empty'} updated={timeAgo(latest.timestamp)} />
+            <VitalCard icon="🫁" label="Blood Oxygen" unit="%" value={latest.bloodOxygen} state={vitalState(latest.bloodOxygen, 'bloodOxygen')} updated={timeAgo(latest.timestamp)} />
+            <VitalCard icon="🌡" label="Temperature" unit="°C" value={latest.bodyTemperature} state={vitalState(latest.bodyTemperature, 'bodyTemperature')} updated={timeAgo(latest.timestamp)} />
+            <VitalCard icon="😌" label="Stress" unit="/100" value={latest.stressLevel} state={vitalState(latest.stressLevel, 'stressLevel')} updated={timeAgo(latest.timestamp)} />
+            <VitalCard icon="🚶" label="Steps" value={latest.steps != null ? latest.steps.toLocaleString() : null} state={latest.steps != null ? 'normal' : 'empty'} updated={timeAgo(latest.timestamp)} />
+            <VitalCard icon="😴" label="Sleep" unit="hrs" value={latest.sleepHours} state={latest.sleepHours != null ? 'normal' : 'empty'} updated={timeAgo(latest.timestamp)} />
+          </View>
+
+          {/* Quick actions */}
+          <Text style={st.sectionTitle}>Quick Actions</Text>
+          <View style={st.quickActionsRow}>
+            <QuickAction icon="🔄" label="Sync Watch" bg={colors.primaryLight} onPress={() => navigation?.navigate?.('Device')} />
+            <QuickAction icon="📞" label="Call Midwife" bg={colors.softBlue} onPress={callMidwife} />
+            <QuickAction icon="💊" label="Medication" bg={colors.amberLight} onPress={() => navigation?.navigate?.('Medication')} />
+            <QuickAction icon="🕐" label="History" bg={colors.mint} onPress={() => navigation?.navigate?.('History')} />
+          </View>
+
+          {/* Recent readings */}
+          <View style={st.recentHeadRow}>
+            <Text style={st.sectionTitle}>Recent Readings</Text>
+            {readings.length > 0 && (
+              <TouchableOpacity onPress={() => navigation?.navigate?.('History')}>
+                <Text style={st.viewAllLink}>View all</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+
+          {readings.length === 0 ? (
+            <Text style={st.noReadings}>No readings yet. Sync your watch to see data here.</Text>
+          ) : (
+            <View style={st.timeline}>
+              {readings.slice(0, 6).map((r, i) => (
+                <View key={r._id || i} style={st.timelineRow}>
+                  <View style={st.timelineDot} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={st.timelineTime}>{timeAgo(r.timestamp)}</Text>
+                    <View style={st.timelineVitals}>
+                      {r.heartRate != null && <Text style={st.rv}>❤️ {r.heartRate} bpm</Text>}
+                      {r.bloodOxygen != null && <Text style={st.rv}>🫁 {r.bloodOxygen}%</Text>}
+                      {r.bodyTemperature != null && <Text style={st.rv}>🌡 {r.bodyTemperature}°C</Text>}
+                      {r.stressLevel != null && <Text style={st.rv}>😌 {r.stressLevel}/100</Text>}
+                    </View>
+                  </View>
+                </View>
+              ))}
+            </View>
+          )}
+        </>
+      )}
+    </ScrollView>
+  );
+}
+
+const st = StyleSheet.create({
+  shell: { flex: 1, backgroundColor: colors.background },
+
+  header: {
+    paddingHorizontal: spacing.md, paddingTop: 28, paddingBottom: 28,
+  },
+  headerTopRow: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+  },
+  avatar: {
+    width: 60, height: 60, borderRadius: 30, backgroundColor: colors.primary,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  avatarText: { fontSize: 20, fontWeight: '700', color: colors.white },
+  headerIcons: { flexDirection: 'row', gap: 18 },
+  iconBtn: {
+    width: 50, height: 50, borderRadius: 25, backgroundColor: colors.primaryLight,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  sosIconBtn: { backgroundColor: colors.coralLight },
+  notifDot: {
+    position: 'absolute', top: 10, right: 11, width: 9, height: 9,
+    borderRadius: 4.5, backgroundColor: colors.coral, borderWidth: 1.5, borderColor: colors.white,
+  },
+  greetingSub: { fontSize: 17, fontWeight: '500', color: colors.textSecondary, marginTop: 32 },
+  greeting: { fontSize: 40, fontWeight: '800', color: colors.textPrimary, lineHeight: 44, marginTop: 4 },
+
+  summaryCard: {
+    marginHorizontal: spacing.md, backgroundColor: colors.white, borderRadius: radius.lg,
+    padding: spacing.lg, ...cardShadow,
+  },
+  summaryTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  summaryWeek: { fontSize: 20, fontWeight: '800', color: colors.textPrimary },
+  riskBadge: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10 },
+  riskBadgeNormal: { backgroundColor: colors.primaryLight },
+  riskBadgeAttention: { backgroundColor: colors.coralLight },
+  riskBadgeText: { fontSize: 11.5, fontWeight: '700' },
+  summaryBaby: { fontSize: 13.5, color: colors.textSecondary, lineHeight: 20, marginTop: 10 },
+  summaryDivider: { height: 1, backgroundColor: colors.border, marginVertical: 14 },
+  summaryRow: { flexDirection: 'row', alignItems: 'center' },
+  summaryRowIcon: { fontSize: 16, marginRight: 8 },
+  summaryRowText: { flex: 1, fontSize: 12.5, color: colors.textSecondary, lineHeight: 18 },
+
+  sectionTitle: { fontSize: 14, fontWeight: '700', color: colors.textPrimary, marginLeft: spacing.md, marginTop: spacing.lg, marginBottom: spacing.sm },
+
+  vitalsGrid: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: spacing.sm + 4 },
+  vitalCard: {
+    width: '45%', margin: '2.5%', borderRadius: radius.md, padding: 14, borderWidth: 1.5,
+  },
+  vitalTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  vitalIcon: { fontSize: 20 },
+  badge: { paddingHorizontal: 7, paddingVertical: 2.5, borderRadius: 8 },
+  badgeText: { fontSize: 9.5, fontWeight: '700', color: colors.white },
+  vitalValue: { fontSize: 22, fontWeight: '800', marginTop: 10 },
+  vitalUnit: { fontSize: 12, fontWeight: '400' },
+  vitalLabel: { fontSize: 11.5, color: colors.textSecondary, marginTop: 2, fontWeight: '600' },
+  vitalUpdated: { fontSize: 10, color: colors.textMuted, marginTop: 6 },
+
+  quickActionsRow: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: spacing.md },
+  quickAction: { alignItems: 'center', width: '23%' },
+  quickActionIcon: {
+    width: 54, height: 54, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center',
+  },
+  quickActionLabel: { fontSize: 10.5, color: colors.textSecondary, marginTop: 6, fontWeight: '600', textAlign: 'center' },
+
+  recentHeadRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingRight: spacing.md },
+  viewAllLink: { fontSize: 12.5, color: colors.primary, fontWeight: '700', marginTop: spacing.lg },
+
+  noReadings: { textAlign: 'center', color: colors.textMuted, marginTop: 24, fontSize: 14, paddingHorizontal: 32, lineHeight: 22 },
+
+  timeline: { paddingHorizontal: spacing.md },
+  timelineRow: { flexDirection: 'row', backgroundColor: colors.white, borderRadius: radius.sm, padding: 14, marginBottom: 10, ...cardShadow },
+  timelineDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.primary, marginTop: 5, marginRight: 10 },
+  timelineTime: { fontSize: 11.5, color: colors.textSecondary, fontWeight: '700', marginBottom: 6 },
+  timelineVitals: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  rv: { fontSize: 11.5, color: colors.textPrimary },
+});

@@ -1,6 +1,6 @@
 import axios from 'axios';
 import { API_BASE_URL } from '../config';
-import { getToken, setToken, clearToken, getRole, setRole, clearRole } from './storage';
+import { getToken, setToken, clearToken } from './storage';
 
 const api = axios.create({ baseURL: API_BASE_URL, timeout: 12000 });
 
@@ -9,33 +9,24 @@ export function setAuthToken(token) {
 }
 
 export async function restoreSession() {
-  const [token, role] = await Promise.all([getToken(), getRole()]);
+  const token = await getToken();
   if (token) setAuthToken(token);
-  return { token, role: role ?? 'staff' };
+  return { token };
 }
 
-export async function login(email, password) {
-  const res = await api.post('/auth/login', { email, password });
-  const { token, user } = res.data;
-  const role = user?.role ?? 'staff';
+// Mothers aren't User accounts — they sign in with the National ID + phone
+// their facility captured, verified against their own Mother record.
+export async function loginMother(nationalId, phone) {
+  const res = await api.post('/mother-auth/login', { nationalId, phone });
+  const { token } = res.data;
   setAuthToken(token);
-  await Promise.all([setToken(token), setRole(role)]);
-  return { token, role, user };
+  await setToken(token);
+  return { token };
 }
 
 export async function logout() {
   setAuthToken(null);
-  await Promise.all([clearToken(), clearRole()]);
-}
-
-export async function fetchMothers() {
-  const res = await api.get('/mothers');
-  return res.data || [];
-}
-
-export async function fetchMother(id) {
-  const res = await api.get(`/mothers/${id}`);
-  return res.data;
+  await clearToken();
 }
 
 export async function fetchLatest(motherId) {
@@ -47,3 +38,16 @@ export async function fetchReadings(motherId, limit = 24) {
   const res = await api.get(`/health/${motherId}`, { params: { limit } });
   return res.data || [];
 }
+
+// GET /api/mother-portal/me — a mother's own record, scoped by her token.
+export async function getMotherMe() {
+  const res = await api.get('/mother-portal/me');
+  return res.data;
+}
+
+export async function fetchPrescriptions() {
+  const res = await api.get('/mother-portal/prescriptions');
+  return res.data || [];
+}
+
+export default api;

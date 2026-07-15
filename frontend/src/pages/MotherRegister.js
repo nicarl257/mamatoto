@@ -142,7 +142,7 @@ export default function MotherRegister() {
 
             <p className="mr-card__footer-text">
               Already registered?{' '}
-              <Link to="/mother/login" className="mr-card__link">Sign in</Link>
+              <Link to="/login" className="mr-card__link">Sign in</Link>
             </p>
           </div>
         </form>

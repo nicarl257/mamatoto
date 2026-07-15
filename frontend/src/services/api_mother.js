@@ -8,18 +8,17 @@ motherApi.interceptors.request.use((config) => {
   return config;
 });
 
-export const loginMother = (phone, password) =>
-  motherApi.post('/auth/login', { email: phone, password });
+export const loginMother = (nationalId, phone) =>
+  motherApi.post('/mother-auth/login', { nationalId, phone });
 
 export const registerMother = (name, phone, password) =>
   motherApi.post('/auth/register', { name, email: phone, password, role: 'patient' });
 
-export const getMyMothers = () => motherApi.get('/mothers');
-
-export const getMyReadings = (motherId, params) =>
-  motherApi.get(`/health/${motherId}`, { params });
-
-export const getLatestReading = (motherId) =>
-  motherApi.get(`/health/${motherId}/latest`);
+export const getMotherMe = () => motherApi.get('/mother-portal/me');
+export const getMyReadings = (params) => motherApi.get('/mother-portal/readings', { params });
+export const getMyLatestReading = () => motherApi.get('/mother-portal/readings/latest');
+export const getMyLabs = () => motherApi.get('/mother-portal/labs');
+export const getMyVisits = () => motherApi.get('/mother-portal/visits');
+export const getMyPrescriptions = () => motherApi.get('/mother-portal/prescriptions');
 
 export default motherApi;

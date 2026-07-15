@@ -20,11 +20,21 @@ async function assertAssigned(clinician, motherId) {
   return mother;
 }
 
-// GET /api/clinician-portal/mothers
+// GET /api/clinician-portal/mothers — flags mothers with at least one visit
+// this clinician has already closed, so the dashboard can split current vs. past.
 exports.getMyMothers = async (req, res) => {
   try {
     const mothers = await Mother.find({ 'assignedClinician.phone': req.clinician.phone }).sort({ name: 1 });
-    res.json(mothers);
+    const motherIds = mothers.map((m) => m._id);
+    const closedIds = await Visit.distinct('mother', { mother: { $in: motherIds }, status: 'closed' });
+    const closedSet = new Set(closedIds.map(String));
+
+    const result = mothers.map((m) => {
+      const obj = m.toObject();
+      obj.hasClosedVisit = closedSet.has(String(m._id));
+      return obj;
+    });
+    res.json(result);
   } catch (err) { res.status(500).json({ message: err.message }); }
 };
 

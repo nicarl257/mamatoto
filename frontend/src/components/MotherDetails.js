@@ -882,29 +882,6 @@ export default function MotherDetails() {
               </div>
             </div>
 
-            <div className="md-lab-stats">
-              <div className="md-lab-stat">
-                <span className="md-lab-stat__value">{labVisitTarget}</span>
-                <span className="md-lab-stat__label">Recommended visits</span>
-              </div>
-              <div className="md-lab-stat">
-                <span className={"md-lab-stat__value" + (completedVisits === 0 ? " md-lab-stat__value--muted" : "")}>
-                  {completedVisits}
-                </span>
-                <span className="md-lab-stat__label">Completed</span>
-              </div>
-            </div>
-
-            <p className="md-lab-basis">
-              Based on <strong>{RISK_MAP[status]} preeclampsia risk</strong> — {labVisitTarget} visits recommended across the pregnancy.
-            </p>
-
-            <div className="md-lab-dots">
-              {Array.from({ length: labVisitTarget }).map((_, i) => (
-                <span key={i} className={"md-lab-dot" + (i < completedVisits ? " md-lab-dot--done" : "")} title={"Visit " + (i + 1)} />
-              ))}
-            </div>
-
             {labVisits.length > 0 ? (
               <div className="md-lab-visits">
                 {labVisits.map((v) => (
@@ -952,39 +929,6 @@ export default function MotherDetails() {
 
           <div className="md-card">
             <div className="md-card__head">
-              <h2 className="md-card__title">Billing</h2>
-              {canEditMother && (
-                <button
-                  type="button"
-                  className="md-lab-add-btn"
-                  onClick={() => { setNewVisitError(""); setShowNewVisit(true); }}
-                >
-                  + New Visit
-                </button>
-              )}
-            </div>
-
-            {visits.length > 0 ? (
-              <div className="md-visit-list">
-                {visits.map((v) => (
-                  <div key={v._id || v.id} className="md-visit-row">
-                    <div>
-                      <strong>{v.type} Visit #{v.visitNumber}</strong>
-                      <span className="md-visit-row__date">
-                        {new Date(v.visitDate).toLocaleDateString("en-KE", { day: "numeric", month: "short", year: "numeric" })}
-                      </span>
-                    </div>
-                    <span className={"md-visit-status md-visit-status--" + v.status}>{v.status}</span>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="md-lab-empty">No visits recorded yet. Start a visit to begin this mother's billing timeline.</p>
-            )}
-          </div>
-
-          <div className="md-card">
-            <div className="md-card__head">
               <h2 className="md-card__title">Prescriptions</h2>
               {canEditMother && (
                 <button
@@ -1020,6 +964,62 @@ export default function MotherDetails() {
               </div>
             ) : (
               <p className="md-lab-empty">No medicines prescribed yet.</p>
+            )}
+          </div>
+
+          <div className="md-card">
+            <div className="md-card__head">
+              <h2 className="md-card__title">Visit</h2>
+              {canEditMother && (
+                <button
+                  type="button"
+                  className="md-lab-add-btn"
+                  onClick={() => { setNewVisitError(""); setShowNewVisit(true); }}
+                >
+                  + New Visit
+                </button>
+              )}
+            </div>
+
+            <div className="md-lab-stats">
+              <div className="md-lab-stat">
+                <span className="md-lab-stat__value">{labVisitTarget}</span>
+                <span className="md-lab-stat__label">Recommended visits</span>
+              </div>
+              <div className="md-lab-stat">
+                <span className={"md-lab-stat__value" + (completedVisits === 0 ? " md-lab-stat__value--muted" : "")}>
+                  {completedVisits}
+                </span>
+                <span className="md-lab-stat__label">Completed</span>
+              </div>
+            </div>
+
+            <p className="md-lab-basis">
+              Based on <strong>{RISK_MAP[status]} preeclampsia risk</strong> — {labVisitTarget} visits recommended across the pregnancy.
+            </p>
+
+            <div className="md-lab-dots">
+              {Array.from({ length: labVisitTarget }).map((_, i) => (
+                <span key={i} className={"md-lab-dot" + (i < completedVisits ? " md-lab-dot--done" : "")} title={"Visit " + (i + 1)} />
+              ))}
+            </div>
+
+            {visits.length > 0 ? (
+              <div className="md-visit-list">
+                {visits.map((v) => (
+                  <div key={v._id || v.id} className="md-visit-row">
+                    <div>
+                      <strong>{v.type} Visit #{v.visitNumber}</strong>
+                      <span className="md-visit-row__date">
+                        {new Date(v.visitDate).toLocaleDateString("en-KE", { day: "numeric", month: "short", year: "numeric" })}
+                      </span>
+                    </div>
+                    <span className={"md-visit-status md-visit-status--" + v.status}>{v.status}</span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="md-lab-empty">No visits recorded yet. Start a visit to begin tracking this mother's care.</p>
             )}
           </div>
 

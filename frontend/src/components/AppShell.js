@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Outlet, NavLink, useNavigate } from 'react-router-dom';
 import { getCurrentUser, updateFacility } from '../services/api';
+import { clearAllCache } from '../services/cache';
 import { KENYA_HOSPITALS, DEFAULT_FACILITY, HOSPITAL_LEVELS } from '../data/kenyaHospitals';
 import './AppShell.css';
 
@@ -112,6 +113,7 @@ export default function AppShell({ apiStatus, socketStatus }) {
 
   function handleLogout() {
     localStorage.removeItem('mamatoto_link_token');
+    clearAllCache();
     navigate('/login', { replace: true });
   }
 
