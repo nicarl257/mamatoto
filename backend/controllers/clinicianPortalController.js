@@ -21,7 +21,7 @@ async function assertAssigned(clinician, motherId) {
   return mother;
 }
 
-// GET /api/clinician-portal/mothers — flags mothers with at least one visit
+// GET /api/clinician-portal/mothers - flags mothers with at least one visit
 // this clinician has already closed, so the dashboard can split current vs. past.
 exports.getMyMothers = async (req, res) => {
   try {
@@ -85,7 +85,7 @@ exports.getMyMotherVisits = async (req, res) => {
   } catch (err) { res.status(err.status || 500).json({ message: err.message }); }
 };
 
-// POST /api/clinician-portal/mothers/:id/visits — doctor starts a visit for their own patient
+// POST /api/clinician-portal/mothers/:id/visits - doctor starts a visit for their own patient
 exports.createMyVisit = async (req, res) => {
   try {
     await assertAssigned(req.clinician, req.params.id);
@@ -105,7 +105,7 @@ exports.createMyVisit = async (req, res) => {
   } catch (err) { res.status(err.status || 500).json({ message: err.message }); }
 };
 
-// PUT /api/clinician-portal/mothers/:id/visits/:visitId — save notes and/or close a visit
+// PUT /api/clinician-portal/mothers/:id/visits/:visitId - save notes and/or close a visit
 exports.updateMyVisit = async (req, res) => {
   try {
     await assertAssigned(req.clinician, req.params.id);
@@ -133,7 +133,7 @@ exports.updateMyVisit = async (req, res) => {
   } catch (err) { res.status(err.status || 500).json({ message: err.message }); }
 };
 
-// POST /api/clinician-portal/mothers/:id/labs — doctor orders lab tests, optionally tied to a visit
+// POST /api/clinician-portal/mothers/:id/labs - doctor orders lab tests, optionally tied to a visit
 exports.orderMyLabTest = async (req, res) => {
   try {
     await assertAssigned(req.clinician, req.params.id);
@@ -158,7 +158,7 @@ exports.orderMyLabTest = async (req, res) => {
   } catch (err) { res.status(err.status || 500).json({ message: err.message }); }
 };
 
-// POST /api/clinician-portal/mothers/:id/prescriptions — doctor prescribes for their own patient
+// POST /api/clinician-portal/mothers/:id/prescriptions - doctor prescribes for their own patient
 exports.createMyPrescription = async (req, res) => {
   try {
     await assertAssigned(req.clinician, req.params.id);

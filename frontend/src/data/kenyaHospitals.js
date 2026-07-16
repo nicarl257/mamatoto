@@ -1,17 +1,17 @@
-// Government (public) referral hospitals in Kenya — Level 5 (County Referral)
+// Government (public) referral hospitals in Kenya - Level 5 (County Referral)
 // and Level 6 (National Referral/Teaching) facilities.
 //
 // Compiled from public sources (Wikipedia's "List of hospitals in Kenya" and
 // published county hospital directories) and cross-checked where possible.
-// This is NOT a complete national list — roughly half of Kenya's 47 counties
+// This is NOT a complete national list - roughly half of Kenya's 47 counties
 // aren't represented yet, since a full verified list requires access to the
 // official Kenya Master Health Facility Registry (KMHFR), which sits behind
 // a login-gated API. Level 3/4 facilities (health centres, sub-county
-// hospitals — numbering in the thousands) are intentionally not included.
+// hospitals - numbering in the thousands) are intentionally not included.
 // If a facility isn't listed, use the "Other facility" option to type it in.
 
 export const KENYA_HOSPITALS = [
-  // Level 6 — National Referral / Teaching Hospitals
+  // Level 6 - National Referral / Teaching Hospitals
   { name: "Kenyatta National Hospital", county: "Nairobi", level: 6 },
   { name: "Moi Teaching and Referral Hospital", county: "Uasin Gishu", level: 6 },
   { name: "Mathari National Teaching and Referral Hospital", county: "Nairobi", level: 6 },
@@ -19,7 +19,7 @@ export const KENYA_HOSPITALS = [
   { name: "Kenyatta University Teaching, Referral & Research Hospital", county: "Nairobi", level: 6 },
   { name: "Kisii Teaching and Referral Hospital", county: "Kisii", level: 6 },
 
-  // Level 5 — County Referral / Teaching Hospitals
+  // Level 5 - County Referral / Teaching Hospitals
   { name: "Kapsabet Referral Hospital", county: "Nandi", level: 5 },
   { name: "Kiambu County Referral Hospital", county: "Kiambu", level: 5 },
   { name: "Thika Level 5 Hospital", county: "Kiambu", level: 5 },

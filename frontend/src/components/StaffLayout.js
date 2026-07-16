@@ -2,7 +2,7 @@ import { NavLink, Outlet, useOutletContext } from "react-router-dom";
 import "./StaffLayout.css";
 
 export default function StaffLayout() {
-  // AppShell provides { user, apiStatus, socketStatus } to its Outlet —
+  // AppShell provides { user, apiStatus, socketStatus } to its Outlet -
   // must be re-forwarded here or every Staff sub-tab's useOutletContext()
   // silently gets undefined, breaking any admin/super_admin gating.
   const ctx = useOutletContext();

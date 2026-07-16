@@ -21,7 +21,7 @@ export const LAB_TEST_CATALOG = [
 
 export const LAB_STATUSES = ["normal", "abnormal", "elevated", "low", "pending"];
 
-// Standard adult reference ranges — a starting point, not a substitute for
+// Standard adult reference ranges - a starting point, not a substitute for
 // clinical judgment. A few of these shift in pregnancy (e.g. creatinine runs
 // lower, fibrinogen runs higher), so the auto-filled range/status stay fully
 // editable in the form rather than being locked once suggested.
@@ -48,7 +48,7 @@ const LAB_REFERENCE_RANGES = {
 
 // Given a test name and a typed result, suggest the normal range + status.
 // Returns null when the test isn't in the reference table (unrecognized/
-// custom test name) — the caller should leave normalRange/status untouched
+// custom test name) - the caller should leave normalRange/status untouched
 // in that case so manual entry keeps working.
 export function evaluateLabResult(name, result) {
   const ref = LAB_REFERENCE_RANGES[(name || "").trim()];
@@ -70,7 +70,7 @@ export function evaluateLabResult(name, result) {
   const value = parseFloat(match[0]);
 
   // Mildly outside the reference range reads as low/elevated. Results at
-  // least double (or half) the boundary are flagged as abnormal instead —
+  // least double (or half) the boundary are flagged as abnormal instead -
   // a stand-in for a "critical value" alert, not a substitute for the lab
   // scientist's own judgment on any individual result.
   let status;

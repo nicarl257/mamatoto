@@ -29,12 +29,12 @@ const DIAGNOSTIC_CRITERIA_LABELS = {
   CEREBRAL_VISUAL_SYMPTOMS_DIAGNOSTIC: 'Severe headache, blurred vision, or other cerebral symptoms',
 };
 
-// Upper bound of the normal range, U/L — mirrors frontend/src/data/labTests.js
+// Upper bound of the normal range, U/L - mirrors frontend/src/data/labTests.js
 // LAB_REFERENCE_RANGES. Keep both in sync if reference ranges change.
 const LIVER_ENZYME_HIGH = { ALT: 56, AST: 40 };
 
 // Lab results are free text (no fixed enum), so match loosely: a leading
-// 2, 3, or 4 followed by "+" — covers "2+", "3+", "2 +", etc. "1+"/"Trace"/
+// 2, 3, or 4 followed by "+" - covers "2+", "3+", "2 +", etc. "1+"/"Trace"/
 // "Negative" don't match, consistent with the old dropdown's semantics.
 const PROTEINURIA_SIGNIFICANT_DIPSTICK_PATTERN = /^\s*[2-4]\s*\+/;
 
@@ -66,7 +66,7 @@ function getEarliestLabValue(labVisits, testName) {
   return null;
 }
 
-// Raw (non-numeric) latest result — for qualitative tests like the urine
+// Raw (non-numeric) latest result - for qualitative tests like the urine
 // protein dipstick ("Negative"/"1+"/"2+"/...).
 function getLatestLabResult(labVisits, testName) {
   for (const visit of labVisits) {
@@ -90,7 +90,7 @@ function evaluateLiverEnzymes(labVisits) {
 
 // Proteinuria is requested and resulted through the Lab system like every
 // other test here (Urine Protein (Dipstick)/(24h), Protein/Creatinine
-// Ratio) — not entered directly on the visit, so nurses/doctors go through
+// Ratio) - not entered directly on the visit, so nurses/doctors go through
 // the same request-then-result flow as platelets, creatinine, etc.
 function isProteinuriaPresent({ labVisits }) {
   const dipstick = getLatestLabResult(labVisits, 'Urine Protein (Dipstick)');
@@ -173,12 +173,12 @@ function classifyPreeclampsia({
   const pastViabilityGate = gestationalAgeWeeks != null && gestationalAgeWeeks >= 20;
 
   // Before 20 weeks, pre-eclampsia is ruled out by definition regardless of
-  // BP — a confident "none", not "unknown".
+  // BP - a confident "none", not "unknown".
   if (gestationalAgeWeeks != null && !pastViabilityGate) {
     return { severeFeatures, diagnosticCriteria, classification: 'none' };
   }
 
-  // No BP has ever been recorded for this mother — we cannot assess
+  // No BP has ever been recorded for this mother - we cannot assess
   // hypertension status at all, so this is genuinely "unknown", not a
   // confirmed "none" (which would wrongly read as "assessed, no signs").
   if (systolicBP == null && diastolicBP == null) {
@@ -197,7 +197,7 @@ function classifyPreeclampsia({
     const proteinuriaPresent = isProteinuriaPresent({ labVisits });
     // Severe-range BP (>=160/110) is, by standard obstetric practice,
     // sufficient on its own to diagnose pre-eclampsia with severe features
-    // even without proteinuria — the source spec lists it under "severe
+    // even without proteinuria - the source spec lists it under "severe
     // features" without restating it in the no-proteinuria diagnostic table.
     const diagnosed = proteinuriaPresent || diagnosticCriteria.length > 0 || severeFeatures.includes('SEVERE_HYPERTENSION');
     if (diagnosed) {
@@ -209,8 +209,8 @@ function classifyPreeclampsia({
 }
 
 // Loads the mother's latest visit + full lab history, computes the
-// assessment, persists it on the visit, and — mirroring
-// healthController.ingestReading's compute/store/emit/SMS pattern — alerts
+// assessment, persists it on the visit, and - mirroring
+// healthController.ingestReading's compute/store/emit/SMS pattern - alerts
 // staff when the classification escalates to severe, cooldown-gated the
 // same way as HealthReading alerts.
 async function reassessMother(motherId, { io, visitId } = {}) {

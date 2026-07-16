@@ -49,7 +49,7 @@ export default function NurseShell() {
 
   return (
     <div className="shell">
-      {/* ── Sidebar ── */}
+      {/* Sidebar */}
       <aside className="shell__sidebar">
         <div className="shell__brand">
           <div className="shell__brand-mark">
@@ -90,9 +90,9 @@ export default function NurseShell() {
         </nav>
       </aside>
 
-      {/* ── Body ── */}
+      {/* Body */}
       <div className="shell__body">
-        {/* ── Header ── */}
+        {/* Header */}
         <header className="shell__header">
           <div className="shell__header-left">
             <span className="shell__facility">{nurse?.facility?.name || 'Nurse Portal'}</span>
@@ -122,7 +122,7 @@ export default function NurseShell() {
           </div>
         </header>
 
-        {/* ── Page content ── */}
+        {/* Page content */}
         <main className="shell__main">
           <Outlet context={{ nurse }} />
         </main>

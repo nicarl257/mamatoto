@@ -2,13 +2,14 @@ const jwt = require('jsonwebtoken');
 const Clinician = require('../models/Clinician');
 const LabScientist = require('../models/LabScientist');
 const User = require('../models/User');
+const { recordLogin } = require('../services/loginEvents');
 
 const generateToken = (id, type) =>
   jwt.sign({ id, type }, process.env.JWT_SECRET, { expiresIn: '7d' });
 
 const normalizePhone = (phone = '') => phone.replace(/[\s-]/g, '');
 
-// POST /api/health-worker-auth/login — a single ID + phone form for any
+// POST /api/health-worker-auth/login - a single ID + phone form for any
 // non-User staff roster (Clinician, LabScientist, ...). Tries each roster in
 // turn and tells the frontend which one matched so it can route accordingly.
 exports.login = async (req, res) => {
@@ -35,7 +36,7 @@ exports.login = async (req, res) => {
       return res.json({ token: generateToken(labScientist._id, 'labScientist'), workerType: 'labScientist' });
     }
 
-    // Nurses are Users (role: 'nurse'), not a separate roster — same
+    // Nurses are Users (role: 'nurse'), not a separate roster - same
     // self-signup + admin-approval flow as today, just a second way in.
     const nurse = await User.findOne({ role: 'nurse', nationalId: id });
     if (nurse && normalizePhone(nurse.phoneNumber) === normalizePhone(phone)) {
@@ -45,7 +46,8 @@ exports.login = async (req, res) => {
       if (nurse.approvalStatus === 'rejected') {
         return res.status(403).json({ message: 'Your account request was not approved. Contact your facility administrator.' });
       }
-      // Payload is just { id, type } — protect() only ever reads decoded.id,
+      await recordLogin(nurse, 'hw_tab', req.app.get('io'));
+      // Payload is just { id, type } - protect() only ever reads decoded.id,
       // so this token works against every existing protect()-gated route
       // exactly like the one issued by /api/auth/login.
       return res.json({ token: generateToken(nurse._id, 'nurse'), workerType: 'nurse' });

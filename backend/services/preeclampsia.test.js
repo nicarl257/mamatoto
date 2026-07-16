@@ -86,7 +86,7 @@ test('classifyPreeclampsia: platelets 90k, new HTN, no proteinuria -> diagnosed 
 
 test('classifyPreeclampsia: platelets 120k alone, new HTN, no proteinuria -> not yet diagnosed', () => {
   // 120k crosses the severe-feature threshold (<150k) but not the stricter
-  // no-proteinuria diagnostic threshold (<100k), and BP isn't severe-range —
+  // no-proteinuria diagnostic threshold (<100k), and BP isn't severe-range -
   // so this mother isn't diagnosed with pre-eclampsia yet, even though the
   // severe-features list is non-empty.
   const result = classifyPreeclampsia({

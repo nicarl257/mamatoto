@@ -2,7 +2,7 @@ const jwt = require('jsonwebtoken');
 const Clinician = require('../models/Clinician');
 
 // Verifies a clinician-portal JWT (separate from the staff/User token) and
-// attaches the roster record — clinicians are not User accounts.
+// attaches the roster record - clinicians are not User accounts.
 const protectClinician = async (req, res, next) => {
   const token = req.headers.authorization?.split(' ')[1];
   if (!token) return res.status(401).json({ message: 'Not authorized' });

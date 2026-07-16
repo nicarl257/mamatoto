@@ -8,7 +8,7 @@ import "./Laboratory.css";
 
 const PAGE_SIZE = 8;
 
-// Any test outside its normal range — abnormal, elevated, or low — is
+// Any test outside its normal range - abnormal, elevated, or low - is
 // treated as equally urgent here. Direction (elevated vs low) still shows
 // on the individual test row; this is just the one-badge visit summary.
 function getVisitFlag(tests) {
@@ -180,7 +180,7 @@ export default function Laboratory() {
         )}
       </div>
 
-      {/* Pending lab orders — requested by doctors, awaiting results */}
+      {/* Pending lab orders - requested by doctors, awaiting results */}
       {pendingVisits.length > 0 && (
         <div className="sd-card lab-pending-card">
           <div className="sd-header lab-pending-card__head">
@@ -361,7 +361,7 @@ export default function Laboratory() {
   );
 }
 
-/* ════════════════ LogLabVisitModal ════════════════ */
+/* LogLabVisitModal */
 
 function fmtDateInput(date) {
   return date.toISOString().slice(0, 10);
@@ -453,7 +453,7 @@ function LogLabVisitModal({ mothers, onClose, error, isSubmitting, onSubmit }) {
                   <div className="mother-picker__selected">
                     <div>
                       <strong>{selectedMother.name}</strong>
-                      {selectedMother.subCounty && <span> — {selectedMother.subCounty}</span>}
+                      {selectedMother.subCounty && <span> - {selectedMother.subCounty}</span>}
                     </div>
                     <button type="button" onClick={clearMother}>Change</button>
                   </div>
@@ -548,7 +548,7 @@ function LogLabVisitModal({ mothers, onClose, error, isSubmitting, onSubmit }) {
           </button>
 
           <p className="md-lab-form-hint">
-            Normal range and status are suggested automatically from standard reference values for known tests — adjust them if needed.
+            Normal range and status are suggested automatically from standard reference values for known tests - adjust them if needed.
           </p>
 
           <label className={"reg-field reg-field--full lab-notes-field" + (showErrors && !notes.trim() ? " reg-field--error" : "")}>
@@ -575,7 +575,7 @@ function LogLabVisitModal({ mothers, onClose, error, isSubmitting, onSubmit }) {
   );
 }
 
-/* ════════════════ FulfillLabOrderModal ════════════════ */
+/* FulfillLabOrderModal */
 
 function FulfillLabOrderModal({ visit, onClose, error, isSubmitting, onSubmit }) {
   const [tests, setTests] = useState(
@@ -622,7 +622,7 @@ function FulfillLabOrderModal({ visit, onClose, error, isSubmitting, onSubmit })
           <div>
             <h2 className="reg-modal__title">Enter Lab Results</h2>
             <p className="reg-modal__sub">
-              For {visit.mother?.name || "this mother"} — requested by {visit.orderedBy?.name || "a clinician"}.
+              For {visit.mother?.name || "this mother"} - requested by {visit.orderedBy?.name || "a clinician"}.
             </p>
           </div>
           <button type="button" className="reg-modal__close" onClick={onClose}>&#x2715;</button>
@@ -679,7 +679,7 @@ function FulfillLabOrderModal({ visit, onClose, error, isSubmitting, onSubmit })
           </button>
 
           <p className="md-lab-form-hint">
-            Normal range and status are suggested automatically from standard reference values for known tests — adjust them if needed.
+            Normal range and status are suggested automatically from standard reference values for known tests - adjust them if needed.
           </p>
 
           <label className={"reg-field reg-field--full lab-notes-field" + (showErrors && !notes.trim() ? " reg-field--error" : "")}>

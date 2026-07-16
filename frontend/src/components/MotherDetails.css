@@ -1,4 +1,4 @@
-﻿/* ══ Mother Details ════════════════════════════════════════ */
+﻿/* Mother Details */
 
 .md {
   display: flex;
@@ -179,7 +179,7 @@
   color: #1a9ea3;
 }
 
-/* ── Edit modal overlay ── */
+/* Edit modal overlay */
 .md-overlay {
   position: fixed;
   inset: 0;
@@ -747,7 +747,7 @@
   margin: 0;
 }
 
-/* ── Location map ── */
+/* Location map */
 .md-map-thumb {
   position: relative;
   height: 190px;

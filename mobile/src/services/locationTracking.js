@@ -1,9 +1,9 @@
-// Background GPS pings — every 2h normally, every 3min while emergencyMode
+// Background GPS pings - every 2h normally, every 3min while emergencyMode
 // is on (set by DashboardScreen when a vitals reading crosses the same
 // thresholds utils/pregnancy.getRiskStatus already uses for alerts).
 //
 // Uses react-native-background-actions to run this loop inside a foreground
-// service, so it keeps going even if the app is swiped away — Android kills
+// service, so it keeps going even if the app is swiped away - Android kills
 // plain JS timers the moment the app isn't in the foreground otherwise.
 import { Alert, Linking, PermissionsAndroid, Platform } from 'react-native';
 import BackgroundService from 'react-native-background-actions';
@@ -28,13 +28,13 @@ export function getTrackingStatus() {
 }
 
 // Only foreground (fine/coarse) location gates starting the tracker. A
-// running foreground service — which is what actually keeps this alive
-// once the app is closed — is allowed to read location on just that grant;
+// running foreground service - which is what actually keeps this alive
+// once the app is closed - is allowed to read location on just that grant;
 // Android treats "has a visible foreground-service notification" as active
 // use. ACCESS_BACKGROUND_LOCATION only matters for reading location from a
 // context with no such notification, which doesn't apply here.
 //
-// It's also not something a normal dialog can grant past Android 10 — the
+// It's also not something a normal dialog can grant past Android 10 - the
 // OS routes straight to the Settings screen in the screenshot Carl sent,
 // and requesting it blocks on the user manually returning from there. So
 // it's requested best-effort, without ever gating step tracking or the
@@ -54,7 +54,7 @@ async function requestLocationPermissions() {
     return true;
   }
 
-  // After a denial (or two), Android stops showing the prompt at all —
+  // After a denial (or two), Android stops showing the prompt at all -
   // requestMultiple resolves 'never_ask_again' instantly with no dialog,
   // forever, no matter which option the user picks next time. Only the
   // app's own system Settings screen can undo that, so point her straight
@@ -81,12 +81,12 @@ function getPosition() {
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function trackingTask(motherId) {
-  // Runs its own internal loop concurrently — doesn't block the location
+  // Runs its own internal loop concurrently - doesn't block the location
   // loop below, both live inside this same kept-alive foreground service.
   startStepCounting(motherId);
 
   // react-native-background-actions expects the task to keep running via
-  // its own loop — returning ends the foreground service.
+  // its own loop - returning ends the foreground service.
   // eslint-disable-next-line no-constant-condition
   while (BackgroundService.isRunning()) {
     try {
@@ -111,7 +111,7 @@ export async function startLocationTracking() {
   if (BackgroundService.isRunning()) return;
   const granted = await requestLocationPermissions();
   if (!granted) {
-    console.warn('[locationTracking] location permission denied — tracking not started');
+    console.warn('[locationTracking] location permission denied - tracking not started');
     return;
   }
 
@@ -125,7 +125,7 @@ export async function startLocationTracking() {
     color: '#0f766e',
     linkingURI: 'mamatotolink://',
     // Must match android:foregroundServiceType="location" in AndroidManifest.xml
-    // — without this, Android 14+ throws at service start (the crash-on-open
+    // - without this, Android 14+ throws at service start (the crash-on-open
     // Carl hit), since the manifest declares a type the runtime call never requested.
     foregroundServiceType: ['location'],
     parameters: {},

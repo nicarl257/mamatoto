@@ -465,7 +465,7 @@ button {
   opacity: 0.55;
 }
 
-/* ── Registration modal ─────────────────────────────────────────── */
+/* Registration modal */
 .reg-overlay {
   align-items: center;
   backdrop-filter: blur(4px);
@@ -724,7 +724,7 @@ button {
   .reg-form { padding: 16px; }
   .reg-modal__header { padding: 16px 16px 12px; }
 }
-/* ── /Registration modal ─────────────────────────────────────────── */
+/* /Registration modal */
 
 .mother-row {
   align-items: center;
@@ -1145,7 +1145,7 @@ h2, p {
   height: 300px;
 }
 
-/* ── Live ECG Chart ─────────────────────────────────────────────────── */
+/* Live ECG Chart */
 
 .ecg-chart-frame {
   position: relative;
@@ -1635,7 +1635,7 @@ h2, p {
   }
 }
 
-/* ── Notify button ── */
+/* Notify button */
 .action-row .notify-action {
   background: rgba(192, 57, 43, 0.07);
   border-color: rgba(192, 57, 43, 0.25);
@@ -1657,7 +1657,7 @@ h2, p {
   cursor: not-allowed;
 }
 
-/* ── CHW selector in registration modal ── */
+/* CHW selector in registration modal */
 .reg-chw-section {
   grid-column: 1 / -1;
 }

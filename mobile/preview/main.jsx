@@ -4,7 +4,7 @@ import CustomTabBar from '../src/components/CustomTabBar';
 import { colors } from '../src/theme';
 
 // DashboardScreen itself needs a logged-in mother's token + live network
-// data to render past its loading/error state, which isn't available here —
+// data to render past its loading/error state, which isn't available here -
 // previewing the tab bar directly over the dashboard's background color
 // instead, since that's the piece actually being iterated on right now.
 const routes = ['Home', 'Explore', 'Device', 'Alerts', 'Profile'].map((name) => ({ key: name, name }));

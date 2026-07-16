@@ -137,7 +137,7 @@ export default function MotherRegister() {
               className="mr-card__submit"
               disabled={isLoading || !name.trim() || !phone.trim() || !device.trim()}
             >
-              {isLoading ? 'Creating account…' : 'Create Account'}
+              {isLoading ? 'Creating account...' : 'Create Account'}
             </button>
 
             <p className="mr-card__footer-text">

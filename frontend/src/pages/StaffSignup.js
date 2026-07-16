@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { register } from "../services/api";
 import "./StaffLogin.css";
 
-// Mirrors COUNTRY_CODES in frontend/src/components/StaffDashboard.js — the
+// Mirrors COUNTRY_CODES in frontend/src/components/StaffDashboard.js - the
 // phone is stored server-side as countryCode + digits.
 const COUNTRY_CODES = [
   { code: "+254", label: "KE +254" },
@@ -108,7 +108,7 @@ export default function StaffSignup() {
   return (
     <div className="staff-login">
 
-      {/* ── Left panel — navy brand ── */}
+      {/* Left panel - navy brand */}
       <div className="sl-left">
         <div className="sl-brand">
           <div className="sl-brand__mark">
@@ -135,7 +135,7 @@ export default function StaffSignup() {
           </p>
         </div>
 
-        {/* ECG — one new pulse per keystroke, all travel simultaneously */}
+        {/* ECG - one new pulse per keystroke, all travel simultaneously */}
         <div className="sl-ecg" ref={ecgRef} aria-hidden="true">
           <svg className="sl-ecg__svg" height="60">
             <line className="sl-ecg__baseline" x1="0" y1="30" x2="100%" y2="30" />
@@ -158,14 +158,14 @@ export default function StaffSignup() {
         <p className="sl-left__byline">MamaToto Link · Nandi County Health</p>
       </div>
 
-      {/* ── Right panel — signup form ── */}
+      {/* Right panel - signup form */}
       <div className="sl-right">
         {submitted ? (
           <div className="sl-card sl-card--ready">
             <h2 className="sl-card__title">Request submitted</h2>
             <p className="sl-card__subtitle">
               An admin will review and approve your account before you can sign in.
-              You'll be notified once it's ready — no need to submit again.
+              You'll be notified once it's ready - no need to submit again.
             </p>
             <Link to="/login" className="sl-card__submit" style={{ display: "block", textAlign: "center", textDecoration: "none" }}>
               Back to sign in
@@ -305,7 +305,7 @@ export default function StaffSignup() {
               className="sl-card__submit"
               disabled={isLoading || !isFormComplete}
             >
-              {isLoading ? "Creating account…" : "Sign up"}
+              {isLoading ? "Creating account..." : "Sign up"}
             </button>
 
             <div className="sl-card__footer">

@@ -52,7 +52,7 @@ function VitalCard({ icon, label, value, unit, state, updated }) {
         )}
       </View>
       <Text style={[st.vitalValue, { color: c.text }]}>
-        {value != null ? value : '—'}
+        {value != null ? value : '--'}
         {value != null && unit ? <Text style={st.vitalUnit}> {unit}</Text> : null}
       </Text>
       <Text style={st.vitalLabel}>{label}</Text>
@@ -111,7 +111,7 @@ export default function DashboardScreen({ onLogout, navigation }) {
   }, [readings]);
 
   // Polls the same live counter the Explore tab shows (stepTracking.js),
-  // instead of re-deriving a separate total from a one-off readings fetch —
+  // instead of re-deriving a separate total from a one-off readings fetch -
   // so both screens always agree and this updates without a pull-to-refresh.
   const [stepsToday, setStepsToday] = useState(0);
   useEffect(() => {
@@ -132,7 +132,7 @@ export default function DashboardScreen({ onLogout, navigation }) {
   }
 
   const latest = readings[0] || {};
-  // "Brenda Kamikazi" -> "Brenda K." — first name plus last name's initial.
+  // "Brenda Kamikazi" -> "Brenda K." - first name plus last name's initial.
   const nameParts = (mother.name || '').trim().split(/\s+/).filter(Boolean);
   const displayName = nameParts.length > 1
     ? `${nameParts[0]} ${nameParts[nameParts.length - 1][0]}.`
@@ -157,7 +157,7 @@ export default function DashboardScreen({ onLogout, navigation }) {
   }
 
   function notifyStaffOfEmergency() {
-    // Fire-and-forget — must never block or fail the actual phone call.
+    // Fire-and-forget - must never block or fail the actual phone call.
     triggerEmergency().catch((err) => console.warn('Emergency signal failed:', err.message));
   }
 
@@ -230,7 +230,7 @@ export default function DashboardScreen({ onLogout, navigation }) {
               </Text>
             )}
 
-            {/* Only the clinician's actual scheduled date — no guessed fallback */}
+            {/* Only the clinician's actual scheduled date - no guessed fallback */}
             {mother.nextVisitDate && (
               <>
                 <View style={st.summaryDivider} />
@@ -246,7 +246,7 @@ export default function DashboardScreen({ onLogout, navigation }) {
                   ]}>
                     <Text style={st.summaryRowLabel}>NEXT VISIT</Text>
                     {visitUrgency === 'overdue'
-                      ? ` was due ${new Date(mother.nextVisitDate).toLocaleDateString([], { month: 'long', day: 'numeric' })} — please book soon`
+                      ? ` was due ${new Date(mother.nextVisitDate).toLocaleDateString([], { month: 'long', day: 'numeric' })} - please book soon`
                       : `: ${new Date(mother.nextVisitDate).toLocaleDateString([], { month: 'long', day: 'numeric', year: 'numeric' })}`}
                   </Text>
                 </View>
@@ -343,7 +343,7 @@ const st = StyleSheet.create({
   // marginLeft matches the avatar's own marginLeft (10) so both align to
   // the same left edge, instead of the text starting further left than it.
   greetingSub: { fontSize: 40, fontWeight: '800', color: colors.textSecondary, marginTop: 32, lineHeight: 44, marginLeft: 10 },
-  // Same marginLeft as greetingSub — flush with it, not indented further.
+  // Same marginLeft as greetingSub - flush with it, not indented further.
   greetingName: { fontSize: 24, fontWeight: '700', color: colors.textPrimary, lineHeight: 28, marginTop: 4, marginLeft: 10 },
 
   summaryCard: {
@@ -351,7 +351,7 @@ const st = StyleSheet.create({
     padding: spacing.lg, ...cardShadow,
   },
   summaryTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  // Same size/weight as cardSectionTitle below — "Week 40" is this card's
+  // Same size/weight as cardSectionTitle below - "Week 40" is this card's
   // title exactly like "Quick Actions"/"Latest Vitals" are theirs.
   summaryWeek: { fontSize: FONT.heading, fontWeight: '700', color: colors.textPrimary },
   riskBadge: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10 },
@@ -373,7 +373,7 @@ const st = StyleSheet.create({
 
   sectionTitle: { fontSize: FONT.heading, fontWeight: '700', color: colors.textPrimary, marginLeft: spacing.md, marginTop: spacing.lg, marginBottom: spacing.sm },
   // Same type style as sectionTitle, but for titles living inside a card
-  // (Quick Actions, Latest Vitals) — the card's own padding/marginTop
+  // (Quick Actions, Latest Vitals) - the card's own padding/marginTop
   // already provides the spacing sectionTitle would otherwise add.
   cardSectionTitle: { fontSize: FONT.heading, fontWeight: '700', color: colors.textPrimary, marginBottom: spacing.sm },
 
@@ -383,7 +383,7 @@ const st = StyleSheet.create({
   },
   vitalsGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
   // Fixed width + justifyContent:'space-between' on the row, instead of
-  // percentage margins — percentage margin/width combos don't reliably
+  // percentage margins - percentage margin/width combos don't reliably
   // resolve to two even columns once nested inside a padded card.
   vitalCard: {
     width: '48%', marginBottom: 12, borderRadius: radius.md, padding: 14, borderWidth: 1.5,

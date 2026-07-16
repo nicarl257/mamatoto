@@ -1,10 +1,10 @@
 const Emergency = require('../models/Emergency');
 const LocationPing = require('../models/LocationPing');
 
-// POST /api/mother-portal/emergency — the mobile app's SOS button. Creates
+// POST /api/mother-portal/emergency - the mobile app's SOS button. Creates
 // the record and broadcasts to every connected staff socket (same
 // unscoped-broadcast pattern healthController uses for io.emit('alert', ...)
-// — an SOS should reach any staff member online, not just her assigned one).
+// - an SOS should reach any staff member online, not just her assigned one).
 exports.triggerEmergency = async (req, res) => {
   try {
     const { lat, lng } = req.body;
@@ -27,7 +27,7 @@ exports.triggerEmergency = async (req, res) => {
   } catch (err) { res.status(500).json({ message: err.message }); }
 };
 
-// GET /api/emergencies — staff notification bell's initial load.
+// GET /api/emergencies - staff notification bell's initial load.
 exports.getRecentEmergencies = async (req, res) => {
   try {
     const emergencies = await Emergency.find({ acknowledged: false })
@@ -51,7 +51,7 @@ exports.acknowledgeEmergency = async (req, res) => {
   } catch (err) { res.status(500).json({ message: err.message }); }
 };
 
-// POST /api/mother-portal/location — log-only, no staff-facing read yet.
+// POST /api/mother-portal/location - log-only, no staff-facing read yet.
 exports.postLocation = async (req, res) => {
   try {
     const { lat, lng, accuracy, emergency } = req.body;

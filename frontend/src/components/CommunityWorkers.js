@@ -340,7 +340,7 @@ export default function CommunityWorkers() {
   );
 }
 
-/* ════════════════ CHWFormModal (shared by register + edit) ════════════════ */
+/* CHWFormModal (shared by register + edit) */
 
 function CHWFormModal({ chw, onClose, error, isSubmitting, onSubmit }) {
   const initialPhone = stripCountryCode(chw?.phone);

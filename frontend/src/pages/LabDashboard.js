@@ -142,7 +142,7 @@ export default function LabDashboard() {
   );
 }
 
-/* ════════════════ FulfillOrderModal ════════════════ */
+/* FulfillOrderModal */
 
 function FulfillOrderModal({ order, onClose, error, isSubmitting, onSubmit }) {
   const [tests, setTests] = useState(
@@ -189,7 +189,7 @@ function FulfillOrderModal({ order, onClose, error, isSubmitting, onSubmit }) {
           <div>
             <h2 className="reg-modal__title">Enter Lab Results</h2>
             <p className="reg-modal__sub">
-              For {order.mother?.name || "this mother"} — requested by {order.orderedBy?.name || "a clinician"}.
+              For {order.mother?.name || "this mother"} - requested by {order.orderedBy?.name || "a clinician"}.
             </p>
           </div>
           <button type="button" className="reg-modal__close" onClick={onClose}>&#x2715;</button>
@@ -246,7 +246,7 @@ function FulfillOrderModal({ order, onClose, error, isSubmitting, onSubmit }) {
           </button>
 
           <p className="md-lab-form-hint">
-            Normal range and status are suggested automatically from standard reference values for known tests — adjust them if needed.
+            Normal range and status are suggested automatically from standard reference values for known tests - adjust them if needed.
           </p>
 
           <label className={"reg-field reg-field--full lab-notes-field" + (showErrors && !notes.trim() ? " reg-field--error" : "")}>

@@ -1,10 +1,10 @@
-// Shared design tokens for the mother-facing app — light, teal-led,
+// Shared design tokens for the mother-facing app - light, teal-led,
 // medical-but-warm. Keep new screens pulling from here instead of
 // hardcoding hex values so the palette stays consistent as it grows.
 
 export const colors = {
   // Matches the web app's teal exactly (frontend/src/styles.css, MotherRegister.css)
-  // — this app should look like the same product, not a reinterpretation.
+  // - this app should look like the same product, not a reinterpretation.
   primary: '#0f766e',
   primaryDark: '#0f4c40',
   primaryLight: '#E3F1EF',
@@ -22,7 +22,7 @@ export const colors = {
   card: '#FFFFFF',
   border: '#EAF1EF',
 
-  // Web app's navy (frontend/src/pages/StaffLogin.css .sl-left) — used for
+  // Web app's navy (frontend/src/pages/StaffLogin.css .sl-left) - used for
   // full-bleed shell backgrounds, not general UI chrome.
   navy: '#0D1F3C',
 
@@ -37,7 +37,7 @@ export const vitalStateColors = {
   normal:  { bg: colors.primaryLight, border: '#BFE6DF', text: colors.primaryDark, label: 'Normal' },
   warning: { bg: colors.amberLight,   border: '#F6D9A6', text: '#A9701C',          label: 'Low' },
   danger:  { bg: colors.coralLight,   border: '#FFC9C3', text: '#C43A2D',          label: 'High' },
-  empty:   { bg: '#F5F7F6',           border: '#E7ECEB', text: colors.textMuted,   label: '—' },
+  empty:   { bg: '#F5F7F6',           border: '#E7ECEB', text: colors.textMuted,   label: '--' },
 };
 
 export const radius = { sm: 12, md: 18, lg: 24 };

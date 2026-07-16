@@ -1,6 +1,6 @@
 // Shared vitals/symptoms/preventive-care/notes form used by both the Doctor
 // Portal (DoctorMotherView.js, alongside lab orders + prescriptions) and the
-// Nurse Portal (NurseMotherView.js, vitals-entry only) — the same Visit
+// Nurse Portal (NurseMotherView.js, vitals-entry only) - the same Visit
 // fields either can write, kept in one place instead of copy-pasted twice.
 import { useState } from "react";
 
@@ -79,7 +79,7 @@ function InfoRow({ label, value }) {
   );
 }
 
-// Controlled form — the parent owns all state (useState + setters passed in)
+// Controlled form - the parent owns all state (useState + setters passed in)
 // so both portals' save/close flows can combine this with their own extra
 // fields (e.g. the Doctor Portal's lab orders/prescriptions, sandwiched
 // between this and the Notes/Next Visit sections each page renders itself)
@@ -207,7 +207,7 @@ export default function VisitVitalsForm({
   );
 }
 
-// Notes + next-visit-date — kept separate from the form above because the
+// Notes + next-visit-date - kept separate from the form above because the
 // Doctor Portal sandwiches its Lab Orders/Prescriptions sections between
 // the two; each page renders this after whatever it needs in between.
 export function VisitNotesForm({ visit, isOpen, notes, setNotes, nextVisitDate, setNextVisitDate }) {
@@ -254,7 +254,7 @@ function fmtDateInput(isoOrDate) {
   return d.toISOString().split("T")[0];
 }
 
-// "Start Visit" modal — used by both the Doctor and Nurse portals.
+// "Start Visit" modal - used by both the Doctor and Nurse portals.
 export function NewVisitModal({ onClose, error, isSubmitting, onSubmit }) {
   const [type, setType] = useState("ANC");
   const [visitDate, setVisitDate] = useState(fmtDateInput(new Date()));

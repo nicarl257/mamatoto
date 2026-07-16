@@ -5,7 +5,7 @@ export const setToken = (t) => AsyncStorage.setItem('token', t);
 export const clearToken = () => AsyncStorage.removeItem('token');
 
 // Remembers the last-used login identifiers (not the password-equivalent
-// device ID) so returning to the login screen — e.g. after a token expires —
+// device ID) so returning to the login screen - e.g. after a token expires -
 // doesn't mean retyping everything. Groundwork for an OTP step later: OTP
 // would replace re-entering these, not duplicate storing them.
 const CREDENTIALS_KEY = 'lastLoginCredentials';

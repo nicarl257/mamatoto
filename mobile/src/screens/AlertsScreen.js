@@ -15,7 +15,7 @@ function fmt(ts) {
     d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
-// Alerts aren't a separate resource — they're computed server-side per
+// Alerts aren't a separate resource - they're computed server-side per
 // reading (see backend healthController.generateAlerts) and stored on
 // each HealthReading. Flatten the readings that have any into one list.
 function flattenAlerts(readings) {
@@ -52,7 +52,7 @@ export default function AlertsScreen() {
       </View>
 
       {alerts.length === 0 ? (
-        <Text style={st.empty}>No alerts — your vitals have been within range. 🎉</Text>
+        <Text style={st.empty}>No alerts - your vitals have been within range. 🎉</Text>
       ) : (
         <FlatList
           contentContainerStyle={{ padding: spacing.md, paddingBottom: 110 }}

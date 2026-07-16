@@ -324,7 +324,7 @@ export default function Clinicians() {
   );
 }
 
-/* ════════════════ ClinicianFormModal (shared by register + edit) ════════════════ */
+/* ClinicianFormModal (shared by register + edit) */
 
 function ClinicianFormModal({ clinician, onClose, error, isSubmitting, onSubmit }) {
   const initialPhone = stripCountryCode(clinician?.phone);

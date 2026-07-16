@@ -1,4 +1,4 @@
-﻿/* ══ Mothers Registry ════════════════════════════════════ */
+﻿/* Mothers Registry */
 
 .sd {
   display: flex;
@@ -280,7 +280,7 @@
   cursor: default;
 }
 
-/* ════════════════ Register modal ════════════════ */
+/* Register modal */
 .reg-overlay {
   position: fixed;
   inset: 0;

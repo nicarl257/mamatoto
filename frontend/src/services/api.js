@@ -17,7 +17,7 @@ api.interceptors.request.use((config) => {
 // on every keystroke, so a short TTL avoids re-fetching the same data every
 // time a tab is revisited, while mutations below invalidate immediately.
 const LIST_TTL = 15000;
-const READINGS_TTL = 10000; // vitals data — shorter, since it's live monitoring
+const READINGS_TTL = 10000; // vitals data - shorter, since it's live monitoring
 
 export const register = (data) => api.post('/auth/register', data);
 export const login = (email, password) => api.post('/auth/login', { email, password });
@@ -63,5 +63,7 @@ export const createLabScientist = (data) => api.post('/lab-scientists', data).th
 export const updateLabScientist = (id, data) => api.put(`/lab-scientists/${id}`, data).then((res) => { invalidateCache('labScientists'); return res; });
 export const getEmergencies = () => api.get('/emergencies');
 export const acknowledgeEmergency = (id) => api.put(`/emergencies/${id}/acknowledge`);
+export const getLoginEvents = () => api.get('/login-events');
+export const acknowledgeLoginEvent = (id) => api.put(`/login-events/${id}/acknowledge`);
 
 export default api;

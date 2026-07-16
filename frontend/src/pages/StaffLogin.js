@@ -55,7 +55,7 @@ export default function StaffLogin() {
   function triggerPulse() {
     if (!ecgRef.current) return;
     const width = ecgRef.current.getBoundingClientRect().width;
-    // Each pulse is independent — no lock, multiple can coexist
+    // Each pulse is independent - no lock, multiple can coexist
     setPulses(prev => [...prev, { id: Date.now() + Math.random(), to: width + 80 }]);
   }
 
@@ -75,7 +75,7 @@ export default function StaffLogin() {
         if (!token) throw new Error("Sign-in succeeded but no session token was returned.");
         clearAllCache();
         if (user?.role === "nurse") {
-          // Same credential, different portal — nurses no longer land in the
+          // Same credential, different portal - nurses no longer land in the
           // general Staff Dashboard, regardless of which tab they signed in from.
           localStorage.setItem("mamatoto_nurse_token", token);
           navigate("/nurse/dashboard");
@@ -122,7 +122,7 @@ export default function StaffLogin() {
   return (
     <div className="staff-login">
 
-      {/* ── Left panel — navy brand ── */}
+      {/* Left panel - navy brand */}
       <div className="sl-left">
         <div className="sl-brand">
           <div className="sl-brand__mark">
@@ -149,10 +149,10 @@ export default function StaffLogin() {
           </p>
         </div>
 
-        {/* ECG — one new pulse per keystroke, all travel simultaneously */}
+        {/* ECG - one new pulse per keystroke, all travel simultaneously */}
         <div className="sl-ecg" ref={ecgRef} aria-hidden="true">
           <svg className="sl-ecg__svg" height="60">
-            {/* Flat baseline — always visible */}
+            {/* Flat baseline - always visible */}
             <line className="sl-ecg__baseline" x1="0" y1="30" x2="100%" y2="30" />
 
             {/* Each pulse mounts fresh → its CSS animation starts immediately */}
@@ -175,7 +175,7 @@ export default function StaffLogin() {
         <p className="sl-left__byline">MamaToto Link · Nandi County Health</p>
       </div>
 
-      {/* ── Right panel — login form ── */}
+      {/* Right panel - login form */}
       <div className="sl-right">
         <form
           className={`sl-card sl-card--${stripState}`}
@@ -314,7 +314,7 @@ export default function StaffLogin() {
             className="sl-card__submit"
             disabled={isLoading || !primaryValue.trim() || !secondaryValue.trim()}
           >
-            {isLoading ? "Signing in…" : "Sign in"}
+            {isLoading ? "Signing in..." : "Sign in"}
           </button>
 
           <div className="sl-card__footer">
@@ -327,7 +327,7 @@ export default function StaffLogin() {
             )}
             {mode === "healthworker" && (
               <span className="sl-card__link sl-card__link--muted">
-                OTP verification is coming soon — for now this confirms your identity.
+                OTP verification is coming soon - for now this confirms your identity.
               </span>
             )}
             {mode === "mother" && (

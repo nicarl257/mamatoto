@@ -145,7 +145,7 @@ export default function DoctorDashboard() {
         <PatientTable
           mothers={pastPatients}
           navigate={navigate}
-          emptyText={search ? "No mothers match your search." : "No past patients yet — they'll appear here once you close a visit."}
+          emptyText={search ? "No mothers match your search." : "No past patients yet - they'll appear here once you close a visit."}
         />
       </div>
     </div>

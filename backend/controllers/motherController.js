@@ -52,7 +52,7 @@ exports.updateMother = async (req, res) => {
   }
 };
 
-// POST /api/mothers/:id/notify — manual alert trigger from dashboard
+// POST /api/mothers/:id/notify - manual alert trigger from dashboard
 exports.notifyMother = async (req, res) => {
   try {
     const mother = await Mother.findById(req.params.id);

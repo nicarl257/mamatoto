@@ -1,4 +1,4 @@
-/* ── Staff Login — MamaToto Link ──────────────────────────────────── */
+/* Staff Login - MamaToto Link */
 
 .staff-login {
   display: flex;
@@ -8,9 +8,7 @@
   background: #F4F8FC;
 }
 
-/* ════════════════════════════════════════
-   LEFT PANEL — navy (same as sidebar)
-════════════════════════════════════════ */
+/* LEFT PANEL - navy (same as sidebar) */
 
 .sl-left {
   width: 42%;
@@ -73,7 +71,7 @@
   max-width: 300px;
 }
 
-/* ECG — confined to left panel, clips the pulse as it exits */
+/* ECG - confined to left panel, clips the pulse as it exits */
 .sl-ecg {
   overflow: hidden;
   margin: 40px 0 32px;
@@ -84,7 +82,7 @@
   width: 100%;
 }
 
-/* Flat baseline — always visible, never animates */
+/* Flat baseline - always visible, never animates */
 .sl-ecg__baseline {
   stroke: rgba(53, 182, 186, 0.32);
   stroke-width: 1.5;
@@ -101,7 +99,7 @@
   to   { transform: translateX(var(--pulse-to, 900px)); }
 }
 
-/* QRS path — bright teal with soft glow */
+/* QRS path - bright teal with soft glow */
 .sl-ecg__qrs {
   fill: none;
   stroke: rgba(53, 182, 186, 0.92);
@@ -121,9 +119,7 @@
   left: 52px;
 }
 
-/* ════════════════════════════════════════
-   RIGHT PANEL — light, centered card
-════════════════════════════════════════ */
+/* RIGHT PANEL - light, centered card */
 
 .sl-right {
   flex: 1;
@@ -134,7 +130,7 @@
   background: #F4F8FC;
 }
 
-/* ── Login card ── */
+/* Login card */
 .sl-card {
   width: 100%;
   max-width: 420px;
@@ -172,7 +168,7 @@
   line-height: 1.55;
 }
 
-/* ── Fields ── */
+/* Fields */
 .sl-field {
   display: flex;
   flex-direction: column;
@@ -217,7 +213,7 @@
   cursor: not-allowed;
 }
 
-/* Autofill — keep consistent light bg */
+/* Autofill - keep consistent light bg */
 .sl-field input:-webkit-autofill,
 .sl-field input:-webkit-autofill:focus {
   -webkit-box-shadow: 0 0 0 50px #f8fafc inset !important;
@@ -299,7 +295,7 @@
 
 .sl-field__toggle:hover { color: #35b6ba; }
 
-/* ── Error ── */
+/* Error */
 .sl-card__error {
   margin: 0;
   padding: 10px 14px;
@@ -311,7 +307,7 @@
   line-height: 1.45;
 }
 
-/* ── Submit button ── */
+/* Submit button */
 .sl-card__submit {
   padding: 13px 16px;
   background: #2FB9B8;
@@ -341,7 +337,7 @@
   box-shadow: none;
 }
 
-/* ── Footer links ── */
+/* Footer links */
 .sl-card__footer {
   display: flex;
   align-items: center;
@@ -370,7 +366,7 @@
 
 .sl-card__sep { color: #c5d5de; }
 
-/* ── Mode tabs ── */
+/* Mode tabs */
 .sl-tabs {
   display: flex;
   gap: 4px;
@@ -402,7 +398,7 @@
   box-shadow: 0 1px 3px rgba(13,31,60,0.12);
 }
 
-/* ── Responsive ── */
+/* Responsive */
 @media (max-width: 860px) {
   .staff-login { flex-direction: column; }
 

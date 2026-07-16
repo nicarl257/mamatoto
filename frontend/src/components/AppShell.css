@@ -1,11 +1,11 @@
-/* ── Shell layout ── */
+/* Shell layout */
 .shell {
   display: flex;
   min-height: 100vh;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
 }
 
-/* ── Sidebar ── */
+/* Sidebar */
 .shell__sidebar {
   width: 230px;
   background: #0D1F3C;
@@ -105,7 +105,7 @@
   display: none;
 }
 
-/* ── Nav ── */
+/* Nav */
 .shell__nav {
   flex: 1;
   padding: 16px 10px;
@@ -162,7 +162,7 @@
   display: none;
 }
 
-/* ── Sidebar footer ── */
+/* Sidebar footer */
 .shell__sidebar-footer {
   display: flex;
   align-items: center;
@@ -211,7 +211,7 @@
   color: rgba(255,255,255,0.85);
 }
 
-/* ── Body ── */
+/* Body */
 .shell__body {
   margin-left: 230px;
   flex: 1;
@@ -225,7 +225,7 @@
   margin-left: 76px;
 }
 
-/* ── Header ── */
+/* Header */
 .shell__header {
   height: 62px;
   background: #fff;
@@ -246,7 +246,7 @@
   min-width: 0;
 }
 
-/* ── Center chips ── */
+/* Center chips */
 .shell__header-center {
   display: flex;
   align-items: center;
@@ -743,7 +743,7 @@
   white-space: nowrap;
 }
 
-/* Logout — icon only */
+/* Logout - icon only */
 .shell__logout-btn {
   width: 34px;
   height: 34px;
@@ -763,14 +763,14 @@
   color: #C0392B;
 }
 
-/* ── Main content area ── */
+/* Main content area */
 .shell__main {
   flex: 1;
   background: #EEF2F7;
   padding: 24px 20px 48px;
 }
 
-/* ── Coming soon placeholder ── */
+/* Coming soon placeholder */
 .coming-soon {
   display: flex;
   flex-direction: column;

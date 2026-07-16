@@ -53,22 +53,25 @@ app.use('/api/health-worker-auth', require('./routes/healthWorkerAuth'));
 app.use('/api/mother-auth', require('./routes/motherAuth'));
 app.use('/api/mother-portal', require('./routes/motherPortal'));
 app.use('/api/emergencies', require('./routes/emergencies'));
+app.use('/api/login-events', require('./routes/loginEvents'));
 
-// Socket.io: staff clients join a room per mother they're watching
+// Socket.io: staff clients join a room per mother they're watching, and
+// super_admins join a shared room for login-event notifications
 io.on('connection', (socket) => {
   console.log('Client connected:', socket.id);
   socket.on('watch_mother', (motherId) => socket.join(`mother_${motherId}`));
+  socket.on('join_super_admin_room', () => socket.join('super_admins'));
   socket.on('disconnect', () => console.log('Client disconnected:', socket.id));
 });
 
-// Health check — schemaFields lets us verify the deployed Mother model version
+// Health check - schemaFields lets us verify the deployed Mother model version
 app.get('/api/ping', (req, res) => {
   const Mother = require('./models/Mother');
   const schemaFields = Object.keys(Mother.schema.paths).filter((p) => !p.startsWith('_'));
   res.json({ status: 'MamaToto Link API running ✓', schemaFields });
 });
 
-// Daily at 08:00 server time — texts mothers whose doctor-set next visit
+// Daily at 08:00 server time - texts mothers whose doctor-set next visit
 // date is coming up within visitReminders.REMINDER_WINDOW_DAYS.
 cron.schedule('0 8 * * *', () => {
   sendDueVisitReminders()

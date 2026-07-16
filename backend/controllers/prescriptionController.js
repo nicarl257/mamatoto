@@ -10,7 +10,7 @@ exports.getPrescriptions = async (req, res) => {
   } catch (err) { res.status(500).json({ message: err.message }); }
 };
 
-// POST /api/prescriptions — prescribe one or more drugs to a mother
+// POST /api/prescriptions - prescribe one or more drugs to a mother
 exports.createPrescription = async (req, res) => {
   try {
     const { mother, drugs, notes, date } = req.body;

@@ -34,7 +34,7 @@ export default function ArduinoSyncScreen() {
         <Text style={s.headerSub}>Arduino (MAX30102) → Bluetooth → Dashboard</Text>
       </View>
 
-      {/* Patient: this is always her own profile — nothing to pick */}
+      {/* Patient: this is always her own profile - nothing to pick */}
       {loadingProfile ? (
         <ActivityIndicator color={colors.primary} style={{ margin: 20 }} />
       ) : myProfile ? (
@@ -51,8 +51,8 @@ export default function ArduinoSyncScreen() {
         {!isConnected ? (
           <>
             <Text style={s.setupTitle}>
-              {status === 'scanning' ? 'Scanning for device…'
-                : status === 'connecting' ? 'Connecting…'
+              {status === 'scanning' ? 'Scanning for device...'
+                : status === 'connecting' ? 'Connecting...'
                 : 'Connect your vitals device'}
             </Text>
             <Text style={s.setupSub}>
@@ -65,7 +65,7 @@ export default function ArduinoSyncScreen() {
               onPress={connect}
               disabled={isBusy || !selectedId}
             >
-              <Text style={s.primaryBtnText}>{isBusy ? 'Working…' : 'Connect Device'}</Text>
+              <Text style={s.primaryBtnText}>{isBusy ? 'Working...' : 'Connect Device'}</Text>
             </TouchableOpacity>
           </>
         ) : (
@@ -77,17 +77,17 @@ export default function ArduinoSyncScreen() {
 
             <View style={s.vitalsRow}>
               <View style={s.vitalChip}>
-                <Text style={s.vitalValue}>{liveVitals.heartRate ?? '—'}</Text>
+                <Text style={s.vitalValue}>{liveVitals.heartRate ?? '--'}</Text>
                 <Text style={s.vitalLabel}>Heart Rate (bpm)</Text>
               </View>
               <View style={s.vitalChip}>
-                <Text style={s.vitalValue}>{liveVitals.bloodOxygen ?? '—'}</Text>
+                <Text style={s.vitalValue}>{liveVitals.bloodOxygen ?? '--'}</Text>
                 <Text style={s.vitalLabel}>SpO₂ (%)</Text>
               </View>
             </View>
 
             <Text style={s.syncText}>
-              {lastSync ? `Last synced ${lastSync.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : 'Waiting for first reading…'}
+              {lastSync ? `Last synced ${lastSync.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : 'Waiting for first reading...'}
             </Text>
 
             <TouchableOpacity style={s.disconnectBtn} onPress={disconnect}>

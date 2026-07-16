@@ -14,7 +14,7 @@ export async function restoreSession() {
   return { token };
 }
 
-// Mothers aren't User accounts — they sign in with the National ID + phone
+// Mothers aren't User accounts - they sign in with the National ID + phone
 // their facility captured, verified against their own Mother record.
 export async function loginMother(nationalId, phone) {
   const res = await api.post('/mother-auth/login', { nationalId, phone });
@@ -39,7 +39,7 @@ export async function fetchReadings(motherId, limit = 24) {
   return res.data || [];
 }
 
-// GET /api/mother-portal/me — a mother's own record, scoped by her token.
+// GET /api/mother-portal/me - a mother's own record, scoped by her token.
 export async function getMotherMe() {
   const res = await api.get('/mother-portal/me');
   return res.data;
@@ -50,13 +50,13 @@ export async function fetchPrescriptions() {
   return res.data || [];
 }
 
-// Log-only for now (services/locationTracking.js) — no map view yet.
+// Log-only for now (services/locationTracking.js) - no map view yet.
 export async function postLocation(lat, lng, accuracy, emergency) {
   const res = await api.post('/mother-portal/location', { lat, lng, accuracy, emergency });
   return res.data;
 }
 
-// SOS button (DashboardScreen.callSOS) — in addition to the phone call, so
+// SOS button (DashboardScreen.callSOS) - in addition to the phone call, so
 // staff see it in the web notification bell even if the call goes unanswered.
 export async function triggerEmergency(lat, lng) {
   const res = await api.post('/mother-portal/emergency', lat != null ? { lat, lng } : {});
@@ -64,7 +64,7 @@ export async function triggerEmergency(lat, lng) {
 }
 
 // Reuses the same unauthenticated bridge endpoint the Arduino BLE device
-// posts vitals to (routes/health.js) — the wearable has no accelerometer,
+// posts vitals to (routes/health.js) - the wearable has no accelerometer,
 // so 'steps' will only ever come from here.
 export async function postSteps(motherId, steps) {
   const res = await api.post('/health', { motherId, steps, source: 'phone_accelerometer' });

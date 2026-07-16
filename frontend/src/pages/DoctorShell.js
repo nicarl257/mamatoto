@@ -49,7 +49,7 @@ export default function DoctorShell() {
 
   return (
     <div className="shell">
-      {/* ── Sidebar ── */}
+      {/* Sidebar */}
       <aside className="shell__sidebar">
         <div className="shell__brand">
           <div className="shell__brand-mark">
@@ -90,9 +90,9 @@ export default function DoctorShell() {
         </nav>
       </aside>
 
-      {/* ── Body ── */}
+      {/* Body */}
       <div className="shell__body">
-        {/* ── Header ── */}
+        {/* Header */}
         <header className="shell__header">
           <div className="shell__header-left">
             <span className="shell__facility">{clinician?.specialty || 'Clinician'}</span>
@@ -122,7 +122,7 @@ export default function DoctorShell() {
           </div>
         </header>
 
-        {/* ── Page content ── */}
+        {/* Page content */}
         <main className="shell__main">
           <Outlet context={{ clinician }} />
         </main>

@@ -1,6 +1,6 @@
 const mongoose = require('mongoose');
 
-// A mother-triggered SOS — distinct from the automatic vitals-threshold
+// A mother-triggered SOS - distinct from the automatic vitals-threshold
 // alerts (HealthReading.alerts / the global 'alert' socket event). This is
 // specifically "she pressed the emergency button," so it always surfaces in
 // the staff notification bell regardless of vitals.

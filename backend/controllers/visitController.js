@@ -9,7 +9,7 @@ exports.getVisitsForMother = async (req, res) => {
   } catch (err) { res.status(500).json({ message: err.message }); }
 };
 
-// POST /api/visits — start a new clinical visit for a mother. Labs,
+// POST /api/visits - start a new clinical visit for a mother. Labs,
 // prescriptions, and charges added later in this workflow attach to it.
 exports.createVisit = async (req, res) => {
   try {
@@ -30,7 +30,7 @@ exports.createVisit = async (req, res) => {
   } catch (err) { res.status(500).json({ message: err.message }); }
 };
 
-// PUT /api/visits/:id — save vitals/notes and/or close a visit. Used by the
+// PUT /api/visits/:id - save vitals/notes and/or close a visit. Used by the
 // Nurse Portal to enter vitals when starting a visit (mirrors
 // clinicianPortalController.updateMyVisit, minus the "assigned to me" gate
 // since staff/nurse visibility is facility-wide, not per-clinician).

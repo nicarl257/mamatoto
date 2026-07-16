@@ -1,7 +1,7 @@
 const jwt = require('jsonwebtoken');
 const LabScientist = require('../models/LabScientist');
 
-// Verifies a lab-scientist-portal JWT — lab scientists are not User accounts.
+// Verifies a lab-scientist-portal JWT - lab scientists are not User accounts.
 const protectLabScientist = async (req, res, next) => {
   const token = req.headers.authorization?.split(' ')[1];
   if (!token) return res.status(401).json({ message: 'Not authorized' });

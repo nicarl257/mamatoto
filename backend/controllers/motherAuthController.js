@@ -6,7 +6,7 @@ const generateToken = (id) =>
 
 const normalizePhone = (phone = '') => phone.replace(/[\s-]/g, '');
 
-// POST /api/mother-auth/login — mothers sign in with the National ID + phone
+// POST /api/mother-auth/login - mothers sign in with the National ID + phone
 // number their facility captured at registration, same pattern as the
 // clinician/lab-scientist rosters. No separate password or self-signup.
 exports.login = async (req, res) => {

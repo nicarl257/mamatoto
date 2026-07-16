@@ -2,7 +2,7 @@ import { io } from 'socket.io-client';
 import { SOCKET_ORIGIN } from './apiBaseUrl';
 
 // Created eagerly at module load (not inside a React effect). On mount,
-// child components' effects run before their parents' — AppShell's effect
+// child components' effects run before their parents' - AppShell's effect
 // (which calls onEmergency) used to run before App's effect (which used to
 // create the socket), so `socket` was still undefined and the listener
 // silently never attached. Having a stable socket instance from the moment
@@ -33,7 +33,7 @@ export const onAlert = (callback) => {
   socket.on('alert', callback);
 };
 
-// Mother-triggered SOS button — unscoped broadcast (see server.js), same as
+// Mother-triggered SOS button - unscoped broadcast (see server.js), same as
 // onAlert, so any connected staff member sees it regardless of assignment.
 export const onEmergency = (callback) => {
   socket.on('emergency', callback);
@@ -49,6 +49,20 @@ export const offAlert = (callback) => {
 
 export const offEmergency = (callback) => {
   socket.off('emergency', callback);
+};
+
+// Super_admins join a dedicated room so login-event broadcasts (see
+// server.js) only reach them, not every connected staff member.
+export const joinSuperAdminRoom = () => {
+  socket.emit('join_super_admin_room');
+};
+
+export const onLoginEvent = (callback) => {
+  socket.on('login_event', callback);
+};
+
+export const offLoginEvent = (callback) => {
+  socket.off('login_event', callback);
 };
 
 export const disconnectSocket = () => {

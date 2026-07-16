@@ -5,7 +5,7 @@ import { COUNTY_SUBCOUNTIES, KENYA_COUNTIES } from "../data/kenyaCounties";
 import { CLASSIFICATION_LABELS, CLASSIFICATION_CSS } from "../data/preeclampsia";
 import "./StaffDashboard.css";
 
-/* ─── helpers ─── */
+/* helpers */
 function getInitials(name = "") {
   return name.trim().split(/\s+/).map((p) => p[0]).join("").slice(0, 2).toUpperCase();
 }
@@ -22,7 +22,7 @@ function getStatus(reading) {
 const STATUS_LABELS = { unmonitored: "No Device Data", stable: "Stable", monitor: "Monitor", urgent: "Urgent" };
 const PAGE_SIZE = 5;
 
-/* ─── main registry component ─── */
+/* main registry component */
 export default function StaffDashboard() {
   const navigate = useNavigate();
   const outletCtx = useOutletContext();
@@ -65,7 +65,7 @@ export default function StaffDashboard() {
       const reading = readings[id];
       const status  = getStatus(reading);
       const lastTs  = reading?.createdAt || reading?.timestamp;
-      // Wearable has no BP sensor — lastPreeclampsiaClassification is kept up
+      // Wearable has no BP sensor - lastPreeclampsiaClassification is kept up
       // to date on the Mother record by backend/services/preeclampsia.js
       // every time a visit or lab result is saved, so the registry table can
       // show it here without an extra per-mother visit fetch.
@@ -295,7 +295,7 @@ export default function StaffDashboard() {
   );
 }
 
-/* ════════════════ AddMotherModal (unchanged) ════════════════ */
+/* AddMotherModal (unchanged) */
 
 const COUNTRY_CODES = [
   { code: "+254", label: "KE +254" },

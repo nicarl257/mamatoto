@@ -17,7 +17,7 @@ export default function ExploreScreen() {
   const [locationStatus, setLocationStatus] = useState(() => getTrackingStatus());
   const [stepStatus, setStepStatus] = useState(() => getStepTrackingStatus());
 
-  // Both services run in the background independent of this screen — poll
+  // Both services run in the background independent of this screen - poll
   // rather than push, so this just reflects whatever's actually happening.
   // stepStatus.stepsToday is the same live counter the Dashboard polls, so
   // the two screens never disagree.
@@ -34,13 +34,13 @@ export default function ExploreScreen() {
     : locationStatus.lastPingError
       ? `Last attempt failed: ${locationStatus.lastPingError}`
       : locationStatus.lastPingAt
-        ? `Active — last sent ${timeAgo(locationStatus.lastPingAt)}`
-        : 'Active — sending first location…';
+        ? `Active - last sent ${timeAgo(locationStatus.lastPingAt)}`
+        : 'Active - sending first location...';
 
   const stepLine = stepStatus.subscribeError
     ? `Sensor error: ${stepStatus.subscribeError}`
     : stepStatus.isCounting
-      ? `Counting — ${stepStatus.unflushedSteps} step${stepStatus.unflushedSteps === 1 ? '' : 's'} since last upload`
+      ? `Counting - ${stepStatus.unflushedSteps} step${stepStatus.unflushedSteps === 1 ? '' : 's'} since last upload`
       : 'Not running';
 
   return (
@@ -74,7 +74,7 @@ export default function ExploreScreen() {
         <Text style={[st.statusLine, locationStatus.lastPingError && st.statusLineError]}>{locationLine}</Text>
         <Text style={st.cardNote}>
           Your location is sent to your care team every 2 hours, or every
-          3 minutes if a vitals reading needs urgent attention — so you can
+          3 minutes if a vitals reading needs urgent attention - so you can
           be reached quickly in an emergency.
         </Text>
       </View>

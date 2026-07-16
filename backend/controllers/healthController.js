@@ -36,7 +36,7 @@ function generateAlerts(data) {
   return alerts;
 }
 
-// POST /api/health  — called by mobile bridge
+// POST /api/health - called by mobile bridge
 exports.ingestReading = async (req, res) => {
   try {
     const { motherId, heartRate, bloodOxygen, stressLevel, steps, sleepHours, bodyTemperature } = req.body;
@@ -94,7 +94,7 @@ exports.getReadings = async (req, res) => {
 
 // mobile/src/services/stepTracking.js flushes steps as small per-2-minute
 // deltas (e.g. "3"), so a single HealthReading's raw `steps` is meaningless
-// as a display value — sum today's deltas instead. Scoped to source:
+// as a display value - sum today's deltas instead. Scoped to source:
 // 'phone_accelerometer' since that's the only thing that ever writes steps.
 async function getTodayStepsTotal(motherId) {
   const startOfDay = new Date();
@@ -112,7 +112,7 @@ exports.getLatest = async (req, res) => {
     const reading = await HealthReading.findOne({ motherId: req.params.motherId }).sort({ timestamp: -1 });
     if (reading) {
       // Overridden with today's total here (not changed at the source) so
-      // the phone keeps sending raw deltas — stepTracking.js's own
+      // the phone keeps sending raw deltas - stepTracking.js's own
       // day-seeding logic sums the history endpoint's readings and would
       // double-count if those became cumulative too.
       reading.steps = await getTodayStepsTotal(req.params.motherId);
@@ -123,7 +123,7 @@ exports.getLatest = async (req, res) => {
   }
 };
 
-// POST /api/health/latest-batch  — { motherIds?: string[] }
+// POST /api/health/latest-batch - { motherIds?: string[] }
 // Returns { [motherId]: reading | undefined } for the latest reading per mother
 // in a single query, instead of making callers fetch one-by-one per mother.
 exports.getLatestBatch = async (req, res) => {
@@ -131,7 +131,7 @@ exports.getLatestBatch = async (req, res) => {
     const { motherIds } = req.body || {};
     const pipeline = [];
     if (Array.isArray(motherIds)) {
-      // $in: [] correctly matches nothing — an explicit empty selection
+      // $in: [] correctly matches nothing - an explicit empty selection
       // should return no readings, not fall through to "all mothers".
       const ids = motherIds
         .filter((id) => mongoose.Types.ObjectId.isValid(id))

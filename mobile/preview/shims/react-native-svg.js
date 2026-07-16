@@ -1,7 +1,7 @@
 // Browser-preview-only stand-in for react-native-svg. The real package
 // pulls in Fabric/TurboModule registration unconditionally even in its web
 // build, which react-native-web has no equivalent for. The shipped app
-// still uses the real react-native-svg on Android/iOS — this only affects
+// still uses the real react-native-svg on Android/iOS - this only affects
 // `npm run preview:web`. Add exports here as screens need more primitives.
 import React from 'react';
 

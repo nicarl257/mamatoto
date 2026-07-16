@@ -1,6 +1,6 @@
 const User = require('../models/User');
 
-// Nurses don't have their own collection — they're Users with role
+// Nurses don't have their own collection - they're Users with role
 // 'nurse'. This controller is the admin-facing view over that subset,
 // mirroring the Clinician/LabScientist admin-management pattern.
 

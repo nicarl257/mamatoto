@@ -5,7 +5,7 @@ const VISIT_STATUSES = ['open', 'invoiced', 'closed'];
 const PRESENTATIONS = ['Vertex', 'Breech', 'Transverse'];
 const PREECLAMPSIA_CLASSIFICATIONS = ['unknown', 'none', 'without_severe_features', 'with_severe_features'];
 
-// Vitals & fetal tracking — recorded at every ANC visit (BP, weight, fundal
+// Vitals & fetal tracking - recorded at every ANC visit (BP, weight, fundal
 // height, FHR, presentation) so they can be trended across the pregnancy.
 // urineOutput24h feeds the pre-eclampsia rule engine
 // (backend/services/preeclampsia.js) alongside labs and symptoms below.
@@ -18,7 +18,7 @@ const vitalsSchema = new mongoose.Schema({
   fundalHeight:   { type: Number }, // cm
   fetalHeartRate: { type: Number }, // bpm
   presentation:   { type: String, enum: PRESENTATIONS },
-  urineOutput24h: { type: Number }, // mL — oliguria check
+  urineOutput24h: { type: Number }, // mL - oliguria check
 }, { _id: false });
 
 // Preventive care given during this visit, logged for national-guideline compliance.

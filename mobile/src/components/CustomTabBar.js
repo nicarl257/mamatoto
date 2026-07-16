@@ -3,7 +3,7 @@ import { View, StyleSheet, TouchableOpacity } from 'react-native';
 import { Home, Compass, Heart, Bell, User } from 'lucide-react-native';
 import { colors } from '../theme';
 
-// Device has no BLE-specific icon in Lucide's set worth inventing one for —
+// Device has no BLE-specific icon in Lucide's set worth inventing one for -
 // reusing Heart per the reference design.
 const TAB_ITEMS = [
   { name: 'Home', Icon: Home },
@@ -65,7 +65,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     width: '92%',
     justifyContent: 'space-between',
-    // Opaque now, so elevation's shadow is safe again — it was only the
+    // Opaque now, so elevation's shadow is safe again - it was only the
     // translucent-white version that showed a hard edge artifact.
     shadowColor: '#000',
     shadowOpacity: 0.15,

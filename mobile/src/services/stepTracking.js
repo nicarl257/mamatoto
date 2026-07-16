@@ -1,6 +1,6 @@
 // Phone-accelerometer step counting. The wearable has no accelerometer, so
 // this is the only source of `steps` (routes/health.js, source:
-// 'phone_accelerometer') — started from inside locationTracking's
+// 'phone_accelerometer') - started from inside locationTracking's
 // foreground-service task so it keeps counting while the app is backgrounded.
 import { accelerometer, setUpdateIntervalForType, SensorTypes } from 'react-native-sensors';
 import { fetchReadings, postSteps } from './api';
@@ -13,12 +13,12 @@ const FLUSH_INTERVAL_MS = 2 * 60 * 1000;
 // to below LOW before the next step can register, so a small jostle that
 // only wobbles near a single cutoff (e.g. picking the phone up) can't
 // re-trigger on every tiny oscillation the way one shared threshold did.
-const STEP_THRESHOLD_HIGH = 13; // m/s² — rising past this starts a step
-const STEP_THRESHOLD_LOW = 9; // m/s² — must fall back below this to re-arm
+const STEP_THRESHOLD_HIGH = 13; // m/s² - rising past this starts a step
+const STEP_THRESHOLD_LOW = 9; // m/s² - must fall back below this to re-arm
 const MIN_STEP_INTERVAL_MS = 300;
 
 let stepsSinceFlush = 0;
-let stepsToday = 0; // server-confirmed total (seeded on start) + everything counted locally since — survives the flush cycle, only clears at midnight or app restart
+let stepsToday = 0; // server-confirmed total (seeded on start) + everything counted locally since - survives the flush cycle, only clears at midnight or app restart
 let todayKey = new Date().toDateString();
 let lastStepAt = 0;
 let wasAboveThreshold = false;
@@ -98,7 +98,7 @@ export function startStepCounting(motherId) {
   stepsToday = 0;
   todayKey = new Date().toDateString();
   seedStepsToday(motherId);
-  setUpdateIntervalForType(SensorTypes.accelerometer, 100); // 10Hz — plenty for walking cadence
+  setUpdateIntervalForType(SensorTypes.accelerometer, 100); // 10Hz - plenty for walking cadence
   subscription = accelerometer.subscribe(handleAccelerometerReading, (err) => {
     subscribeError = err.message;
     console.warn('[stepTracking] accelerometer error:', err.message);

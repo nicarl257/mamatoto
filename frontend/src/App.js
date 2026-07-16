@@ -92,7 +92,7 @@ function App() {
         {/* Staff routes */}
         <Route path="/login" element={<StaffLogin />} />
         <Route path="/signup" element={<StaffSignup />} />
-        {/* New AppShell layout — nested tabs */}
+        {/* New AppShell layout - nested tabs */}
         <Route
           path="/dashboard"
           element={
@@ -143,7 +143,7 @@ function App() {
           <Route path="settings"          element={<ComingSoon title="Settings" />} />
         </Route>
 
-        {/* Mother (patient) routes — sign-in lives on the shared /login page */}
+        {/* Mother (patient) routes - sign-in lives on the shared /login page */}
         <Route path="/mother/login" element={<Navigate to="/login" replace />} />
         <Route path="/mother/register" element={<MotherRegister />} />
         <Route
@@ -158,7 +158,7 @@ function App() {
           <Route path="portal" element={<MotherDashboard />} />
         </Route>
 
-        {/* Doctor (clinician) portal routes — sign-in lives on the shared /login page */}
+        {/* Doctor (clinician) portal routes - sign-in lives on the shared /login page */}
         <Route path="/doctor/login" element={<Navigate to="/login" replace />} />
         <Route
           path="/doctor"
@@ -173,7 +173,7 @@ function App() {
           <Route path="mothers/:id" element={<DoctorMotherView />} />
         </Route>
 
-        {/* Lab scientist portal routes — sign-in also lives on the shared /login page */}
+        {/* Lab scientist portal routes - sign-in also lives on the shared /login page */}
         <Route
           path="/lab"
           element={
@@ -186,7 +186,7 @@ function App() {
           <Route path="dashboard" element={<LabDashboard />} />
         </Route>
 
-        {/* Nurse portal routes — sign-in lives on the shared /login page (Staff or HW tab) */}
+        {/* Nurse portal routes - sign-in lives on the shared /login page (Staff or HW tab) */}
         <Route
           path="/nurse"
           element={

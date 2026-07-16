@@ -5,7 +5,7 @@ const LAB_VISIT_STATUSES = ['ordered', 'completed'];
 
 const labTestResultSchema = new mongoose.Schema({
   name:        { type: String, required: true },   // e.g. "Serum Creatinine"
-  result:      { type: String, default: '' },        // e.g. "0.8 mg/dL" or "Negative" — blank while still ordered
+  result:      { type: String, default: '' },        // e.g. "0.8 mg/dL" or "Negative" - blank while still ordered
   normalRange: { type: String },                     // e.g. "0.5-1.1 mg/dL"
   status:      { type: String, enum: LAB_TEST_STATUSES, default: 'pending' },
 }, { _id: false });

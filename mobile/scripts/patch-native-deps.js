@@ -1,5 +1,5 @@
 // react-native-sensors@7.3.6 ships android/build.gradle calling jcenter()
-// twice, a repository shut down for years — modern Gradle (this project is
+// twice, a repository shut down for years - modern Gradle (this project is
 // on 9.3.1) doesn't have the method at all, so any build fails immediately.
 // patch-package couldn't generate a patch for this on Windows (its temp-dir
 // npm install spawn fails here), so this idempotent postinstall script
@@ -9,7 +9,7 @@ const path = require('path');
 
 const target = path.join(__dirname, '..', 'node_modules', 'react-native-sensors', 'android', 'build.gradle');
 
-if (!fs.existsSync(target)) process.exit(0); // not installed (e.g. iOS-only CI) — nothing to patch
+if (!fs.existsSync(target)) process.exit(0); // not installed (e.g. iOS-only CI) - nothing to patch
 
 const original = fs.readFileSync(target, 'utf8');
 if (!original.includes('jcenter()')) process.exit(0); // already patched or upstream fixed it

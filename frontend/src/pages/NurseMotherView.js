@@ -28,7 +28,7 @@ function InfoRow({ label, value, mono }) {
   );
 }
 
-// Vitals-entry only — no lab orders or prescriptions (those stay with the
+// Vitals-entry only - no lab orders or prescriptions (those stay with the
 // Doctor Portal). Saved vitals show up automatically when the doctor opens
 // this same Visit document later, since preeclampsia.js recomputes from
 // whatever the latest visit holds regardless of who wrote it.
@@ -106,7 +106,7 @@ function NurseVisitModal({ visit, onClose, onSave, error, isSubmitting }) {
               {isOpen ? "Cancel" : "Close"}
             </button>
             {isOpen && (
-              // Nurses save vitals into the visit but don't close it — closing
+              // Nurses save vitals into the visit but don't close it - closing
               // is the doctor's clinical decision, made from the Doctor Portal
               // after reviewing what the nurse recorded here.
               <button type="button" className="md-modal__save" onClick={handleSave} disabled={busy}>

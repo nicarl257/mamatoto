@@ -192,7 +192,7 @@ export default function DoctorMotherView() {
 
   const age = mother.age || calcAge(mother.dateOfBirth);
   const status = getStatus(reading);
-  // visits is sorted newest-first by the API — the wearable has no BP sensor,
+  // visits is sorted newest-first by the API - the wearable has no BP sensor,
   // so pre-eclampsia is computed from the latest visit's clinician-entered
   // vitals/labs/symptoms (backend/services/preeclampsia.js), not reading.
   const latestVisit = visits[0];
@@ -375,7 +375,7 @@ export default function DoctorMotherView() {
                       <div key={p._id} className="md-lab-visit">
                         <div className="md-lab-visit__date">
                           {new Date(p.date).toLocaleDateString("en-KE", { day: "numeric", month: "short", year: "numeric" })}
-                          {(p.prescribedBy?.name || p.prescribedByClinician?.name) ? ` — ${p.prescribedBy?.name || p.prescribedByClinician?.name}` : ""}
+                          {(p.prescribedBy?.name || p.prescribedByClinician?.name) ? ` - ${p.prescribedBy?.name || p.prescribedByClinician?.name}` : ""}
                         </div>
                         {p.drugs.map((d, i) => (
                           <div key={i} className="md-lab-test-row">
@@ -421,7 +421,7 @@ export default function DoctorMotherView() {
                 </div>
 
                 <p className="md-lab-basis">
-                  Based on <strong>{CLASSIFICATION_LABELS[preeclampsia.classification]}</strong> — {labVisitTarget} visits recommended across the pregnancy.
+                  Based on <strong>{CLASSIFICATION_LABELS[preeclampsia.classification]}</strong> - {labVisitTarget} visits recommended across the pregnancy.
                 </p>
 
                 {(preeclampsia.severeFeatures.length > 0 || preeclampsia.diagnosticCriteria.length > 0) && (

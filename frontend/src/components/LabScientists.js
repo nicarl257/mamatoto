@@ -304,7 +304,7 @@ export default function LabScientists() {
   );
 }
 
-/* ════════════════ LabScientistFormModal (shared by register + edit) ════════════════ */
+/* LabScientistFormModal (shared by register + edit) */
 
 function LabScientistFormModal({ labScientist, onClose, error, isSubmitting, onSubmit }) {
   const initialPhone = stripCountryCode(labScientist?.phone);

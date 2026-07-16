@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Outlet, NavLink, useNavigate } from 'react-router-dom';
-import { getCurrentUser, updateFacility, getEmergencies, acknowledgeEmergency } from '../services/api';
-import { onEmergency, offEmergency } from '../services/socket';
+import { getCurrentUser, updateFacility, getEmergencies, acknowledgeEmergency, getLoginEvents, acknowledgeLoginEvent } from '../services/api';
+import { onEmergency, offEmergency, joinSuperAdminRoom, onLoginEvent, offLoginEvent } from '../services/socket';
 import { clearAllCache } from '../services/cache';
 import { KENYA_HOSPITALS, DEFAULT_FACILITY, HOSPITAL_LEVELS } from '../data/kenyaHospitals';
 import './AppShell.css';
@@ -122,6 +122,7 @@ export default function AppShell({ apiStatus, socketStatus }) {
   const [showFacilityModal, setShowFacilityModal] = useState(false);
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('mamatoto_sidebar_collapsed') === '1');
   const [emergencies, setEmergencies] = useState([]);
+  const [loginEvents, setLoginEvents] = useState([]);
   const [showNotifPanel, setShowNotifPanel] = useState(false);
   const notifRef = useRef(null);
   const now = useLiveClock();
@@ -162,6 +163,23 @@ export default function AppShell({ apiStatus, socketStatus }) {
     return () => offEmergency(handleIncoming);
   }, []);
 
+  // Login-event notifications are super_admin-only oversight info — only
+  // fetch/subscribe once we know the signed-in user actually is one.
+  useEffect(() => {
+    if (user?.role !== 'super_admin') return;
+
+    joinSuperAdminRoom();
+    getLoginEvents()
+      .then((r) => setLoginEvents(r.data || []))
+      .catch(() => {});
+
+    function handleIncoming(payload) {
+      setLoginEvents((prev) => [{ ...payload, acknowledged: false }, ...prev]);
+    }
+    onLoginEvent(handleIncoming);
+    return () => offLoginEvent(handleIncoming);
+  }, [user]);
+
   useEffect(() => {
     function handleClickOutside(e) {
       if (notifRef.current && !notifRef.current.contains(e.target)) setShowNotifPanel(false);
@@ -173,6 +191,11 @@ export default function AppShell({ apiStatus, socketStatus }) {
   async function handleAcknowledge(id) {
     setEmergencies((prev) => prev.filter((e) => e._id !== id));
     try { await acknowledgeEmergency(id); } catch { /* already removed from view; next fetch will reconcile */ }
+  }
+
+  async function handleAcknowledgeLogin(id) {
+    setLoginEvents((prev) => prev.filter((e) => e._id !== id));
+    try { await acknowledgeLoginEvent(id); } catch { /* already removed from view; next fetch will reconcile */ }
   }
 
   function handleWatchMother(emergency) {
@@ -197,7 +220,7 @@ export default function AppShell({ apiStatus, socketStatus }) {
 
   return (
     <div className="shell">
-      {/* ── Sidebar ── */}
+      {/* Sidebar */}
       <aside className={`shell__sidebar${collapsed ? ' is-collapsed' : ''}`}>
         <button
           type="button"
@@ -264,9 +287,9 @@ export default function AppShell({ apiStatus, socketStatus }) {
         </NavLink>
       </aside>
 
-      {/* ── Body ── */}
+      {/* Body */}
       <div className={`shell__body${collapsed ? ' is-collapsed' : ''}`}>
-        {/* ── Header ── */}
+        {/* Header */}
         <header className="shell__header">
           <div className="shell__header-left">
             {isSuperAdmin ? (
@@ -319,8 +342,10 @@ export default function AppShell({ apiStatus, socketStatus }) {
                 onClick={() => setShowNotifPanel((v) => !v)}
               >
                 <IconBell />
-                {emergencies.length > 0 && (
-                  <span className="shell__notif-badge">{emergencies.length > 9 ? '9+' : emergencies.length}</span>
+                {(emergencies.length + (isSuperAdmin ? loginEvents.length : 0)) > 0 && (
+                  <span className="shell__notif-badge">
+                    {(emergencies.length + (isSuperAdmin ? loginEvents.length : 0)) > 9 ? '9+' : emergencies.length + (isSuperAdmin ? loginEvents.length : 0)}
+                  </span>
                 )}
               </button>
 
@@ -345,6 +370,33 @@ export default function AppShell({ apiStatus, socketStatus }) {
                         </button>
                       </div>
                     ))
+                  )}
+
+                  {isSuperAdmin && (
+                    <>
+                      <p className="shell__notif-panel__title">Staff Logins</p>
+                      {loginEvents.length === 0 ? (
+                        <p className="shell__notif-panel__empty">No recent logins.</p>
+                      ) : (
+                        loginEvents.map((e) => (
+                          <div key={e._id} className="shell__notif-item">
+                            <div>
+                              <strong>{e.user?.name || 'Unknown user'}</strong>
+                              {' '}
+                              <span className="shell__role-badge">{e.user?.role?.replace(/_/g, ' ') || 'staff'}</span>
+                              <span className="shell__notif-item__time">{timeAgo(e.createdAt)}</span>
+                            </div>
+                            <button
+                              type="button"
+                              className="shell__notif-item__watch"
+                              onClick={() => handleAcknowledgeLogin(e._id)}
+                            >
+                              Dismiss
+                            </button>
+                          </div>
+                        ))
+                      )}
+                    </>
                   )}
                 </div>
               )}
@@ -374,7 +426,7 @@ export default function AppShell({ apiStatus, socketStatus }) {
           </div>
         </header>
 
-        {/* ── Page content ── */}
+        {/* Page content */}
         <main className="shell__main">
           <Outlet context={{ user, apiStatus, socketStatus }} />
         </main>
@@ -394,7 +446,7 @@ export default function AppShell({ apiStatus, socketStatus }) {
   );
 }
 
-/* ════════════════ FacilityModal ════════════════ */
+/* FacilityModal */
 
 function FacilityModal({ current, onClose, onSaved }) {
   const [query, setQuery]           = useState('');

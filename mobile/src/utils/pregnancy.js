@@ -30,7 +30,7 @@ const RISK_THRESHOLDS = {
   bodyTemperature: { low: 36.1, high: 37.8 },
 };
 
-// Simplified two-state badge for the summary card — the vitals grid below
+// Simplified two-state badge for the summary card - the vitals grid below
 // still shows per-vital detail via vitalState().
 export function getRiskStatus(reading) {
   if (!reading) return 'unknown';

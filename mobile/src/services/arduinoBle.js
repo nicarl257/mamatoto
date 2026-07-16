@@ -1,32 +1,29 @@
-// ─────────────────────────────────────────────────────────────────────────────
-// Arduino vitals device (MAX30102 — heart rate + SpO2) over Bluetooth Low Energy
-// ─────────────────────────────────────────────────────────────────────────────
+// Arduino vitals device (MAX30102 - heart rate + SpO2) over Bluetooth Low Energy
 // The firmware for this device is being built separately and its exact GATT
 // service/characteristic UUIDs and data frame format are NOT known yet. The
 // placeholders below are the ONLY things you need to update once the firmware
-// author shares those details — everything else (scanning, connecting,
+// author shares those details - everything else (scanning, connecting,
 // permissions, posting to the backend) is already wired up.
 //
 // To update once the firmware arrives:
 //   1. Set SERVICE_UUID / CHARACTERISTIC_UUID to the real values.
-//   2. Check parseVitalsFrame() below — it currently assumes the simplest
+//   2. Check parseVitalsFrame() below - it currently assumes the simplest
 //      common encoding (2 raw bytes: [heartRate, spo2]) with a JSON fallback.
 //      Adjust it to match whatever the firmware actually sends.
-// ─────────────────────────────────────────────────────────────────────────────
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PermissionsAndroid, Platform } from 'react-native';
 import { BleManager } from 'react-native-ble-plx';
 import api from './api';
 
-// ── TODO: replace with the real UUIDs once the Arduino firmware is ready ──────
+// TODO: replace with the real UUIDs once the Arduino firmware is ready
 const DEVICE_NAME_PREFIX = 'MamaToto'; // used to filter scan results until we have a service UUID
 const SERVICE_UUID = '0000ffe0-0000-1000-8000-00805f9b34fb';        // placeholder
 const CHARACTERISTIC_UUID = '0000ffe1-0000-1000-8000-00805f9b34fb'; // placeholder (notify)
 
 const SCAN_TIMEOUT_MS = 15_000;
 
-// ── Minimal base64 → byte array decoder (no extra dependency needed) ─────────
+// Minimal base64 → byte array decoder (no extra dependency needed)
 const B64_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 function base64ToBytes(b64) {
   const clean = b64.replace(/=+$/, '');
@@ -46,13 +43,13 @@ function base64ToBytes(b64) {
   return bytes;
 }
 
-// ── Frame parser — adjust once the real firmware format is confirmed ─────────
+// Frame parser - adjust once the real firmware format is confirmed
 function parseVitalsFrame(base64Value) {
   if (!base64Value) return null;
   const bytes = base64ToBytes(base64Value);
   if (bytes.length === 0) return null;
 
-  // Try JSON first, e.g. {"hr":72,"spo2":98} — common if the firmware uses
+  // Try JSON first, e.g. {"hr":72,"spo2":98} - common if the firmware uses
   // ArduinoJson to serialize before writing to the characteristic.
   try {
     const text = String.fromCharCode(...bytes);
@@ -64,10 +61,10 @@ function parseVitalsFrame(base64Value) {
     if (typeof parsed.bloodOxygen === 'number') vitals.bloodOxygen = parsed.bloodOxygen;
     if (Object.keys(vitals).length > 0) return vitals;
   } catch {
-    // Not JSON — fall through to raw byte parsing below.
+    // Not JSON - fall through to raw byte parsing below.
   }
 
-  // Fallback: assume the simplest raw encoding — byte[0] = heart rate (bpm),
+  // Fallback: assume the simplest raw encoding - byte[0] = heart rate (bpm),
   // byte[1] = SpO2 (%). Sanity-check ranges so garbage frames are dropped.
   const vitals = {};
   if (bytes[0] > 30 && bytes[0] < 220) vitals.heartRate = bytes[0];

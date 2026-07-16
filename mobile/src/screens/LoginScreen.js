@@ -8,7 +8,7 @@ import { loginMother } from '../services/api';
 import { getSavedCredentials, setSavedCredentials } from '../services/storage';
 import { colors } from '../theme';
 
-// Mirrors COUNTRY_CODES in frontend/src/components/StaffDashboard.js — a
+// Mirrors COUNTRY_CODES in frontend/src/components/StaffDashboard.js - a
 // mother's phoneNumber is stored server-side as countryCode + digits, so
 // login must build the same string or the exact-match check will fail.
 const COUNTRY_CODES = [
@@ -25,7 +25,7 @@ const COUNTRY_CODES = [
 ];
 
 // Matches the maxLength on frontend/src/pages/MotherRegister.js's phone
-// field and the digit count of this screen's own National ID placeholder —
+// field and the digit count of this screen's own National ID placeholder -
 // once a field hits its known length, there's nothing more to type.
 const NATIONAL_ID_LENGTH = 8;
 const PHONE_LENGTH = 9;
@@ -167,7 +167,7 @@ const s = StyleSheet.create({
     textTransform: 'uppercase', letterSpacing: 1.4, marginTop: 6,
   },
 
-  // Asymmetric card — deep scoop on the top-left, near-sharp top-right —
+  // Asymmetric card - deep scoop on the top-left, near-sharp top-right -
   // this is the ModyChat "torn card" shape, recolored to the web navy shell.
   card: {
     flex: 1,
@@ -186,7 +186,7 @@ const s = StyleSheet.create({
     borderWidth: 1, borderColor: '#dde6ed', borderRadius: 12,
     padding: 14, fontSize: 15, color: colors.navy, backgroundColor: '#f8fafc',
   },
-  // Field hit its known length — matches the "ready" teal used for vitals
+  // Field hit its known length - matches the "ready" teal used for vitals
   // in normal range (theme.vitalStateColors.normal) rather than a new hue.
   inputComplete: {
     borderColor: colors.primary, backgroundColor: colors.primaryLight,

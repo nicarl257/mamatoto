@@ -1,6 +1,6 @@
 const mongoose = require('mongoose');
 
-// Pre-eclampsia risk-factor checklist — captured at booking/first ANC visit,
+// Pre-eclampsia risk-factor checklist - captured at booking/first ANC visit,
 // before any device is issued. Feeds backend/services/preeclampsia.js.
 const riskFactorsSchema = new mongoose.Schema({
   familyHistoryPreeclampsia:   { type: Boolean, default: false },

@@ -208,7 +208,7 @@ export default function ClinicianDetails() {
   );
 }
 
-/* ════════════════ AssignMotherModal ════════════════ */
+/* AssignMotherModal */
 
 function AssignMotherModal({ mothers, assignedPhone, busyId, onClose, onAssign }) {
   const [query, setQuery] = useState("");

@@ -32,7 +32,7 @@ export function invalidateCache(prefix) {
   }
 }
 
-// Call on login/logout — this is an SPA, so switching accounts on a shared
+// Call on login/logout - this is an SPA, so switching accounts on a shared
 // workstation doesn't reload the page, and a stale cache would otherwise
 // leak the previous user's data for up to its TTL.
 export function clearAllCache() {

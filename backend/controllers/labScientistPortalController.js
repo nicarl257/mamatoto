@@ -12,7 +12,7 @@ exports.getPendingOrders = async (req, res) => {
   } catch (err) { res.status(500).json({ message: err.message }); }
 };
 
-// GET /api/lab-scientist-portal/orders/completed — recent history, for reference
+// GET /api/lab-scientist-portal/orders/completed - recent history, for reference
 exports.getCompletedOrders = async (req, res) => {
   try {
     const orders = await LabVisit.find({ status: 'completed' })
@@ -24,7 +24,7 @@ exports.getCompletedOrders = async (req, res) => {
   } catch (err) { res.status(500).json({ message: err.message }); }
 };
 
-// PUT /api/lab-scientist-portal/orders/:id — post results against a pending order
+// PUT /api/lab-scientist-portal/orders/:id - post results against a pending order
 exports.fulfillOrder = async (req, res) => {
   try {
     const { tests, notes } = req.body;

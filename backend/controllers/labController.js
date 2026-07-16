@@ -1,7 +1,7 @@
 const LabVisit = require('../models/LabVisit');
 const { reassessMother } = require('../services/preeclampsia');
 
-// GET /api/labs — all lab visits across mothers, for the Laboratory tab
+// GET /api/labs - all lab visits across mothers, for the Laboratory tab
 exports.getAllLabVisits = async (req, res) => {
   try {
     const visits = await LabVisit.find({})
@@ -23,7 +23,7 @@ exports.getLabVisits = async (req, res) => {
   } catch (err) { res.status(500).json({ message: err.message }); }
 };
 
-// POST /api/labs — log a completed lab visit with its test results
+// POST /api/labs - log a completed lab visit with its test results
 exports.createLabVisit = async (req, res) => {
   try {
     const { mother, visitDate, tests, notes } = req.body;
@@ -40,7 +40,7 @@ exports.createLabVisit = async (req, res) => {
   } catch (err) { res.status(500).json({ message: err.message }); }
 };
 
-// PUT /api/labs/:id — the lab posts results against a pending order (or amends a completed one)
+// PUT /api/labs/:id - the lab posts results against a pending order (or amends a completed one)
 exports.fulfillLabVisit = async (req, res) => {
   try {
     const { tests, notes } = req.body;

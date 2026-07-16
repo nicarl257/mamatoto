@@ -1,6 +1,6 @@
 const mongoose = require('mongoose');
 
-// Log-only for now (no map UI yet) — periodic phone GPS pings so the data
+// Log-only for now (no map UI yet) - periodic phone GPS pings so the data
 // exists once a staff-facing view is built. Posted every 2h normally, every
 // 3min while the mobile app considers the mother's vitals an emergency.
 const locationPingSchema = new mongoose.Schema({

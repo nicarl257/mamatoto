@@ -1,4 +1,4 @@
-// Display-side mirror of backend/services/preeclampsia.js — keep both in sync.
+// Display-side mirror of backend/services/preeclampsia.js - keep both in sync.
 // The backend computes and stores classification/severeFeatures/diagnosticCriteria
 // as stable codes on each Visit; this file only maps those codes to human text.
 

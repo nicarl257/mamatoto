@@ -11,7 +11,7 @@ function InfoRow({ label, value }) {
   return (
     <View style={st.infoRow}>
       <Text style={st.infoLabel}>{label}</Text>
-      <Text style={st.infoValue}>{value || '—'}</Text>
+      <Text style={st.infoValue}>{value || '--'}</Text>
     </View>
   );
 }

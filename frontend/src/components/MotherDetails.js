@@ -11,7 +11,7 @@ import "./MotherDetails.css";
 
 const VISIT_TYPES = ["ANC", "Emergency", "Postnatal", "General"];
 const BLOOD_GROUPS = ["A+","A-","B+","B-","AB+","AB-","O+","O-"];
-// Pre-eclampsia risk-factor checklist — mirrors backend/models/Mother.js riskFactorsSchema.
+// Pre-eclampsia risk-factor checklist - mirrors backend/models/Mother.js riskFactorsSchema.
 const RISK_FACTOR_FIELDS = [
   { key: "familyHistoryPreeclampsia",     label: "Family history of pre-eclampsia" },
   { key: "previousPreeclampsia",          label: "Previous pre-eclampsia" },
@@ -85,7 +85,7 @@ function stripCountryCode(phone) {
 
 const STATUS_LABELS  = { unmonitored: "No Device Data", stable: "Stable", monitor: "Monitor", urgent: "Urgent" };
 
-// Device-only alerts (heart rate, SpO2, temperature, stress) — pre-eclampsia
+// Device-only alerts (heart rate, SpO2, temperature, stress) - pre-eclampsia
 // signs from clinician-entered vitals are surfaced separately in the
 // Clinical Vitals card, not mixed in here.
 function buildAlerts(reading, mother) {
@@ -134,7 +134,7 @@ function generateClinicalNote(mother, reading, status, vitals) {
   );
 }
 
-/* ───────────────────────── Edit Modal ───────────────────────────── */
+/* Edit Modal */
 function EditMotherModal({ mother, onClose, onSaved }) {
   const ph = stripCountryCode(mother.phoneNumber);
   const nk = stripCountryCode(mother.nextOfKinPhone);
@@ -355,7 +355,7 @@ function EditMotherModal({ mother, onClose, onSaved }) {
   );
 }
 
-/* ───────────────────────── Add Lab Result Modal ───────────────────────────── */
+/* Add Lab Result Modal */
 function AddLabVisitModal({ motherId, onClose, onSaved }) {
   const [visitDate, setVisitDate] = useState(fmtDateInput(new Date()));
   const [tests, setTests] = useState([{ name: "", result: "", normalRange: "", status: "pending" }]);
@@ -477,7 +477,7 @@ function AddLabVisitModal({ motherId, onClose, onSaved }) {
           </button>
 
           <p className="md-lab-form-hint">
-            Normal range and status are suggested automatically from standard reference values for known tests — adjust them if needed.
+            Normal range and status are suggested automatically from standard reference values for known tests - adjust them if needed.
           </p>
 
           <label className="md-edit-field md-edit-field--full">
@@ -497,7 +497,7 @@ function AddLabVisitModal({ motherId, onClose, onSaved }) {
   );
 }
 
-/* ───────────────────────── Main page ───────────────────────────── */
+/* Main page */
 export default function MotherDetails() {
   const { id }   = useParams();
   const navigate = useNavigate();
@@ -594,10 +594,10 @@ export default function MotherDetails() {
   }
 
   const status = getStatus(reading);
-  // visits is sorted newest-first by the API — visits[0] is the latest visit's
+  // visits is sorted newest-first by the API - visits[0] is the latest visit's
   // clinician-entered vitals/labs/symptoms, which is what pre-eclampsia is
   // actually computed from (see backend/services/preeclampsia.js), not the
-  // wearable reading — the device has no BP sensor.
+  // wearable reading - the device has no BP sensor.
   const latestVisit = visits[0];
   const preeclampsia = latestVisit?.preeclampsia || emptyPreeclampsiaAssessment();
   const alerts = useMemo(() => buildAlerts(reading, mother), [reading, mother]);
@@ -650,7 +650,7 @@ export default function MotherDetails() {
   const age        = mother.age || calcAge(mother.dateOfBirth);
   const clinicalNote = generateClinicalNote(mother, reading, status, latestVisit?.vitals);
   const labVisitTarget = preeclampsia.classification !== "none" ? 11 : 8;
-  // Multiple lab results logged on the same day count as one visit — only a
+  // Multiple lab results logged on the same day count as one visit - only a
   // new calendar day moves the needle toward the recommended visit count.
   const completedVisits = new Set(
     labVisits.map((v) => new Date(v.visitDate).toISOString().slice(0, 10))
@@ -1072,7 +1072,7 @@ export default function MotherDetails() {
                   <div key={p._id || p.id} className="md-lab-visit">
                     <div className="md-lab-visit__date">
                       {new Date(p.date).toLocaleDateString("en-KE", { day: "numeric", month: "short", year: "numeric" })}
-                      {p.prescribedBy?.name ? ` — ${p.prescribedBy.name}` : ""}
+                      {p.prescribedBy?.name ? ` - ${p.prescribedBy.name}` : ""}
                     </div>
                     {p.drugs.map((d, i) => (
                       <div key={i} className="md-lab-test-row">
@@ -1120,7 +1120,7 @@ export default function MotherDetails() {
             </div>
 
             <p className="md-lab-basis">
-              Based on <strong>{CLASSIFICATION_LABELS[preeclampsia.classification]}</strong> — {labVisitTarget} visits recommended across the pregnancy.
+              Based on <strong>{CLASSIFICATION_LABELS[preeclampsia.classification]}</strong> - {labVisitTarget} visits recommended across the pregnancy.
             </p>
 
             <div className="md-lab-dots">
@@ -1174,7 +1174,7 @@ export default function MotherDetails() {
   );
 }
 
-/* ───────────────────────── Location Map Modal ───────────────────────────── */
+/* Location Map Modal */
 function LocationMapModal({ motherName, location, onClose }) {
   return (
     <div className="md-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
@@ -1208,7 +1208,7 @@ function LocationMapModal({ motherName, location, onClose }) {
   );
 }
 
-/* ───────────────────────── New Visit Modal ───────────────────────────── */
+/* New Visit Modal */
 function NewVisitModal({ onClose, error, isSubmitting, onSubmit, clinicians = [], currentClinicianPhone }) {
   const [type, setType] = useState("ANC");
   const [visitDate, setVisitDate] = useState(fmtDateInput(new Date()));
@@ -1264,7 +1264,7 @@ function NewVisitModal({ onClose, error, isSubmitting, onSubmit, clinicians = []
             <select value={doctorPhone} onChange={(e) => setDoctorPhone(e.target.value)}>
               <option value="">Not assigned yet</option>
               {deptDoctors.map((c) => (
-                <option key={c._id} value={c.phone}>{c.name} — {c.specialty}</option>
+                <option key={c._id} value={c.phone}>{c.name} - {c.specialty}</option>
               ))}
             </select>
           </label>

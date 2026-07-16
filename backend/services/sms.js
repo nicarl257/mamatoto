@@ -97,7 +97,7 @@ async function sendManualNotifySMS(mother) {
 async function sendVisitReminderSMS(mother, nextVisitDate) {
   if (!mother.phoneNumber) return { skipped: true };
   const dateStr = new Date(nextVisitDate).toLocaleDateString('en-KE', { day: 'numeric', month: 'long', year: 'numeric' });
-  const msg = `MamaToto Link: Reminder — your next antenatal visit is on ${dateStr}. Please plan to visit your facility.`;
+  const msg = `MamaToto Link: Reminder - your next antenatal visit is on ${dateStr}. Please plan to visit your facility.`;
   return sendSMS(mother.phoneNumber, msg);
 }
 
