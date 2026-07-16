@@ -2,6 +2,7 @@
 import { useNavigate, useOutletContext } from "react-router-dom";
 import { createMother, getCHWs, getLatestReadingsBatch, getMothers } from "../services/api";
 import { COUNTY_SUBCOUNTIES, KENYA_COUNTIES } from "../data/kenyaCounties";
+import { CLASSIFICATION_LABELS, CLASSIFICATION_CSS } from "../data/preeclampsia";
 import "./StaffDashboard.css";
 
 /* ─── helpers ─── */
@@ -19,7 +20,6 @@ function getStatus(reading) {
 }
 
 const STATUS_LABELS = { unmonitored: "No Device Data", stable: "Stable", monitor: "Monitor", urgent: "Urgent" };
-const RISK_MAP      = { unmonitored: "Unknown", stable: "Low", monitor: "Medium", urgent: "High" };
 const PAGE_SIZE = 5;
 
 /* ─── main registry component ─── */
@@ -65,6 +65,11 @@ export default function StaffDashboard() {
       const reading = readings[id];
       const status  = getStatus(reading);
       const lastTs  = reading?.createdAt || reading?.timestamp;
+      // Wearable has no BP sensor — lastPreeclampsiaClassification is kept up
+      // to date on the Mother record by backend/services/preeclampsia.js
+      // every time a visit or lab result is saved, so the registry table can
+      // show it here without an extra per-mother visit fetch.
+      const classification = m.lastPreeclampsiaClassification || "unknown";
       return {
         id,
         name:       m.name || "Unnamed",
@@ -73,7 +78,8 @@ export default function StaffDashboard() {
         week:       m.weekOfPregnancy,
         age:        m.age ?? "---",
         phone:      m.phoneNumber || "---",
-        risk:       RISK_MAP[status],
+        risk:       CLASSIFICATION_LABELS[classification],
+        riskCss:    CLASSIFICATION_CSS[classification],
         status,
         lastVisit:  lastTs ? new Date(lastTs).toISOString().split("T")[0] : "---",
       };
@@ -207,7 +213,7 @@ export default function StaffDashboard() {
                     <td>{row.age}</td>
                     <td>{row.phone}</td>
                     <td>
-                      <span className={"sd-risk sd-risk--" + row.risk.toLowerCase()}>{row.risk}</span>
+                      <span className={"sd-risk sd-risk--" + row.riskCss}>{row.risk}</span>
                     </td>
                     <td>{row.lastVisit}</td>
                     <td>
@@ -308,7 +314,7 @@ const BLOOD_GROUPS   = ["A+","A-","B+","B-","AB+","AB-","O+","O-"];
 const MARITAL_STATUSES = ["Single","Married","Divorced","Separated","Widowed"];
 const EDUCATION_LEVELS = ["None","Primary","Secondary","Tertiary","University"];
 
-function AddMotherModal({ onClose, error, isSubmitting, onSubmit }) {
+export function AddMotherModal({ onClose, error, isSubmitting, onSubmit }) {
   const [form, setForm] = useState({
     name:"", nationalId:"", dateOfBirth:"",
     maritalStatus:"", educationLevel:"",

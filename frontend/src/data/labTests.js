@@ -1,10 +1,12 @@
 export const LAB_TEST_CATALOG = [
   "Urine Protein (Dipstick)",
+  "Urine Protein (24h)",
   "Urine Protein/Creatinine Ratio",
   "Hemoglobin",
   "Platelet Count",
   "ALT",
   "AST",
+  "LDH",
   "Serum Creatinine",
   "Urea/BUN",
   "Serum Uric Acid",
@@ -25,11 +27,13 @@ export const LAB_STATUSES = ["normal", "abnormal", "elevated", "low", "pending"]
 // editable in the form rather than being locked once suggested.
 const LAB_REFERENCE_RANGES = {
   "Urine Protein (Dipstick)":        { type: "qualitative", range: "Negative" },
+  "Urine Protein (24h)":             { type: "numeric", low: 0,    high: 0.3,  range: "<0.3 g/24h" },
   "Urine Protein/Creatinine Ratio":  { type: "numeric", low: 0,    high: 0.3,  range: "<0.3 mg/mg" },
   "Hemoglobin":                      { type: "numeric", low: 11,   high: 16,   range: "11-16 g/dL" },
   "Platelet Count":                  { type: "numeric", low: 150,  high: 450,  range: "150-450 x10⁹/L" },
   "ALT":                             { type: "numeric", low: 7,    high: 56,   range: "7-56 U/L" },
   "AST":                             { type: "numeric", low: 10,   high: 40,   range: "10-40 U/L" },
+  "LDH":                             { type: "numeric", low: 140,  high: 280,  range: "140-280 U/L" },
   "Serum Creatinine":                { type: "numeric", low: 0.5,  high: 1.1,  range: "0.5-1.1 mg/dL" },
   "Urea/BUN":                        { type: "numeric", low: 7,    high: 20,   range: "7-20 mg/dL" },
   "Serum Uric Acid":                 { type: "numeric", low: 2.4,  high: 6.0,  range: "2.4-6.0 mg/dL" },

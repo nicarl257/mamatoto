@@ -40,6 +40,7 @@ exports.updateMother = async (req, res) => {
       'phoneNumber','nhifNumber',
       'county','subCounty','nextOfKinName','nextOfKinPhone','bloodType','allergies',
       'weekOfPregnancy','dueDate','assignedCHW','assignedClinician','deviceId','isActive',
+      'riskFactors',
     ];
     const update = {};
     allowed.forEach((key) => { if (req.body[key] !== undefined) update[key] = req.body[key]; });

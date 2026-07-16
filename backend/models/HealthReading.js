@@ -8,7 +8,7 @@ const healthReadingSchema = new mongoose.Schema({
   },
   timestamp: { type: Date, default: Date.now },
 
-  // Vitals from Oraimo Nova 2
+  // Vitals from the Arduino (MAX30102) BLE device
   heartRate: { type: Number },          // bpm
   bloodOxygen: { type: Number },        // SpO2 %
   stressLevel: { type: Number },        // 0–100
@@ -24,7 +24,7 @@ const healthReadingSchema = new mongoose.Schema({
   }],
 
   // Source tracking
-  source: { type: String, default: 'oraimo_bridge' }
+  source: { type: String, default: 'arduino_ble' }
 }, { timestamps: true });
 
 // Index for fast queries by mother + time

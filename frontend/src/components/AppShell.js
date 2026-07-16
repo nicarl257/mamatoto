@@ -136,9 +136,19 @@ export default function AppShell({ apiStatus, socketStatus }) {
 
   useEffect(() => {
     getCurrentUser()
-      .then((r) => setUser(r.data?.user || null))
+      .then((r) => {
+        const u = r.data?.user || null;
+        setUser(u);
+        // Nurses get their own portal now, even if they signed in with an
+        // old email/password session already sitting in localStorage.
+        if (u?.role === 'nurse') {
+          localStorage.setItem('mamatoto_nurse_token', localStorage.getItem('mamatoto_link_token'));
+          localStorage.removeItem('mamatoto_link_token');
+          navigate('/nurse/dashboard', { replace: true });
+        }
+      })
       .catch(() => {});
-  }, []);
+  }, [navigate]);
 
   useEffect(() => {
     getEmergencies()

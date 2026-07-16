@@ -9,11 +9,9 @@ import {
   getMyVisits,
   getMyPrescriptions,
 } from "../services/api_mother";
-import { useOraimoWatch } from "../services/bluetooth";
+import { CLASSIFICATION_LABELS, emptyPreeclampsiaAssessment } from "../data/preeclampsia";
 import "../components/StaffDashboard.css";
 import "../components/MotherDetails.css";
-
-const RISK_MAP = { unmonitored: "Unknown", stable: "Low", monitor: "Medium", urgent: "High" };
 
 function getStatus(reading) {
   if (!reading) return "unmonitored";
@@ -50,8 +48,6 @@ export default function MotherDashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [viewingVisit, setViewingVisit] = useState(null);
-
-  const watch = useOraimoWatch(mother?._id);
 
   useEffect(() => {
     let mounted = true;
@@ -112,7 +108,12 @@ export default function MotherDashboard() {
 
   const age = mother.age || calcAge(mother.dateOfBirth);
   const status = getStatus(reading);
-  const labVisitTarget = (status === "monitor" || status === "urgent") ? 11 : 8;
+  // visits is sorted newest-first by the API — the wearable has no BP sensor,
+  // so pre-eclampsia is computed from the latest visit's clinician-entered
+  // vitals/labs/symptoms (backend/services/preeclampsia.js), not reading.
+  const latestVisit = visits[0];
+  const preeclampsia = latestVisit?.preeclampsia || emptyPreeclampsiaAssessment();
+  const labVisitTarget = preeclampsia.classification !== "none" ? 11 : 8;
   const completedVisits = new Set(
     labVisits.map((v) => new Date(v.visitDate).toISOString().slice(0, 10))
   ).size;
@@ -120,13 +121,13 @@ export default function MotherDashboard() {
   const vitals = [
     {
       label: "Heart Rate",
-      value: (watch.liveVitals?.heartRate ?? reading?.heartRate) ? (watch.liveVitals?.heartRate ?? reading.heartRate) + " bpm" : "---",
+      value: reading?.heartRate ? reading.heartRate + " bpm" : "---",
       accent: "coral",
       state: reading?.heartRate > 100 ? "High" : reading?.heartRate ? "Normal" : null,
     },
     {
       label: "Blood Oxygen",
-      value: (watch.liveVitals?.bloodOxygen ?? reading?.bloodOxygen) ? (watch.liveVitals?.bloodOxygen ?? reading.bloodOxygen) + " %" : "---",
+      value: reading?.bloodOxygen ? reading.bloodOxygen + " %" : "---",
       accent: "sky",
       state: reading?.bloodOxygen < 95 ? "Low" : reading?.bloodOxygen ? "Normal" : null,
     },
@@ -170,18 +171,7 @@ export default function MotherDashboard() {
             </p>
           )}
         </div>
-        <div className="md-header-actions">
-          {watch.status === "connected" ? (
-            <button className="md-notify-btn" onClick={watch.disconnect}>Disconnect Watch</button>
-          ) : (
-            <button className="md-notify-btn" onClick={watch.connect} disabled={watch.status === "connecting"}>
-              {watch.status === "connecting" ? "Connecting…" : "Connect Watch"}
-            </button>
-          )}
-        </div>
       </div>
-
-      {watch.error && <p className="md-modal__error" style={{ margin: "0 0 16px" }}>{watch.error}</p>}
 
       <div className="md-vitals">
         {vitals.map((v) => (
@@ -324,7 +314,7 @@ export default function MotherDashboard() {
             </div>
 
             <p className="md-lab-basis">
-              Based on <strong>{RISK_MAP[status]} preeclampsia risk</strong> — {labVisitTarget} visits recommended across the pregnancy.
+              Based on <strong>{CLASSIFICATION_LABELS[preeclampsia.classification]}</strong> — {labVisitTarget} visits recommended across the pregnancy.
             </p>
 
             <div className="md-lab-dots">

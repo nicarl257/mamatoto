@@ -6,10 +6,32 @@ import {
 } from "recharts";
 import { getMother, getLatestReading, getReadings, getLabVisits, createLabVisit, getVisits, createVisit, getPrescriptions, createPrescription, getClinicians, notifyMother, updateMother, getMotherLocation } from "../services/api";
 import { LAB_TEST_CATALOG, LAB_STATUSES, evaluateLabResult } from "../data/labTests";
+import { SEVERE_FEATURE_LABELS, DIAGNOSTIC_CRITERIA_LABELS, CLASSIFICATION_LABELS, CLASSIFICATION_CSS, emptyPreeclampsiaAssessment } from "../data/preeclampsia";
 import "./MotherDetails.css";
 
 const VISIT_TYPES = ["ANC", "Emergency", "Postnatal", "General"];
 const BLOOD_GROUPS = ["A+","A-","B+","B-","AB+","AB-","O+","O-"];
+// Pre-eclampsia risk-factor checklist — mirrors backend/models/Mother.js riskFactorsSchema.
+const RISK_FACTOR_FIELDS = [
+  { key: "familyHistoryPreeclampsia",     label: "Family history of pre-eclampsia" },
+  { key: "previousPreeclampsia",          label: "Previous pre-eclampsia" },
+  { key: "nulliparity",                   label: "Nulliparity (first pregnancy)" },
+  { key: "changeOfPartner",               label: "Change of partner since last pregnancy" },
+  { key: "diabetes",                      label: "Diabetes mellitus" },
+  { key: "chronicHypertension",           label: "Chronic hypertension" },
+  { key: "chronicKidneyDisease",          label: "Chronic kidney disease" },
+  { key: "collagenVascularDisease",       label: "Collagen vascular disease" },
+  { key: "antiphospholipidSyndrome",      label: "Antiphospholipid syndrome" },
+  { key: "periodontalDisease",            label: "Periodontal disease" },
+  { key: "vitaminDDeficiency",            label: "Vitamin D deficiency" },
+  { key: "inheritedThrombophilia",        label: "Inherited thrombophilia" },
+  { key: "interPregnancyIntervalOver10y", label: "Inter-pregnancy interval >10 years" },
+  { key: "chromosomalAbnormality",        label: "Chromosomal abnormality (this pregnancy)" },
+  { key: "hydatidiformMole",              label: "Hydatidiform mole (this pregnancy)" },
+  { key: "multiplePregnancy",             label: "Multiple pregnancy" },
+  { key: "artConception",                 label: "Conceived via ART (IVF/oocyte donation/donor insemination)" },
+];
+
 const MARITAL_STATUSES = ["Single","Married","Divorced","Separated","Widowed"];
 const EDUCATION_LEVELS = ["None","Primary","Secondary","Tertiary","University"];
 const COUNTRY_CODES = ["+254","+255","+256","+250","+251","+252","+253","+211","+20","+27","+1","+44"];
@@ -62,18 +84,16 @@ function stripCountryCode(phone) {
 }
 
 const STATUS_LABELS  = { unmonitored: "No Device Data", stable: "Stable", monitor: "Monitor", urgent: "Urgent" };
-const RISK_MAP       = { unmonitored: "Unknown", stable: "Low", monitor: "Medium", urgent: "High" };
-const RISK_CSS       = { unmonitored: "unknown", stable: "low", monitor: "medium", urgent: "high" };
 
+// Device-only alerts (heart rate, SpO2, temperature, stress) — pre-eclampsia
+// signs from clinician-entered vitals are surfaced separately in the
+// Clinical Vitals card, not mixed in here.
 function buildAlerts(reading, mother) {
   const alerts = [];
   if (!reading) {
     alerts.push({ tone: "unmonitored", title: "No device connected", detail: "No health data has been recorded yet." });
     return alerts;
   }
-  const [sys, dia] = String(reading.bloodPressure || "").split("/").map(Number);
-  if (sys >= 140 || dia >= 90)
-    alerts.push({ tone: "urgent", title: "Elevated blood pressure", detail: sys + "/" + dia + " mmHg exceeds pregnancy-safe threshold." });
   if (reading.bloodOxygen && reading.bloodOxygen < 95)
     alerts.push({ tone: "urgent", title: "Low oxygen saturation", detail: reading.bloodOxygen + "% SpO2 needs immediate confirmation." });
   if (reading.bodyTemperature && reading.bodyTemperature >= 38)
@@ -92,14 +112,14 @@ function buildAlerts(reading, mother) {
   return alerts;
 }
 
-function generateClinicalNote(mother, reading, status) {
+function generateClinicalNote(mother, reading, status, vitals) {
   if (!mother) return "";
   const week  = mother.weekOfPregnancy;
   const tri   = week ? getTrimester(week).label : "unknown trimester";
   const age   = mother.age || calcAge(mother.dateOfBirth) || "unknown";
   const hr    = reading?.heartRate  || "---";
   const spo2  = reading?.bloodOxygen || "---";
-  const bp    = reading?.bloodPressure || "---/---";
+  const bp    = vitals?.systolicBP ? `${vitals.systolicBP}/${vitals.diastolicBP || "--"}` : "---/---";
   const daysLeft = getDaysUntilDue(mother.dueDate);
   return (
     "Patient " + mother.name + " is " + (week ? "at " + week + " weeks gestation" : "at unknown gestation") +
@@ -137,6 +157,11 @@ function EditMotherModal({ mother, onClose, onSaved }) {
     weekOfPregnancy:       mother.weekOfPregnancy ? String(mother.weekOfPregnancy) : "",
     dueDate:               fmtDateInput(mother.dueDate),
     deviceId:              mother.deviceId || "",
+    prePregnancyBMI:       mother.riskFactors?.prePregnancyBMI ? String(mother.riskFactors.prePregnancyBMI) : "",
+    riskFactors: RISK_FACTOR_FIELDS.reduce((acc, f) => {
+      acc[f.key] = !!mother.riskFactors?.[f.key];
+      return acc;
+    }, {}),
   });
   const [saving, setSaving] = useState(false);
   const [err,    setErr]    = useState("");
@@ -147,6 +172,10 @@ function EditMotherModal({ mother, onClose, onSaved }) {
       if (field === "county") next.subCounty = "";
       return next;
     });
+  }
+
+  function updateRiskFactor(key, value) {
+    setForm((prev) => ({ ...prev, riskFactors: { ...prev.riskFactors, [key]: value } }));
   }
 
   async function handleSave(e) {
@@ -170,6 +199,10 @@ function EditMotherModal({ mother, onClose, onSaved }) {
         weekOfPregnancy:form.weekOfPregnancy ? Number(form.weekOfPregnancy) : undefined,
         dueDate:        form.dueDate || undefined,
         deviceId:       form.deviceId.trim() || undefined,
+        riskFactors: {
+          ...form.riskFactors,
+          prePregnancyBMI: form.prePregnancyBMI ? Number(form.prePregnancyBMI) : undefined,
+        },
       };
       console.log('[handleSave] form:', JSON.stringify(form));
       console.log('[handleSave] payload:', JSON.stringify(payload));
@@ -290,6 +323,24 @@ function EditMotherModal({ mother, onClose, onSaved }) {
               <span>Device ID</span>
               <input value={form.deviceId} onChange={(e) => update("deviceId", e.target.value)} placeholder="e.g. MTL-NS-3" />
             </label>
+            <label className="md-edit-field">
+              <span>Pre-pregnancy BMI</span>
+              <input type="number" step="0.1" min="10" max="70" value={form.prePregnancyBMI} onChange={(e) => update("prePregnancyBMI", e.target.value)} placeholder="e.g. 24.5" />
+            </label>
+          </div>
+
+          <p className="md-modal__section">Pre-eclampsia Risk Factors</p>
+          <div className="md-risk-factor-grid">
+            {RISK_FACTOR_FIELDS.map((f) => (
+              <label key={f.key} className="md-checkbox-row">
+                <input
+                  type="checkbox"
+                  checked={!!form.riskFactors[f.key]}
+                  onChange={(e) => updateRiskFactor(f.key, e.target.checked)}
+                />
+                <span>{f.label}</span>
+              </label>
+            ))}
           </div>
 
           <div className="md-modal__actions">
@@ -543,6 +594,12 @@ export default function MotherDetails() {
   }
 
   const status = getStatus(reading);
+  // visits is sorted newest-first by the API — visits[0] is the latest visit's
+  // clinician-entered vitals/labs/symptoms, which is what pre-eclampsia is
+  // actually computed from (see backend/services/preeclampsia.js), not the
+  // wearable reading — the device has no BP sensor.
+  const latestVisit = visits[0];
+  const preeclampsia = latestVisit?.preeclampsia || emptyPreeclampsiaAssessment();
   const alerts = useMemo(() => buildAlerts(reading, mother), [reading, mother]);
 
   const chartData = useMemo(() =>
@@ -591,8 +648,8 @@ export default function MotherDetails() {
   const tri        = mother.weekOfPregnancy ? getTrimester(mother.weekOfPregnancy) : null;
   const daysLeft   = getDaysUntilDue(mother.dueDate);
   const age        = mother.age || calcAge(mother.dateOfBirth);
-  const clinicalNote = generateClinicalNote(mother, reading, status);
-  const labVisitTarget = (status === "monitor" || status === "urgent") ? 11 : 8;
+  const clinicalNote = generateClinicalNote(mother, reading, status, latestVisit?.vitals);
+  const labVisitTarget = preeclampsia.classification !== "none" ? 11 : 8;
   // Multiple lab results logged on the same day count as one visit — only a
   // new calendar day moves the needle toward the recommended visit count.
   const completedVisits = new Set(
@@ -703,7 +760,7 @@ export default function MotherDetails() {
           <div className="md-profile-title">
             <h1>{mother.name}</h1>
             <span className={"md-status-badge md-status-badge--" + status}>{STATUS_LABELS[status]}</span>
-            <span className={"md-risk-badge md-risk-badge--" + RISK_CSS[status]}>{RISK_MAP[status]} Risk</span>
+            <span className={"md-risk-badge md-risk-badge--" + CLASSIFICATION_CSS[preeclampsia.classification]}>{CLASSIFICATION_LABELS[preeclampsia.classification]}</span>
           </div>
           <p className="md-profile-sub">
             {mother.weekOfPregnancy ? "Week " + mother.weekOfPregnancy : null}
@@ -848,6 +905,43 @@ export default function MotherDetails() {
               </>
             ) : (
               <p className="md-lab-empty">No location data yet. The mobile app hasn't sent a GPS ping.</p>
+            )}
+          </div>
+
+          <div className="md-card">
+            <div className="md-card__head">
+              <h2 className="md-card__title">Clinical Vitals (Latest Visit)</h2>
+              <span className={"md-risk-badge md-risk-badge--" + CLASSIFICATION_CSS[preeclampsia.classification]}>
+                {CLASSIFICATION_LABELS[preeclampsia.classification]}
+              </span>
+            </div>
+            {latestVisit ? (
+              <>
+                <div className="md-info-grid">
+                  <InfoRow label="Blood Pressure" value={latestVisit.vitals?.systolicBP ? `${latestVisit.vitals.systolicBP}/${latestVisit.vitals.diastolicBP || "--"} mmHg` : "---"} />
+                  <InfoRow label="Weight" value={latestVisit.vitals?.weight ? `${latestVisit.vitals.weight} kg` : "---"} />
+                  <InfoRow label="Fundal Height" value={latestVisit.vitals?.fundalHeight ? `${latestVisit.vitals.fundalHeight} cm` : "---"} />
+                  <InfoRow label="Fetal Heart Rate" value={latestVisit.vitals?.fetalHeartRate ? `${latestVisit.vitals.fetalHeartRate} bpm` : "---"} />
+                  <InfoRow label="Urine Output" value={latestVisit.vitals?.urineOutput24h ? `${latestVisit.vitals.urineOutput24h} mL/24h` : "---"} />
+                  <InfoRow label="Recorded" value={latestVisit.visitDate ? new Date(latestVisit.visitDate).toLocaleDateString("en-KE", { day: "numeric", month: "long", year: "numeric" }) : "---"} />
+                </div>
+                {(preeclampsia.severeFeatures.length > 0 || preeclampsia.diagnosticCriteria.length > 0) && (
+                  <ul className="md-preeclampsia-flags">
+                    {preeclampsia.severeFeatures.map((code) => (
+                      <li key={code} className="md-preeclampsia-flags__item md-preeclampsia-flags__item--severe">
+                        {SEVERE_FEATURE_LABELS[code] || code}
+                      </li>
+                    ))}
+                    {preeclampsia.diagnosticCriteria.map((code) => (
+                      <li key={code} className="md-preeclampsia-flags__item">
+                        {DIAGNOSTIC_CRITERIA_LABELS[code] || code}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
+            ) : (
+              <p className="md-lab-empty">No ANC visit recorded yet.</p>
             )}
           </div>
 
@@ -1026,7 +1120,7 @@ export default function MotherDetails() {
             </div>
 
             <p className="md-lab-basis">
-              Based on <strong>{RISK_MAP[status]} preeclampsia risk</strong> — {labVisitTarget} visits recommended across the pregnancy.
+              Based on <strong>{CLASSIFICATION_LABELS[preeclampsia.classification]}</strong> — {labVisitTarget} visits recommended across the pregnancy.
             </p>
 
             <div className="md-lab-dots">

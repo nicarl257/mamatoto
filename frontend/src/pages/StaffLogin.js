@@ -71,11 +71,18 @@ export default function StaffLogin() {
     try {
       if (mode === "staff") {
         const response = await login(email.trim(), password);
-        const token = response?.data?.token;
+        const { token, user } = response?.data || {};
         if (!token) throw new Error("Sign-in succeeded but no session token was returned.");
-        localStorage.setItem("mamatoto_link_token", token);
         clearAllCache();
-        navigate("/dashboard");
+        if (user?.role === "nurse") {
+          // Same credential, different portal — nurses no longer land in the
+          // general Staff Dashboard, regardless of which tab they signed in from.
+          localStorage.setItem("mamatoto_nurse_token", token);
+          navigate("/nurse/dashboard");
+        } else {
+          localStorage.setItem("mamatoto_link_token", token);
+          navigate("/dashboard");
+        }
       } else if (mode === "healthworker") {
         const digits = phone.trim().replace(/^0/, "");
         const response = await loginHealthWorker(nationalId.trim(), countryCode + digits);
@@ -84,6 +91,9 @@ export default function StaffLogin() {
         if (workerType === "labScientist") {
           localStorage.setItem("mamatoto_labscientist_token", token);
           navigate("/lab/dashboard");
+        } else if (workerType === "nurse") {
+          localStorage.setItem("mamatoto_nurse_token", token);
+          navigate("/nurse/dashboard");
         } else {
           localStorage.setItem("mamatoto_clinician_token", token);
           navigate("/doctor/dashboard");

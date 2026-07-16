@@ -1,4 +1,5 @@
 const LabVisit = require('../models/LabVisit');
+const { reassessMother } = require('../services/preeclampsia');
 
 // GET /api/lab-scientist-portal/orders/pending
 exports.getPendingOrders = async (req, res) => {
@@ -38,6 +39,8 @@ exports.fulfillOrder = async (req, res) => {
     order.status = 'completed';
     order.recordedByLabScientist = req.labScientist._id;
     await order.save();
+
+    await reassessMother(order.mother, { io: req.app.get('io'), visitId: order.visit });
     res.json(order);
   } catch (err) { res.status(500).json({ message: err.message }); }
 };

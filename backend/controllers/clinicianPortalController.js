@@ -3,6 +3,7 @@ const HealthReading = require('../models/HealthReading');
 const LabVisit = require('../models/LabVisit');
 const Visit = require('../models/Visit');
 const Prescription = require('../models/Prescription');
+const { reassessMother } = require('../services/preeclampsia');
 
 // Throws a 404/403 error if the mother doesn't exist or isn't this clinician's patient.
 async function assertAssigned(clinician, motherId) {
@@ -118,13 +119,17 @@ exports.updateMyVisit = async (req, res) => {
     if (req.body.notes !== undefined) visit.notes = req.body.notes;
     if (req.body.vitals) visit.vitals = { ...visit.vitals?.toObject?.(), ...req.body.vitals };
     if (req.body.preventiveCare) visit.preventiveCare = { ...visit.preventiveCare?.toObject?.(), ...req.body.preventiveCare };
+    if (req.body.symptoms) visit.symptoms = { ...visit.symptoms?.toObject?.(), ...req.body.symptoms };
+    if (req.body.fetalAssessment) visit.fetalAssessment = { ...visit.fetalAssessment?.toObject?.(), ...req.body.fetalAssessment };
     if (req.body.nextVisitDate !== undefined) visit.nextVisitDate = req.body.nextVisitDate || null;
     if (req.body.close) {
       visit.status = 'closed';
       visit.closedAt = new Date();
     }
     await visit.save();
-    res.json(visit);
+
+    const reassessed = await reassessMother(req.params.id, { io: req.app.get('io'), visitId: visit._id });
+    res.json(reassessed?.visit || visit);
   } catch (err) { res.status(err.status || 500).json({ message: err.message }); }
 };
 

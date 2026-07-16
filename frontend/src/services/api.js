@@ -7,6 +7,7 @@ const api = axios.create({ baseURL: API_BASE_URL });
 api.interceptors.request.use((config) => {
   const token =
     localStorage.getItem('mamatoto_link_token') ||
+    localStorage.getItem('mamatoto_nurse_token') ||
     localStorage.getItem('mamatoto_mother_token');
   if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
@@ -45,6 +46,7 @@ export const notifyMother = (id) => api.post(`/mothers/${id}/notify`);
 export const getMotherLocation = (id) => api.get(`/mothers/${id}/location`);
 export const getVisits = (motherId) => api.get(`/visits/${motherId}`);
 export const createVisit = (data) => api.post('/visits', data);
+export const updateVisit = (id, data) => api.put(`/visits/${id}`, data);
 export const getPrescriptions = (motherId) => api.get(`/prescriptions/${motherId}`);
 export const createPrescription = (data) => api.post('/prescriptions', data);
 export const getClinicians = () => cachedGet('clinicians', LIST_TTL, () => api.get('/clinicians'));

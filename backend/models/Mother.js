@@ -1,5 +1,28 @@
 const mongoose = require('mongoose');
 
+// Pre-eclampsia risk-factor checklist — captured at booking/first ANC visit,
+// before any device is issued. Feeds backend/services/preeclampsia.js.
+const riskFactorsSchema = new mongoose.Schema({
+  familyHistoryPreeclampsia:   { type: Boolean, default: false },
+  previousPreeclampsia:        { type: Boolean, default: false },
+  nulliparity:                 { type: Boolean, default: false },
+  changeOfPartner:              { type: Boolean, default: false },
+  diabetes:                    { type: Boolean, default: false },
+  chronicHypertension:         { type: Boolean, default: false },
+  chronicKidneyDisease:        { type: Boolean, default: false },
+  collagenVascularDisease:     { type: Boolean, default: false },
+  antiphospholipidSyndrome:    { type: Boolean, default: false },
+  periodontalDisease:          { type: Boolean, default: false },
+  vitaminDDeficiency:          { type: Boolean, default: false },
+  inheritedThrombophilia:      { type: Boolean, default: false },
+  interPregnancyIntervalOver10y: { type: Boolean, default: false },
+  chromosomalAbnormality:      { type: Boolean, default: false },
+  hydatidiformMole:            { type: Boolean, default: false },
+  multiplePregnancy:           { type: Boolean, default: false },
+  artConception:               { type: Boolean, default: false }, // IVF / oocyte donation / donor insemination
+  prePregnancyBMI:             { type: Number },
+}, { _id: false });
+
 const motherSchema = new mongoose.Schema({
   name:           { type: String, required: true },
   nationalId:     { type: String },
@@ -24,6 +47,9 @@ const motherSchema = new mongoose.Schema({
   deviceId:       { type: String },
   isActive:       { type: Boolean, default: true },
   lastAlertNotifiedAt: { type: Date },
+  riskFactors:    { type: riskFactorsSchema, default: () => ({}) },
+  lastPreeclampsiaClassification: { type: String },
+  lastPreeclampsiaAlertAt:        { type: Date },
 }, { timestamps: true, strict: false });
 
 module.exports = mongoose.model('Mother', motherSchema);

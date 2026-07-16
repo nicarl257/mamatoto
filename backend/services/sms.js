@@ -53,6 +53,27 @@ async function sendAlertSMS(mother, reading) {
   return Promise.allSettled(results);
 }
 
+async function sendPreeclampsiaAlertSMS(mother, featureSummary) {
+  const results = [];
+
+  if (mother.assignedCHW?.phone) {
+    const msg =
+      `ALERT - MamaToto Link: ${mother.name} shows signs of severe pre-eclampsia.\n` +
+      `${featureSummary || 'Severe features detected.'}\n` +
+      `Please respond immediately.`;
+    results.push(sendSMS(mother.assignedCHW.phone, msg));
+  }
+
+  if (mother.nextOfKinPhone) {
+    const msg =
+      `MamaToto Link: ${mother.name}'s health needs urgent attention. ` +
+      `Her care team has been notified and is responding.`;
+    results.push(sendSMS(mother.nextOfKinPhone, msg));
+  }
+
+  return Promise.allSettled(results);
+}
+
 async function sendManualNotifySMS(mother) {
   const results = [];
 
@@ -80,4 +101,4 @@ async function sendVisitReminderSMS(mother, nextVisitDate) {
   return sendSMS(mother.phoneNumber, msg);
 }
 
-module.exports = { sendSMS, sendAssignmentSMS, sendAlertSMS, sendManualNotifySMS, sendVisitReminderSMS };
+module.exports = { sendSMS, sendAssignmentSMS, sendAlertSMS, sendPreeclampsiaAlertSMS, sendManualNotifySMS, sendVisitReminderSMS };

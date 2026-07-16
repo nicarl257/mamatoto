@@ -1,4 +1,5 @@
 const LabVisit = require('../models/LabVisit');
+const { reassessMother } = require('../services/preeclampsia');
 
 // GET /api/labs — all lab visits across mothers, for the Laboratory tab
 exports.getAllLabVisits = async (req, res) => {
@@ -33,6 +34,8 @@ exports.createLabVisit = async (req, res) => {
     const visit = await LabVisit.create({
       mother, visitDate: visitDate || Date.now(), tests, notes: notes.trim(), recordedBy: req.user._id,
     });
+
+    await reassessMother(mother, { io: req.app.get('io'), visitId: visit.visit });
     res.status(201).json(visit);
   } catch (err) { res.status(500).json({ message: err.message }); }
 };
@@ -52,6 +55,8 @@ exports.fulfillLabVisit = async (req, res) => {
     visit.status = 'completed';
     visit.recordedBy = req.user._id;
     await visit.save();
+
+    await reassessMother(visit.mother, { io: req.app.get('io'), visitId: visit.visit });
     res.json(visit);
   } catch (err) { res.status(500).json({ message: err.message }); }
 };

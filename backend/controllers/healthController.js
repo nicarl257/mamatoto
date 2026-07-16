@@ -92,10 +92,31 @@ exports.getReadings = async (req, res) => {
   }
 };
 
+// mobile/src/services/stepTracking.js flushes steps as small per-2-minute
+// deltas (e.g. "3"), so a single HealthReading's raw `steps` is meaningless
+// as a display value — sum today's deltas instead. Scoped to source:
+// 'phone_accelerometer' since that's the only thing that ever writes steps.
+async function getTodayStepsTotal(motherId) {
+  const startOfDay = new Date();
+  startOfDay.setUTCHours(0, 0, 0, 0);
+  const result = await HealthReading.aggregate([
+    { $match: { motherId: new mongoose.Types.ObjectId(motherId), source: 'phone_accelerometer', timestamp: { $gte: startOfDay } } },
+    { $group: { _id: null, total: { $sum: '$steps' } } },
+  ]);
+  return result[0]?.total || 0;
+}
+
 // GET /api/health/:motherId/latest
 exports.getLatest = async (req, res) => {
   try {
     const reading = await HealthReading.findOne({ motherId: req.params.motherId }).sort({ timestamp: -1 });
+    if (reading) {
+      // Overridden with today's total here (not changed at the source) so
+      // the phone keeps sending raw deltas — stepTracking.js's own
+      // day-seeding logic sums the history endpoint's readings and would
+      // double-count if those became cumulative too.
+      reading.steps = await getTodayStepsTotal(req.params.motherId);
+    }
     res.json(reading);
   } catch (err) {
     res.status(500).json({ message: err.message });

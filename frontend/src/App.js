@@ -24,6 +24,9 @@ import DoctorDashboard from './pages/DoctorDashboard';
 import DoctorMotherView from './pages/DoctorMotherView';
 import LabShell from './pages/LabShell';
 import LabDashboard from './pages/LabDashboard';
+import NurseShell from './pages/NurseShell';
+import NurseDashboard from './pages/NurseDashboard';
+import NurseMotherView from './pages/NurseMotherView';
 
 function ComingSoon({ title }) {
   return (
@@ -54,6 +57,11 @@ function RequireDoctorAuth({ children }) {
 
 function RequireLabAuth({ children }) {
   const token = localStorage.getItem('mamatoto_labscientist_token');
+  return token ? children : <Navigate to="/login" replace />;
+}
+
+function RequireNurseAuth({ children }) {
+  const token = localStorage.getItem('mamatoto_nurse_token');
   return token ? children : <Navigate to="/login" replace />;
 }
 
@@ -176,6 +184,20 @@ function App() {
         >
           <Route index element={<Navigate to="dashboard" replace />} />
           <Route path="dashboard" element={<LabDashboard />} />
+        </Route>
+
+        {/* Nurse portal routes — sign-in lives on the shared /login page (Staff or HW tab) */}
+        <Route
+          path="/nurse"
+          element={
+            <RequireNurseAuth>
+              <NurseShell />
+            </RequireNurseAuth>
+          }
+        >
+          <Route index element={<Navigate to="dashboard" replace />} />
+          <Route path="dashboard" element={<NurseDashboard />} />
+          <Route path="mothers/:id" element={<NurseMotherView />} />
         </Route>
 
         {/* Default: staff dashboard */}

@@ -14,14 +14,14 @@ import {
   createMyPrescription,
 } from "../services/api_clinician";
 import { LAB_TEST_CATALOG } from "../data/labTests";
+import { SEVERE_FEATURE_LABELS, DIAGNOSTIC_CRITERIA_LABELS, CLASSIFICATION_LABELS, emptyPreeclampsiaAssessment } from "../data/preeclampsia";
+import VisitVitalsForm, {
+  VisitNotesForm, NewVisitModal,
+  initialVitalsState, initialPreventiveCareState, initialSymptomsState, initialFetalAssessmentState,
+  vitalsPayload, preventiveCarePayload,
+} from "../components/VisitVitalsForm";
 import "../components/StaffDashboard.css";
 import "../components/MotherDetails.css";
-
-const VISIT_TYPES = ["ANC", "Emergency", "Postnatal", "General"];
-const PRESENTATIONS = ["Vertex", "Breech", "Transverse"];
-const TT_DOSES = ["TT1", "TT2", "TT3", "TT4", "TT5"];
-const IPTP_DOSES = ["IPTp1", "IPTp2", "IPTp3"];
-const RISK_MAP = { unmonitored: "Unknown", stable: "Low", monitor: "Medium", urgent: "High" };
 
 function getStatus(reading) {
   if (!reading) return "unmonitored";
@@ -39,13 +39,6 @@ function getInitials(name = "") {
 function calcAge(dob) {
   if (!dob) return null;
   return Math.floor((Date.now() - new Date(dob).getTime()) / (1000 * 60 * 60 * 24 * 365.25));
-}
-
-function fmtDateInput(isoOrDate) {
-  if (!isoOrDate) return "";
-  const d = new Date(isoOrDate);
-  if (isNaN(d)) return "";
-  return d.toISOString().split("T")[0];
 }
 
 function InfoRow({ label, value, mono }) {
@@ -199,7 +192,12 @@ export default function DoctorMotherView() {
 
   const age = mother.age || calcAge(mother.dateOfBirth);
   const status = getStatus(reading);
-  const labVisitTarget = (status === "monitor" || status === "urgent") ? 11 : 8;
+  // visits is sorted newest-first by the API — the wearable has no BP sensor,
+  // so pre-eclampsia is computed from the latest visit's clinician-entered
+  // vitals/labs/symptoms (backend/services/preeclampsia.js), not reading.
+  const latestVisit = visits[0];
+  const preeclampsia = latestVisit?.preeclampsia || emptyPreeclampsiaAssessment();
+  const labVisitTarget = preeclampsia.classification !== "none" ? 11 : 8;
   const completedVisits = new Set(
     labVisits.map((v) => new Date(v.visitDate).toISOString().slice(0, 10))
   ).size;
@@ -423,8 +421,23 @@ export default function DoctorMotherView() {
                 </div>
 
                 <p className="md-lab-basis">
-                  Based on <strong>{RISK_MAP[status]} preeclampsia risk</strong> — {labVisitTarget} visits recommended across the pregnancy.
+                  Based on <strong>{CLASSIFICATION_LABELS[preeclampsia.classification]}</strong> — {labVisitTarget} visits recommended across the pregnancy.
                 </p>
+
+                {(preeclampsia.severeFeatures.length > 0 || preeclampsia.diagnosticCriteria.length > 0) && (
+                  <ul className="md-preeclampsia-flags">
+                    {preeclampsia.severeFeatures.map((code) => (
+                      <li key={code} className="md-preeclampsia-flags__item md-preeclampsia-flags__item--severe">
+                        {SEVERE_FEATURE_LABELS[code] || code}
+                      </li>
+                    ))}
+                    {preeclampsia.diagnosticCriteria.map((code) => (
+                      <li key={code} className="md-preeclampsia-flags__item">
+                        {DIAGNOSTIC_CRITERIA_LABELS[code] || code}
+                      </li>
+                    ))}
+                  </ul>
+                )}
 
                 <div className="md-lab-dots">
                   {Array.from({ length: labVisitTarget }).map((_, i) => (
@@ -491,53 +504,6 @@ export default function DoctorMotherView() {
   );
 }
 
-function NewVisitModal({ onClose, error, isSubmitting, onSubmit }) {
-  const [type, setType] = useState("ANC");
-  const [visitDate, setVisitDate] = useState(fmtDateInput(new Date()));
-
-  async function handleSubmit(e) {
-    e.preventDefault();
-    if (isSubmitting) return;
-    await onSubmit({ type, visitDate });
-  }
-
-  return (
-    <div className="md-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="md-modal">
-        <div className="md-modal__head">
-          <h2>New Visit</h2>
-          <button className="md-modal__close" onClick={onClose} type="button">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
-            </svg>
-          </button>
-        </div>
-        <form className="md-modal__body" onSubmit={handleSubmit}>
-          {error && <p className="md-modal__error">{error}</p>}
-
-          <label className="md-edit-field">
-            <span>Visit Type</span>
-            <select value={type} onChange={(e) => setType(e.target.value)}>
-              {VISIT_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
-            </select>
-          </label>
-
-          <label className="md-edit-field">
-            <span>Visit Date</span>
-            <input type="date" value={visitDate} onChange={(e) => setVisitDate(e.target.value)} />
-          </label>
-
-          <div className="md-modal__actions">
-            <button type="button" className="md-modal__cancel" onClick={onClose} disabled={isSubmitting}>Cancel</button>
-            <button type="submit" className="md-modal__save" disabled={isSubmitting}>
-              {isSubmitting ? "Starting..." : "Start Visit"}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-  );
-}
 
 function VisitDetailModal({ visit, labOrders, visitPrescriptions, onClose, onSave, onOrderLab, onPrescribe, error, isSubmitting }) {
   const isOpen = visit.status === "open";
@@ -548,51 +514,21 @@ function VisitDetailModal({ visit, labOrders, visitPrescriptions, onClose, onSav
   const [rxDrugs, setRxDrugs] = useState([{ name: "", dosage: "", quantity: "" }]);
   const [rxNotes, setRxNotes] = useState("");
   const [closeError, setCloseError] = useState("");
-  const [vitals, setVitals] = useState({
-    systolicBP:     visit.vitals?.systolicBP ?? "",
-    diastolicBP:    visit.vitals?.diastolicBP ?? "",
-    weight:         visit.vitals?.weight ?? "",
-    fundalHeight:   visit.vitals?.fundalHeight ?? "",
-    fetalHeartRate: visit.vitals?.fetalHeartRate ?? "",
-    presentation:   visit.vitals?.presentation || "",
-  });
-  const [preventiveCare, setPreventiveCare] = useState({
-    ttDose:      visit.preventiveCare?.ttDose || "",
-    ifasTablets: visit.preventiveCare?.ifasTablets ?? "",
-    itnGiven:    visit.preventiveCare?.itnGiven || false,
-    iptpDose:    visit.preventiveCare?.iptpDose || "",
-  });
+  const [vitals, setVitals] = useState(initialVitalsState(visit));
+  const [preventiveCare, setPreventiveCare] = useState(initialPreventiveCareState(visit));
+  const [symptoms, setSymptoms] = useState(initialSymptomsState(visit));
+  const [fetalAssessment, setFetalAssessment] = useState(initialFetalAssessmentState(visit));
   const [showOrderLab, setShowOrderLab] = useState(false);
   const [orderTests, setOrderTests] = useState([""]);
   const [orderError, setOrderError] = useState("");
   const [isOrdering, setIsOrdering] = useState(false);
-
-  function vitalsPayload() {
-    return {
-      systolicBP:     vitals.systolicBP === "" ? undefined : Number(vitals.systolicBP),
-      diastolicBP:    vitals.diastolicBP === "" ? undefined : Number(vitals.diastolicBP),
-      weight:         vitals.weight === "" ? undefined : Number(vitals.weight),
-      fundalHeight:   vitals.fundalHeight === "" ? undefined : Number(vitals.fundalHeight),
-      fetalHeartRate: vitals.fetalHeartRate === "" ? undefined : Number(vitals.fetalHeartRate),
-      presentation:   vitals.presentation || undefined,
-    };
-  }
-
-  function preventiveCarePayload() {
-    return {
-      ttDose:      preventiveCare.ttDose || undefined,
-      ifasTablets: preventiveCare.ifasTablets === "" ? undefined : Number(preventiveCare.ifasTablets),
-      itnGiven:    preventiveCare.itnGiven,
-      iptpDose:    preventiveCare.iptpDose || undefined,
-    };
-  }
 
   async function handleSaveDraft(e) {
     e.preventDefault();
     if (busy) return;
     setIsProcessing(true);
     try {
-      await onSave({ notes, vitals: vitalsPayload(), preventiveCare: preventiveCarePayload(), nextVisitDate: nextVisitDate || null });
+      await onSave({ notes, vitals: vitalsPayload(vitals), preventiveCare: preventiveCarePayload(preventiveCare), symptoms, fetalAssessment, nextVisitDate: nextVisitDate || null });
     } finally {
       setIsProcessing(false);
     }
@@ -628,7 +564,7 @@ function VisitDetailModal({ visit, labOrders, visitPrescriptions, onClose, onSav
         }
       }
 
-      await onSave({ notes, vitals: vitalsPayload(), preventiveCare: preventiveCarePayload(), nextVisitDate: nextVisitDate || null, close: true });
+      await onSave({ notes, vitals: vitalsPayload(vitals), preventiveCare: preventiveCarePayload(preventiveCare), symptoms, fetalAssessment, nextVisitDate: nextVisitDate || null, close: true });
     } finally {
       setIsProcessing(false);
     }
@@ -683,84 +619,18 @@ function VisitDetailModal({ visit, labOrders, visitPrescriptions, onClose, onSav
             )}
           </div>
 
-          <p className="md-modal__section">Vitals &amp; Fetal Tracking</p>
-          {isOpen ? (
-            <div className="md-edit-grid">
-              <label className="md-edit-field">
-                <span>Systolic BP (mmHg)</span>
-                <input type="number" value={vitals.systolicBP} onChange={(e) => setVitals((v) => ({ ...v, systolicBP: e.target.value }))} placeholder="120" />
-              </label>
-              <label className="md-edit-field">
-                <span>Diastolic BP (mmHg)</span>
-                <input type="number" value={vitals.diastolicBP} onChange={(e) => setVitals((v) => ({ ...v, diastolicBP: e.target.value }))} placeholder="80" />
-              </label>
-              <label className="md-edit-field">
-                <span>Weight (kg)</span>
-                <input type="number" step="0.1" value={vitals.weight} onChange={(e) => setVitals((v) => ({ ...v, weight: e.target.value }))} placeholder="62.5" />
-              </label>
-              <label className="md-edit-field">
-                <span>Fundal Height (cm)</span>
-                <input type="number" value={vitals.fundalHeight} onChange={(e) => setVitals((v) => ({ ...v, fundalHeight: e.target.value }))} placeholder="28" />
-              </label>
-              <label className="md-edit-field">
-                <span>Fetal Heart Rate (bpm)</span>
-                <input type="number" value={vitals.fetalHeartRate} onChange={(e) => setVitals((v) => ({ ...v, fetalHeartRate: e.target.value }))} placeholder="140" />
-              </label>
-              <label className="md-edit-field">
-                <span>Presentation</span>
-                <select value={vitals.presentation} onChange={(e) => setVitals((v) => ({ ...v, presentation: e.target.value }))}>
-                  <option value="">Not assessed</option>
-                  {PRESENTATIONS.map((p) => <option key={p} value={p}>{p}</option>)}
-                </select>
-              </label>
-            </div>
-          ) : (
-            <div className="md-info-grid">
-              <InfoRow label="Blood Pressure" value={visit.vitals?.systolicBP ? `${visit.vitals.systolicBP}/${visit.vitals.diastolicBP || "--"} mmHg` : "---"} />
-              <InfoRow label="Weight" value={visit.vitals?.weight ? `${visit.vitals.weight} kg` : "---"} />
-              <InfoRow label="Fundal Height" value={visit.vitals?.fundalHeight ? `${visit.vitals.fundalHeight} cm` : "---"} />
-              <InfoRow label="Fetal Heart Rate" value={visit.vitals?.fetalHeartRate ? `${visit.vitals.fetalHeartRate} bpm` : "---"} />
-              <InfoRow label="Presentation" value={visit.vitals?.presentation || "---"} />
-            </div>
-          )}
-
-          <p className="md-modal__section">Preventive Care</p>
-          {isOpen ? (
-            <div className="md-edit-grid">
-              <label className="md-edit-field">
-                <span>Tetanus Toxoid Dose</span>
-                <select value={preventiveCare.ttDose} onChange={(e) => setPreventiveCare((p) => ({ ...p, ttDose: e.target.value }))}>
-                  <option value="">Not given</option>
-                  {TT_DOSES.map((d) => <option key={d} value={d}>{d}</option>)}
-                </select>
-              </label>
-              <label className="md-edit-field">
-                <span>IFAS Tablets Dispensed</span>
-                <input type="number" value={preventiveCare.ifasTablets} onChange={(e) => setPreventiveCare((p) => ({ ...p, ifasTablets: e.target.value }))} placeholder="30" />
-              </label>
-              <label className="md-edit-field">
-                <span>IPTp Dose</span>
-                <select value={preventiveCare.iptpDose} onChange={(e) => setPreventiveCare((p) => ({ ...p, iptpDose: e.target.value }))}>
-                  <option value="">Not given</option>
-                  {IPTP_DOSES.map((d) => <option key={d} value={d}>{d}</option>)}
-                </select>
-              </label>
-              <div className="md-edit-field md-edit-field--checkbox">
-                <span>&nbsp;</span>
-                <div className="md-checkbox-row">
-                  <input type="checkbox" checked={preventiveCare.itnGiven} onChange={(e) => setPreventiveCare((p) => ({ ...p, itnGiven: e.target.checked }))} />
-                  Insecticide-Treated Net (ITN) given
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="md-info-grid">
-              <InfoRow label="TT Dose"  value={visit.preventiveCare?.ttDose || "---"} />
-              <InfoRow label="IFAS"     value={visit.preventiveCare?.ifasTablets ? `${visit.preventiveCare.ifasTablets} tablets` : "---"} />
-              <InfoRow label="IPTp Dose" value={visit.preventiveCare?.iptpDose || "---"} />
-              <InfoRow label="ITN Given" value={visit.preventiveCare?.itnGiven ? "Yes" : "No"} />
-            </div>
-          )}
+          <VisitVitalsForm
+            visit={visit}
+            isOpen={isOpen}
+            vitals={vitals}
+            setVitals={setVitals}
+            preventiveCare={preventiveCare}
+            setPreventiveCare={setPreventiveCare}
+            symptoms={symptoms}
+            setSymptoms={setSymptoms}
+            fetalAssessment={fetalAssessment}
+            setFetalAssessment={setFetalAssessment}
+          />
 
           <p className="md-modal__section">Lab Orders</p>
           {labOrders && labOrders.length > 0 ? (
@@ -898,36 +768,14 @@ function VisitDetailModal({ visit, labOrders, visitPrescriptions, onClose, onSav
             <p className="md-lab-empty">No medicines were prescribed during this visit.</p>
           )}
 
-          <p className="md-modal__section">Findings / Decisions</p>
-          {isOpen ? (
-            <label className="md-edit-field md-edit-field--full">
-              <textarea
-                rows={5}
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="What did you observe, discuss, or decide during this visit?"
-              />
-            </label>
-          ) : (
-            <div className="md-edit-field md-edit-field--full">
-              <p className="md-lab-visit__notes">{visit.notes || "No notes were recorded for this visit."}</p>
-            </div>
-          )}
-
-          <p className="md-modal__section">Next Visit</p>
-          {isOpen ? (
-            <label className="md-edit-field">
-              <span>Recommended Return Date</span>
-              <input type="date" value={nextVisitDate} onChange={(e) => setNextVisitDate(e.target.value)} />
-            </label>
-          ) : (
-            <div className="md-info-grid">
-              <InfoRow
-                label="Next Visit"
-                value={visit.nextVisitDate ? new Date(visit.nextVisitDate).toLocaleDateString("en-KE", { day: "numeric", month: "long", year: "numeric" }) : "Not scheduled"}
-              />
-            </div>
-          )}
+          <VisitNotesForm
+            visit={visit}
+            isOpen={isOpen}
+            notes={notes}
+            setNotes={setNotes}
+            nextVisitDate={nextVisitDate}
+            setNextVisitDate={setNextVisitDate}
+          />
 
           <div className="md-modal__actions">
             <button type="button" className="md-modal__cancel" onClick={onClose} disabled={busy}>

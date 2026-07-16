@@ -1,6 +1,7 @@
 const jwt = require('jsonwebtoken');
 const Clinician = require('../models/Clinician');
 const LabScientist = require('../models/LabScientist');
+const User = require('../models/User');
 
 const generateToken = (id, type) =>
   jwt.sign({ id, type }, process.env.JWT_SECRET, { expiresIn: '7d' });
@@ -32,6 +33,22 @@ exports.login = async (req, res) => {
         return res.status(403).json({ message: 'This account has been deactivated. Contact your administrator.' });
       }
       return res.json({ token: generateToken(labScientist._id, 'labScientist'), workerType: 'labScientist' });
+    }
+
+    // Nurses are Users (role: 'nurse'), not a separate roster — same
+    // self-signup + admin-approval flow as today, just a second way in.
+    const nurse = await User.findOne({ role: 'nurse', nationalId: id });
+    if (nurse && normalizePhone(nurse.phoneNumber) === normalizePhone(phone)) {
+      if (nurse.approvalStatus === 'pending') {
+        return res.status(403).json({ message: 'Your account is awaiting admin approval.' });
+      }
+      if (nurse.approvalStatus === 'rejected') {
+        return res.status(403).json({ message: 'Your account request was not approved. Contact your facility administrator.' });
+      }
+      // Payload is just { id, type } — protect() only ever reads decoded.id,
+      // so this token works against every existing protect()-gated route
+      // exactly like the one issued by /api/auth/login.
+      return res.json({ token: generateToken(nurse._id, 'nurse'), workerType: 'nurse' });
     }
 
     return res.status(401).json({ message: 'Invalid ID number or phone number' });
