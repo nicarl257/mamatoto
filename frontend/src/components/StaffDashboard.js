@@ -319,7 +319,7 @@ export function AddMotherModal({ onClose, error, isSubmitting, onSubmit }) {
     name:"", nationalId:"", dateOfBirth:"",
     maritalStatus:"", educationLevel:"",
     countryCode:"+254", phoneDigits:"", nhifNumber:"",
-    county:"", subCounty:"",
+    county:"", subCounty:"", locationOfResidence:"", nearestHealthFacility:"",
     nextOfKinName:"", nextOfKinCountryCode:"+254", nextOfKinPhoneDigits:"",
     bloodType:"", weekOfPregnancy:"", dueDate:"", deviceSuffix:"",
   });
@@ -390,6 +390,8 @@ export function AddMotherModal({ onClose, error, isSubmitting, onSubmit }) {
       nhifNumber:     form.nhifNumber.trim() || undefined,
       county:         form.county || undefined,
       subCounty:      form.subCounty.trim() || undefined,
+      locationOfResidence:   form.locationOfResidence.trim() || undefined,
+      nearestHealthFacility: form.nearestHealthFacility.trim() || undefined,
       nextOfKinName:  form.nextOfKinName.trim() || undefined,
       nextOfKinPhone: form.nextOfKinPhoneDigits ? form.nextOfKinCountryCode + form.nextOfKinPhoneDigits : undefined,
       bloodType:      form.bloodType || undefined,
@@ -464,6 +466,14 @@ export function AddMotherModal({ onClose, error, isSubmitting, onSubmit }) {
                 <option value="">{form.county ? "Select sub-county" : "Select county first"}</option>
                 {(COUNTY_SUBCOUNTIES[form.county] || []).map((sc) => <option key={sc} value={sc}>{sc}</option>)}
               </select>
+            </label>
+            <label className="reg-field">
+              <span>Location of Residence <span className="reg-optional">(optional)</span></span>
+              <input type="text" value={form.locationOfResidence} onChange={(e) => update("locationOfResidence", e.target.value)} placeholder="e.g. Kitui Town, near the market" />
+            </label>
+            <label className="reg-field">
+              <span>Nearest Health Facility <span className="reg-optional">(optional)</span></span>
+              <input type="text" value={form.nearestHealthFacility} onChange={(e) => update("nearestHealthFacility", e.target.value)} placeholder="e.g. Kitui Health Centre" />
             </label>
             {form.subCounty && (
               <div className="reg-field reg-chw-section">

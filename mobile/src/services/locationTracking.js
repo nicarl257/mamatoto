@@ -72,9 +72,24 @@ async function requestLocationPermissions() {
   return false;
 }
 
+// enableHighAccuracy forces a GPS-only fix, which needs a clear sky view and
+// can take well over 20s (or never resolve at all) indoors or with no prior
+// fix cached. Falling back to a network-based fix trades precision for
+// actually getting a location in those cases - worth it here, since "some
+// location" beats "no location" for reaching a mother in an emergency.
 function getPosition() {
   return new Promise((resolve, reject) => {
-    Geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 20000 });
+    Geolocation.getCurrentPosition(
+      resolve,
+      () => {
+        Geolocation.getCurrentPosition(resolve, reject, {
+          enableHighAccuracy: false,
+          timeout: 15000,
+          maximumAge: 60000,
+        });
+      },
+      { enableHighAccuracy: true, timeout: 15000 },
+    );
   });
 }
 

@@ -43,6 +43,14 @@ export default function ExploreScreen() {
       ? `Counting - ${stepStatus.unflushedSteps} step${stepStatus.unflushedSteps === 1 ? '' : 's'} since last upload`
       : 'Not running';
 
+  // TEMPORARY - lets us read real accelerometer values off Carl's phone
+  // without a Metro/USB tether, to calibrate STEP_THRESHOLD_HIGH and the
+  // rhythm-lock window against real walking data instead of guessing again.
+  // Remove once stepTracking.js's thresholds are confirmed against a device.
+  const stepDebugLine = stepStatus.isCounting
+    ? `debug: mag ${stepStatus.debugMagnitude?.toFixed(1) ?? '-'} (peak ${stepStatus.debugPeakMagnitude?.toFixed(1) ?? '-'}, threshold 13) - run ${stepStatus.debugRhythmLocked ? 'locked' : stepStatus.debugPendingCount}`
+    : null;
+
   return (
     <ScrollView style={st.shell} contentContainerStyle={{ paddingBottom: 110 }}>
       <View style={st.header}>
@@ -62,6 +70,7 @@ export default function ExploreScreen() {
         <Text style={st.cardNote}>
           Counted from your phone's motion sensor while you carry it with you.
         </Text>
+        {stepDebugLine && <Text style={st.debugLine}>{stepDebugLine}</Text>}
       </View>
 
       <View style={st.card}>
@@ -101,4 +110,5 @@ const st = StyleSheet.create({
   statusLine: { fontSize: 14, fontWeight: '700', color: colors.primaryDark, marginTop: 14 },
   statusLineError: { color: colors.coral },
   cardNote: { fontSize: 13, color: colors.textSecondary, lineHeight: 19, marginTop: 8 },
+  debugLine: { fontSize: 11, color: colors.textSecondary, marginTop: 8, fontFamily: 'monospace' },
 });

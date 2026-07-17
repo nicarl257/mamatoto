@@ -2,11 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { getMother, getVisits, createVisit, updateVisit } from "../services/api";
 import { CLASSIFICATION_LABELS, SEVERE_FEATURE_LABELS, DIAGNOSTIC_CRITERIA_LABELS, emptyPreeclampsiaAssessment } from "../data/preeclampsia";
-import VisitVitalsForm, {
-  VisitNotesForm, NewVisitModal,
-  initialVitalsState, initialPreventiveCareState, initialSymptomsState, initialFetalAssessmentState,
-  vitalsPayload, preventiveCarePayload,
-} from "../components/VisitVitalsForm";
+import { NurseVitalsForm, NewVisitModal, initialVitalsState, vitalsPayload } from "../components/VisitVitalsForm";
 import "../components/StaffDashboard.css";
 import "../components/MotherDetails.css";
 
@@ -28,33 +24,26 @@ function InfoRow({ label, value, mono }) {
   );
 }
 
-// Vitals-entry only - no lab orders or prescriptions (those stay with the
-// Doctor Portal). Saved vitals show up automatically when the doctor opens
-// this same Visit document later, since preeclampsia.js recomputes from
-// whatever the latest visit holds regardless of who wrote it.
+// Vitals-entry only - general nursing vitals (BP, weight/height/BMI, temp,
+// pulse, respiration, fundal height). Fetal heart rate, presentation, urine
+// output, pre-eclampsia symptoms/fetal findings, preventive care, notes, and
+// next-visit scheduling are doctor-only and don't appear here at all. Saved
+// vitals show up automatically when the doctor opens this same Visit
+// document later, since preeclampsia.js recomputes from whatever the latest
+// visit holds regardless of who wrote it — and since vitals is still seeded
+// from the full initialVitalsState(visit), any doctor-entered fields this
+// form doesn't show (fetal heart rate, etc.) pass through unchanged.
 function NurseVisitModal({ visit, onClose, onSave, error, isSubmitting }) {
   const isOpen = visit.status === "open";
   const [isProcessing, setIsProcessing] = useState(false);
   const busy = isSubmitting || isProcessing;
-  const [notes, setNotes] = useState(visit.notes || "");
-  const [nextVisitDate, setNextVisitDate] = useState(visit.nextVisitDate ? visit.nextVisitDate.slice(0, 10) : "");
   const [vitals, setVitals] = useState(initialVitalsState(visit));
-  const [preventiveCare, setPreventiveCare] = useState(initialPreventiveCareState(visit));
-  const [symptoms, setSymptoms] = useState(initialSymptomsState(visit));
-  const [fetalAssessment, setFetalAssessment] = useState(initialFetalAssessmentState(visit));
 
   async function handleSave() {
     if (busy) return;
     setIsProcessing(true);
     try {
-      await onSave({
-        notes,
-        vitals: vitalsPayload(vitals),
-        preventiveCare: preventiveCarePayload(preventiveCare),
-        symptoms,
-        fetalAssessment,
-        nextVisitDate: nextVisitDate || null,
-      });
+      await onSave({ vitals: vitalsPayload(vitals) });
     } finally {
       setIsProcessing(false);
     }
@@ -79,26 +68,11 @@ function NurseVisitModal({ visit, onClose, onSave, error, isSubmitting }) {
             <InfoRow label="Status" value={visit.status === "closed" ? "Closed" : "Open"} />
           </div>
 
-          <VisitVitalsForm
+          <NurseVitalsForm
             visit={visit}
             isOpen={isOpen}
             vitals={vitals}
             setVitals={setVitals}
-            preventiveCare={preventiveCare}
-            setPreventiveCare={setPreventiveCare}
-            symptoms={symptoms}
-            setSymptoms={setSymptoms}
-            fetalAssessment={fetalAssessment}
-            setFetalAssessment={setFetalAssessment}
-          />
-
-          <VisitNotesForm
-            visit={visit}
-            isOpen={isOpen}
-            notes={notes}
-            setNotes={setNotes}
-            nextVisitDate={nextVisitDate}
-            setNextVisitDate={setNextVisitDate}
           />
 
           <div className="md-modal__actions">

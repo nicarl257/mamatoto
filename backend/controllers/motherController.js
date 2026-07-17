@@ -38,7 +38,7 @@ exports.updateMother = async (req, res) => {
     const allowed = [
       'name','nationalId','dateOfBirth','age','gender','maritalStatus','educationLevel',
       'phoneNumber','nhifNumber',
-      'county','subCounty','nextOfKinName','nextOfKinPhone','bloodType','allergies',
+      'county','subCounty','locationOfResidence','nearestHealthFacility','nextOfKinName','nextOfKinPhone','bloodType','allergies',
       'weekOfPregnancy','dueDate','assignedCHW','assignedClinician','deviceId','isActive',
       'riskFactors',
     ];

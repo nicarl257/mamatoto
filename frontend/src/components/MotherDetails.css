@@ -598,6 +598,23 @@
 .md-alert--monitor     .md-alert__dot { background: #E67E22; }
 .md-alert--urgent      .md-alert__dot { background: #C0392B; box-shadow: 0 0 5px rgba(192,57,43,0.4); }
 
+.md-bmi-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.md-bmi-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.md-bmi-dot--green  { background: #1A7A4A; }
+.md-bmi-dot--yellow { background: #E67E22; }
+.md-bmi-dot--red    { background: #C0392B; box-shadow: 0 0 5px rgba(192,57,43,0.4); }
+
 .md-alert strong {
   display: block;
   font-size: 13px;

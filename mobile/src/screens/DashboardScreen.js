@@ -61,12 +61,17 @@ function VitalCard({ icon, label, value, unit, state, updated }) {
   );
 }
 
-function QuickAction({ icon: Icon, label, bg, onPress }) {
+// Same bg + border card treatment as VitalCard below, just without a value/
+// state - keeps Quick Actions and Latest Vitals reading as one visual system
+// instead of two different card styles on the same screen.
+function QuickAction({ icon: Icon, label, bg, border, onPress }) {
   return (
-    <TouchableOpacity style={st.quickAction} onPress={onPress} activeOpacity={0.8}>
-      <View style={[st.quickActionIcon, { backgroundColor: bg }]}>
-        <Icon color={colors.textPrimary} size={24} strokeWidth={2} />
-      </View>
+    <TouchableOpacity
+      style={[st.quickAction, { backgroundColor: bg, borderColor: border }]}
+      onPress={onPress}
+      activeOpacity={0.8}
+    >
+      <Icon color={colors.textPrimary} size={22} strokeWidth={2} />
       <Text style={st.quickActionLabel}>{label}</Text>
     </TouchableOpacity>
   );
@@ -258,10 +263,10 @@ export default function DashboardScreen({ onLogout, navigation }) {
           <View style={st.quickActionsCard}>
             <Text style={st.cardSectionTitle}>Quick Actions</Text>
             <View style={st.quickActionsRow}>
-              <QuickAction icon={RefreshCw} label="Sync Device" bg={colors.primaryLight} onPress={() => navigation?.navigate?.('Device')} />
-              <QuickAction icon={PhoneCall} label="Call Midwife" bg={colors.softBlue} onPress={callMidwife} />
-              <QuickAction icon={Pill} label="Medication" bg={colors.amberLight} onPress={() => navigation?.navigate?.('Medication')} />
-              <QuickAction icon={History} label="History" bg={colors.mint} onPress={() => navigation?.navigate?.('History')} />
+              <QuickAction icon={RefreshCw} label="Sync Device" bg={colors.primaryLight} border="#BFE6DF" onPress={() => navigation?.navigate?.('Device')} />
+              <QuickAction icon={PhoneCall} label="Call Midwife" bg={colors.softBlue} border="#C7DBFA" onPress={callMidwife} />
+              <QuickAction icon={Pill} label="Medication" bg={colors.amberLight} border="#F6D9A6" onPress={() => navigation?.navigate?.('Medication')} />
+              <QuickAction icon={History} label="History" bg={colors.mint} border="#B8E0D4" onPress={() => navigation?.navigate?.('History')} />
             </View>
           </View>
 
@@ -402,11 +407,11 @@ const st = StyleSheet.create({
     borderRadius: radius.lg, padding: spacing.lg, ...cardShadow,
   },
   quickActionsRow: { flexDirection: 'row', justifyContent: 'space-between' },
-  quickAction: { alignItems: 'center', width: '23%' },
-  quickActionIcon: {
-    width: 54, height: 54, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center',
+  quickAction: {
+    alignItems: 'center', justifyContent: 'center', width: '23%',
+    borderRadius: radius.md, borderWidth: 1.5, paddingVertical: 14, paddingHorizontal: 4,
   },
-  quickActionLabel: { fontSize: FONT.body, color: colors.textSecondary, marginTop: 6, fontWeight: '600', textAlign: 'center' },
+  quickActionLabel: { fontSize: FONT.caption, color: colors.textSecondary, marginTop: 8, fontWeight: '600', textAlign: 'center' },
 
   recentHeadRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingRight: spacing.md },
   viewAllLink: { fontSize: FONT.body, color: colors.primary, fontWeight: '700', marginTop: spacing.lg },

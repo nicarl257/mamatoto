@@ -150,6 +150,8 @@ function EditMotherModal({ mother, onClose, onSaved }) {
     nhifNumber:            mother.nhifNumber || "",
     county:                mother.county || "",
     subCounty:             mother.subCounty || "",
+    locationOfResidence:   mother.locationOfResidence || "",
+    nearestHealthFacility: mother.nearestHealthFacility || "",
     nextOfKinName:         mother.nextOfKinName || "",
     nextOfKinCountryCode:  nk.code,
     nextOfKinPhoneDigits:  nk.digits,
@@ -193,6 +195,8 @@ function EditMotherModal({ mother, onClose, onSaved }) {
         nhifNumber:     form.nhifNumber.trim() || undefined,
         county:         form.county || undefined,
         subCounty:      form.subCounty.trim() || undefined,
+        locationOfResidence:   form.locationOfResidence.trim() || undefined,
+        nearestHealthFacility: form.nearestHealthFacility.trim() || undefined,
         nextOfKinName:  form.nextOfKinName.trim() || undefined,
         nextOfKinPhone: form.nextOfKinPhoneDigits ? form.nextOfKinCountryCode + form.nextOfKinPhoneDigits : undefined,
         bloodType:      form.bloodType || undefined,
@@ -297,6 +301,14 @@ function EditMotherModal({ mother, onClose, onSaved }) {
                 <option value="">{form.county ? "Select sub-county" : "Select county first"}</option>
                 {subCounties.map((sc) => <option key={sc} value={sc}>{sc}</option>)}
               </select>
+            </label>
+            <label className="md-edit-field">
+              <span>Location of Residence</span>
+              <input type="text" value={form.locationOfResidence} onChange={(e) => update("locationOfResidence", e.target.value)} placeholder="e.g. Kitui Town, near the market" />
+            </label>
+            <label className="md-edit-field">
+              <span>Nearest Health Facility</span>
+              <input type="text" value={form.nearestHealthFacility} onChange={(e) => update("nearestHealthFacility", e.target.value)} placeholder="e.g. Kitui Health Centre" />
             </label>
             <label className="md-edit-field">
               <span>Next of Kin Name</span>
@@ -558,6 +570,17 @@ export default function MotherDetails() {
     }
     load();
     return () => { mounted = false; };
+  }, [id]);
+
+  // Keep the vitals cards (heart rate/SpO2/BP/steps) fresh so a reading the
+  // phone just posted shows up without a reload — this page otherwise only
+  // fetched once on mount, unlike MotherDashboard.js/DoctorMotherView.js
+  // which already poll their lab data the same way.
+  useEffect(() => {
+    const interval = setInterval(() => {
+      getLatestReading(id).then((res) => setReading(res.data)).catch(() => {});
+    }, 10000);
+    return () => clearInterval(interval);
   }, [id]);
 
   async function handleCreatePrescription(payload) {
@@ -835,6 +858,8 @@ export default function MotherDetails() {
               <InfoRow label="Blood Group"    value={mother.bloodType || "---"} />
               <InfoRow label="County"         value={mother.county || "---"} />
               <InfoRow label="Sub-County"     value={mother.subCounty || "---"} />
+              <InfoRow label="Location of Residence"   value={mother.locationOfResidence || "---"} />
+              <InfoRow label="Nearest Health Facility" value={mother.nearestHealthFacility || "---"} />
             </div>
           </div>
 

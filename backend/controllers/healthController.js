@@ -39,13 +39,13 @@ function generateAlerts(data) {
 // POST /api/health - called by mobile bridge
 exports.ingestReading = async (req, res) => {
   try {
-    const { motherId, heartRate, bloodOxygen, stressLevel, steps, sleepHours, bodyTemperature } = req.body;
+    const { motherId, heartRate, bloodOxygen, stressLevel, steps, sleepHours, bodyTemperature, source } = req.body;
     if (!motherId) return res.status(400).json({ message: 'motherId required' });
 
     const alerts = generateAlerts({ heartRate, bloodOxygen, stressLevel, bodyTemperature });
 
     const reading = await HealthReading.create({
-      motherId, heartRate, bloodOxygen, stressLevel, steps, sleepHours, bodyTemperature, alerts
+      motherId, heartRate, bloodOxygen, stressLevel, steps, sleepHours, bodyTemperature, source, alerts
     });
 
     // Emit real-time update via socket.io (attached to req.app)

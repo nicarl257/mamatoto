@@ -22,14 +22,52 @@ export const FETAL_ASSESSMENT_FIELDS = [
 
 export function initialVitalsState(visit) {
   return {
-    systolicBP:     visit.vitals?.systolicBP ?? "",
-    diastolicBP:    visit.vitals?.diastolicBP ?? "",
-    weight:         visit.vitals?.weight ?? "",
-    fundalHeight:   visit.vitals?.fundalHeight ?? "",
-    fetalHeartRate: visit.vitals?.fetalHeartRate ?? "",
-    presentation:   visit.vitals?.presentation || "",
-    urineOutput24h: visit.vitals?.urineOutput24h ?? "",
+    systolicBP:      visit.vitals?.systolicBP ?? "",
+    diastolicBP:     visit.vitals?.diastolicBP ?? "",
+    weight:          visit.vitals?.weight ?? "",
+    height:          visit.vitals?.height ?? "",
+    temperature:     visit.vitals?.temperature ?? "",
+    pulseRate:       visit.vitals?.pulseRate ?? "",
+    respirationRate: visit.vitals?.respirationRate ?? "",
+    fundalHeight:    visit.vitals?.fundalHeight ?? "",
+    fetalHeartRate:  visit.vitals?.fetalHeartRate ?? "",
+    presentation:    visit.vitals?.presentation || "",
+    urineOutput24h:  visit.vitals?.urineOutput24h ?? "",
   };
+}
+
+// weight/height aren't stored as a stand-alone BMI — computed here from
+// whatever the form currently holds so it can't drift out of sync with them.
+export function computeBMI(weightKg, heightCm) {
+  const w = Number(weightKg);
+  const h = Number(heightCm);
+  if (!w || !h) return null;
+  const meters = h / 100;
+  return Math.round((w / (meters * meters)) * 10) / 10;
+}
+
+// Standard adult WHO BMI bands, not a pregnancy-specific scale — this BMI is
+// computed from the mother's *current* weight, which normally rises through
+// pregnancy, so a shift toward "yellow" late in pregnancy reflects expected
+// gestational weight gain, not necessarily a new concern. Pre-pregnancy BMI
+// as a pre-eclampsia risk factor is tracked separately (Mother.riskFactors).
+function bmiDotColor(bmi) {
+  if (bmi == null) return null;
+  if (bmi < 18.5) return "yellow";  // underweight
+  if (bmi < 25) return "green";     // normal
+  if (bmi < 30) return "yellow";    // overweight
+  return "red";                     // obese
+}
+
+function BMIValue({ weight, height, placeholder = "Enter weight + height" }) {
+  const bmi = computeBMI(weight, height);
+  const color = bmiDotColor(bmi);
+  return (
+    <span className="md-bmi-value">
+      {color && <span className={`md-bmi-dot md-bmi-dot--${color}`} />}
+      {bmi ?? placeholder}
+    </span>
+  );
 }
 
 export function initialPreventiveCareState(visit) {
@@ -51,13 +89,17 @@ export function initialFetalAssessmentState(visit) {
 
 export function vitalsPayload(vitals) {
   return {
-    systolicBP:     vitals.systolicBP === "" ? undefined : Number(vitals.systolicBP),
-    diastolicBP:    vitals.diastolicBP === "" ? undefined : Number(vitals.diastolicBP),
-    weight:         vitals.weight === "" ? undefined : Number(vitals.weight),
-    fundalHeight:   vitals.fundalHeight === "" ? undefined : Number(vitals.fundalHeight),
-    fetalHeartRate: vitals.fetalHeartRate === "" ? undefined : Number(vitals.fetalHeartRate),
-    presentation:   vitals.presentation || undefined,
-    urineOutput24h: vitals.urineOutput24h === "" ? undefined : Number(vitals.urineOutput24h),
+    systolicBP:      vitals.systolicBP === "" ? undefined : Number(vitals.systolicBP),
+    diastolicBP:     vitals.diastolicBP === "" ? undefined : Number(vitals.diastolicBP),
+    weight:          vitals.weight === "" ? undefined : Number(vitals.weight),
+    height:          vitals.height === "" ? undefined : Number(vitals.height),
+    temperature:     vitals.temperature === "" ? undefined : Number(vitals.temperature),
+    pulseRate:       vitals.pulseRate === "" ? undefined : Number(vitals.pulseRate),
+    respirationRate: vitals.respirationRate === "" ? undefined : Number(vitals.respirationRate),
+    fundalHeight:    vitals.fundalHeight === "" ? undefined : Number(vitals.fundalHeight),
+    fetalHeartRate:  vitals.fetalHeartRate === "" ? undefined : Number(vitals.fetalHeartRate),
+    presentation:    vitals.presentation || undefined,
+    urineOutput24h:  vitals.urineOutput24h === "" ? undefined : Number(vitals.urineOutput24h),
   };
 }
 
@@ -109,6 +151,28 @@ export default function VisitVitalsForm({
             <input type="number" step="0.1" value={vitals.weight} onChange={(e) => setVitals((v) => ({ ...v, weight: e.target.value }))} placeholder="62.5" />
           </label>
           <label className="md-edit-field">
+            <span>Height (cm)</span>
+            <input type="number" step="0.1" value={vitals.height} onChange={(e) => setVitals((v) => ({ ...v, height: e.target.value }))} placeholder="160" />
+          </label>
+          <div className="md-edit-field">
+            <span>BMI</span>
+            <p className="md-lab-visit__notes" style={{ margin: 0 }}>
+              <BMIValue weight={vitals.weight} height={vitals.height} />
+            </p>
+          </div>
+          <label className="md-edit-field">
+            <span>Temperature (°C)</span>
+            <input type="number" step="0.1" value={vitals.temperature} onChange={(e) => setVitals((v) => ({ ...v, temperature: e.target.value }))} placeholder="36.8" />
+          </label>
+          <label className="md-edit-field">
+            <span>Pulse Rate (bpm)</span>
+            <input type="number" value={vitals.pulseRate} onChange={(e) => setVitals((v) => ({ ...v, pulseRate: e.target.value }))} placeholder="78" />
+          </label>
+          <label className="md-edit-field">
+            <span>Respiration Rate (breaths/min)</span>
+            <input type="number" value={vitals.respirationRate} onChange={(e) => setVitals((v) => ({ ...v, respirationRate: e.target.value }))} placeholder="16" />
+          </label>
+          <label className="md-edit-field">
             <span>Fundal Height (cm)</span>
             <input type="number" value={vitals.fundalHeight} onChange={(e) => setVitals((v) => ({ ...v, fundalHeight: e.target.value }))} placeholder="28" />
           </label>
@@ -132,6 +196,11 @@ export default function VisitVitalsForm({
         <div className="md-info-grid">
           <InfoRow label="Blood Pressure" value={visit.vitals?.systolicBP ? `${visit.vitals.systolicBP}/${visit.vitals.diastolicBP || "--"} mmHg` : "---"} />
           <InfoRow label="Weight" value={visit.vitals?.weight ? `${visit.vitals.weight} kg` : "---"} />
+          <InfoRow label="Height" value={visit.vitals?.height ? `${visit.vitals.height} cm` : "---"} />
+          <InfoRow label="BMI" value={<BMIValue weight={visit.vitals?.weight} height={visit.vitals?.height} placeholder="---" />} />
+          <InfoRow label="Temperature" value={visit.vitals?.temperature ? `${visit.vitals.temperature} °C` : "---"} />
+          <InfoRow label="Pulse Rate" value={visit.vitals?.pulseRate ? `${visit.vitals.pulseRate} bpm` : "---"} />
+          <InfoRow label="Respiration Rate" value={visit.vitals?.respirationRate ? `${visit.vitals.respirationRate} breaths/min` : "---"} />
           <InfoRow label="Fundal Height" value={visit.vitals?.fundalHeight ? `${visit.vitals.fundalHeight} cm` : "---"} />
           <InfoRow label="Fetal Heart Rate" value={visit.vitals?.fetalHeartRate ? `${visit.vitals.fetalHeartRate} bpm` : "---"} />
           <InfoRow label="Presentation" value={visit.vitals?.presentation || "---"} />
@@ -201,6 +270,75 @@ export default function VisitVitalsForm({
           <InfoRow label="IFAS"     value={visit.preventiveCare?.ifasTablets ? `${visit.preventiveCare.ifasTablets} tablets` : "---"} />
           <InfoRow label="IPTp Dose" value={visit.preventiveCare?.iptpDose || "---"} />
           <InfoRow label="ITN Given" value={visit.preventiveCare?.itnGiven ? "Yes" : "No"} />
+        </div>
+      )}
+    </>
+  );
+}
+
+// Nurse-facing subset — general nursing vitals only (BP, weight/height/BMI,
+// temperature, pulse, respiration, fundal height). Fetal heart rate,
+// presentation, urine output, pre-eclampsia symptoms/fetal findings, and
+// preventive care are doctor-only and simply don't appear here. Because
+// `vitals` is still initialized from the full initialVitalsState(visit) and
+// vitalsPayload() sends whatever the state object holds, any doctor-entered
+// values for the fields not shown here pass through unchanged when a nurse
+// saves — nothing gets cleared just because this form doesn't render them.
+export function NurseVitalsForm({ visit, isOpen, vitals, setVitals }) {
+  return (
+    <>
+      <p className="md-modal__section">Vitals</p>
+      {isOpen ? (
+        <div className="md-edit-grid">
+          <label className="md-edit-field">
+            <span>Systolic BP (mmHg)</span>
+            <input type="number" value={vitals.systolicBP} onChange={(e) => setVitals((v) => ({ ...v, systolicBP: e.target.value }))} placeholder="120" />
+          </label>
+          <label className="md-edit-field">
+            <span>Diastolic BP (mmHg)</span>
+            <input type="number" value={vitals.diastolicBP} onChange={(e) => setVitals((v) => ({ ...v, diastolicBP: e.target.value }))} placeholder="80" />
+          </label>
+          <label className="md-edit-field">
+            <span>Weight (kg)</span>
+            <input type="number" step="0.1" value={vitals.weight} onChange={(e) => setVitals((v) => ({ ...v, weight: e.target.value }))} placeholder="62.5" />
+          </label>
+          <label className="md-edit-field">
+            <span>Height (cm)</span>
+            <input type="number" step="0.1" value={vitals.height} onChange={(e) => setVitals((v) => ({ ...v, height: e.target.value }))} placeholder="160" />
+          </label>
+          <div className="md-edit-field">
+            <span>BMI</span>
+            <p className="md-lab-visit__notes" style={{ margin: 0 }}>
+              <BMIValue weight={vitals.weight} height={vitals.height} />
+            </p>
+          </div>
+          <label className="md-edit-field">
+            <span>Temperature (°C)</span>
+            <input type="number" step="0.1" value={vitals.temperature} onChange={(e) => setVitals((v) => ({ ...v, temperature: e.target.value }))} placeholder="36.8" />
+          </label>
+          <label className="md-edit-field">
+            <span>Pulse Rate (bpm)</span>
+            <input type="number" value={vitals.pulseRate} onChange={(e) => setVitals((v) => ({ ...v, pulseRate: e.target.value }))} placeholder="78" />
+          </label>
+          <label className="md-edit-field">
+            <span>Respiration Rate (breaths/min)</span>
+            <input type="number" value={vitals.respirationRate} onChange={(e) => setVitals((v) => ({ ...v, respirationRate: e.target.value }))} placeholder="16" />
+          </label>
+          <label className="md-edit-field">
+            <span>Fundal Height (cm)</span>
+            <input type="number" value={vitals.fundalHeight} onChange={(e) => setVitals((v) => ({ ...v, fundalHeight: e.target.value }))} placeholder="28" />
+          </label>
+        </div>
+      ) : (
+        <div className="md-info-grid">
+          <InfoRow label="Blood Pressure" value={visit.vitals?.systolicBP ? `${visit.vitals.systolicBP}/${visit.vitals.diastolicBP || "--"} mmHg` : "---"} />
+          <InfoRow label="Weight" value={visit.vitals?.weight ? `${visit.vitals.weight} kg` : "---"} />
+          <InfoRow label="Height" value={visit.vitals?.height ? `${visit.vitals.height} cm` : "---"} />
+          <InfoRow label="BMI" value={<BMIValue weight={visit.vitals?.weight} height={visit.vitals?.height} placeholder="---" />} />
+          <InfoRow label="Temperature" value={visit.vitals?.temperature ? `${visit.vitals.temperature} °C` : "---"} />
+          <InfoRow label="Pulse Rate" value={visit.vitals?.pulseRate ? `${visit.vitals.pulseRate} bpm` : "---"} />
+          <InfoRow label="Respiration Rate" value={visit.vitals?.respirationRate ? `${visit.vitals.respirationRate} breaths/min` : "---"} />
+          <InfoRow label="Fundal Height" value={visit.vitals?.fundalHeight ? `${visit.vitals.fundalHeight} cm` : "---"} />
         </div>
       )}
     </>

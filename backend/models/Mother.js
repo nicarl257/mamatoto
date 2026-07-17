@@ -35,6 +35,8 @@ const motherSchema = new mongoose.Schema({
   nhifNumber:     { type: String },
   county:         { type: String },
   subCounty:      { type: String },
+  locationOfResidence:   { type: String }, // free text - e.g. estate/village/landmark, more specific than county/sub-county
+  nearestHealthFacility: { type: String }, // free text - KENYA_HOSPITALS only covers Level 5/6 referral hospitals, not the local clinic a mother is actually near
   nextOfKinName:  { type: String },
   nextOfKinPhone: { type: String },
   bloodType:      { type: String },

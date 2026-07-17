@@ -12,13 +12,17 @@ const PREECLAMPSIA_CLASSIFICATIONS = ['unknown', 'none', 'without_severe_feature
 // Proteinuria is requested/resulted through the Lab system like every other
 // test (see LabVisit + frontend/src/data/labTests.js), not entered here.
 const vitalsSchema = new mongoose.Schema({
-  systolicBP:     { type: Number },
-  diastolicBP:    { type: Number },
-  weight:         { type: Number }, // kg
-  fundalHeight:   { type: Number }, // cm
-  fetalHeartRate: { type: Number }, // bpm
-  presentation:   { type: String, enum: PRESENTATIONS },
-  urineOutput24h: { type: Number }, // mL - oliguria check
+  systolicBP:       { type: Number },
+  diastolicBP:      { type: Number },
+  weight:           { type: Number }, // kg
+  height:           { type: Number }, // cm - with weight, drives the computed BMI shown in the form (not persisted, derived on read)
+  temperature:      { type: Number }, // Celsius
+  pulseRate:        { type: Number }, // bpm
+  respirationRate:  { type: Number }, // breaths/min
+  fundalHeight:     { type: Number }, // cm
+  fetalHeartRate:   { type: Number }, // bpm
+  presentation:     { type: String, enum: PRESENTATIONS },
+  urineOutput24h:   { type: Number }, // mL - oliguria check
 }, { _id: false });
 
 // Preventive care given during this visit, logged for national-guideline compliance.
