@@ -27,6 +27,8 @@ import LabDashboard from './pages/LabDashboard';
 import NurseShell from './pages/NurseShell';
 import NurseDashboard from './pages/NurseDashboard';
 import NurseMotherView from './pages/NurseMotherView';
+import StaffPreeclampsiaRisk from './pages/StaffPreeclampsiaRisk';
+import DoctorPreeclampsiaRisk from './pages/DoctorPreeclampsiaRisk';
 
 function ComingSoon({ title }) {
   return (
@@ -138,6 +140,11 @@ function App() {
               <Laboratory />
             </RequireStaffAuth>
           } />
+          <Route path="preeclampsia-risk" element={
+            <RequireStaffAuth>
+              <StaffPreeclampsiaRisk />
+            </RequireStaffAuth>
+          } />
           <Route path="billing"           element={<ComingSoon title="Billing" />} />
           <Route path="referrals"         element={<ComingSoon title="Referrals" />} />
           <Route path="settings"          element={<ComingSoon title="Settings" />} />
@@ -170,6 +177,7 @@ function App() {
         >
           <Route index element={<Navigate to="dashboard" replace />} />
           <Route path="dashboard" element={<DoctorDashboard />} />
+          <Route path="preeclampsia-risk" element={<DoctorPreeclampsiaRisk />} />
           <Route path="mothers/:id" element={<DoctorMotherView />} />
         </Route>
 
@@ -197,6 +205,7 @@ function App() {
         >
           <Route index element={<Navigate to="dashboard" replace />} />
           <Route path="dashboard" element={<NurseDashboard />} />
+          <Route path="preeclampsia-risk" element={<StaffPreeclampsiaRisk />} />
           <Route path="mothers/:id" element={<NurseMotherView />} />
         </Route>
 

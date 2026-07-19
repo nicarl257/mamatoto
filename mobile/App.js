@@ -11,7 +11,7 @@ import CustomTabBar from './src/components/CustomTabBar';
 import LoginScreen from './src/screens/LoginScreen';
 import DashboardScreen from './src/screens/DashboardScreen';
 import ExploreScreen from './src/screens/ExploreScreen';
-import MiBandSyncScreen from './src/screens/MiBandSyncScreen';
+import FitProSyncScreen from './src/screens/FitProSyncScreen';
 import AlertsScreen from './src/screens/AlertsScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
 import MedicationScreen from './src/screens/MedicationScreen';
@@ -30,7 +30,7 @@ function MotherTabs({ onLogout }) {
         {(props) => <DashboardScreen {...props} onLogout={onLogout} />}
       </Tab.Screen>
       <Tab.Screen name="Explore" component={ExploreScreen} />
-      <Tab.Screen name="Device" component={MiBandSyncScreen} />
+      <Tab.Screen name="Device" component={FitProSyncScreen} />
       <Tab.Screen name="Alerts" component={AlertsScreen} />
       <Tab.Screen name="Profile">
         {(props) => <ProfileScreen {...props} onLogout={onLogout} />}

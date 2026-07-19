@@ -8,9 +8,11 @@ const healthReadingSchema = new mongoose.Schema({
   },
   timestamp: { type: Date, default: Date.now },
 
-  // Vitals from the Arduino (MAX30102) BLE device
+  // Vitals from the connected wearable
   heartRate: { type: Number },          // bpm
   bloodOxygen: { type: Number },        // SpO2 %
+  bloodPressureSystolic: { type: Number },  // mmHg
+  bloodPressureDiastolic: { type: Number }, // mmHg
   stressLevel: { type: Number },        // 0-100
   steps: { type: Number },
   sleepHours: { type: Number },

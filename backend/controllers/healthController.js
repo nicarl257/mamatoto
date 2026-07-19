@@ -39,13 +39,20 @@ function generateAlerts(data) {
 // POST /api/health - called by mobile bridge
 exports.ingestReading = async (req, res) => {
   try {
-    const { motherId, heartRate, bloodOxygen, stressLevel, steps, sleepHours, bodyTemperature, source } = req.body;
+    const {
+      motherId, heartRate, bloodOxygen, bloodPressureSystolic, bloodPressureDiastolic,
+      stressLevel, steps, sleepHours, bodyTemperature, source,
+    } = req.body;
     if (!motherId) return res.status(400).json({ message: 'motherId required' });
 
+    // Blood pressure isn't run through generateAlerts()/auto-SMS - optical wrist
+    // sensors are known-inaccurate for BP, so treat it as informational-only for now
+    // rather than risk false alarms to health workers off a low-confidence reading.
     const alerts = generateAlerts({ heartRate, bloodOxygen, stressLevel, bodyTemperature });
 
     const reading = await HealthReading.create({
-      motherId, heartRate, bloodOxygen, stressLevel, steps, sleepHours, bodyTemperature, source, alerts
+      motherId, heartRate, bloodOxygen, bloodPressureSystolic, bloodPressureDiastolic,
+      stressLevel, steps, sleepHours, bodyTemperature, source, alerts,
     });
 
     // Emit real-time update via socket.io (attached to req.app)

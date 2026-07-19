@@ -28,4 +28,9 @@ export const getMyMotherPrescriptions = (id) =>
 export const createMyPrescription = (id, data) =>
   clinicianApi.post(`/clinician-portal/mothers/${id}/prescriptions`, data);
 
+// Shared clinical tooling - the same endpoint the Staff and Nurse portals
+// call, reached here with the clinician token.
+export const calculatePreeclampsiaRisk = (data) =>
+  clinicianApi.post('/preeclampsia-risk/calculate', data);
+
 export default clinicianApi;

@@ -3,7 +3,7 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
 
-    <!-- Bluetooth (Arduino vitals device via BLE) -->
+    <!-- Bluetooth (Redmi Watch 5 Active vitals device, classic Bluetooth/RFCOMM) -->
     <!-- Android 12+ (API 31+) -->
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />

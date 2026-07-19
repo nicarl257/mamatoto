@@ -52,6 +52,7 @@ app.use('/api/lab-scientist-portal', require('./routes/labScientistPortal'));
 app.use('/api/health-worker-auth', require('./routes/healthWorkerAuth'));
 app.use('/api/mother-auth', require('./routes/motherAuth'));
 app.use('/api/mother-portal', require('./routes/motherPortal'));
+app.use('/api/preeclampsia-risk', require('./routes/preeclampsiaRisk'));
 app.use('/api/emergencies', require('./routes/emergencies'));
 app.use('/api/login-events', require('./routes/loginEvents'));
 
