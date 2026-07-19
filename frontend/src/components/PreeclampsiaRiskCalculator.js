@@ -40,7 +40,14 @@ const MEDICAL_HISTORY = [
   { key: 'sleOrAps', label: 'SLE or antiphospholipid syndrome' },
   { key: 'chronicKidneyDisease', label: 'Chronic kidney disease' },
   { key: 'familyHistoryPreeclampsia', label: 'Family history of pre-eclampsia' },
-  { key: 'multiplePregnancy', label: 'Multiple pregnancy (twins or more)' },
+  // "Multiple pregnancy" is about THIS pregnancy (twins/triplets), not about
+  // having been pregnant before - the label spells that out because it sat
+  // next to "First pregnancy" and read as a contradiction.
+  { key: 'multiplePregnancy', label: 'Carrying twins or more (this pregnancy)' },
+  { key: 'hiv', label: 'HIV' },
+  { key: 'malaria', label: 'Malaria' },
+  { key: 'tuberculosis', label: 'Tuberculosis' },
+  { key: 'sickleCell', label: 'Sickle cell disease' },
 ];
 
 const EMPTY_FORM = {
@@ -59,6 +66,10 @@ const EMPTY_FORM = {
   chronicKidneyDisease: false,
   familyHistoryPreeclampsia: false,
   multiplePregnancy: false,
+  hiv: false,
+  malaria: false,
+  tuberculosis: false,
+  sickleCell: false,
 };
 
 function ageFromDateOfBirth(dob) {
@@ -416,7 +427,8 @@ export default function PreeclampsiaRiskCalculator({ calculate, loadMothers, sav
                   risk={result.risks.anyPreeclampsia.risk} oneIn={result.risks.anyPreeclampsia.oneIn} />
               </div>
 
-              {(result.nice.highRiskFactors.length > 0 || result.nice.moderateRiskFactors.length > 0) && (
+              {(result.nice.highRiskFactors.length > 0 || result.nice.moderateRiskFactors.length > 0
+                || (result.nice.comorbidities?.length ?? 0) > 0) && (
                 <div className="pe-panel">
                   <h3>Risk factors</h3>
                   {result.nice.highRiskFactors.map((f) => (
@@ -428,6 +440,16 @@ export default function PreeclampsiaRiskCalculator({ calculate, loadMothers, sav
                   {result.nice.moderateRiskFactors.map((f) => (
                     <div className="pe-factor" key={f}>
                       <span className="pe-factor__tag">Moderate</span>
+                      <span>{f}</span>
+                    </div>
+                  ))}
+                  {/* Recorded comorbidities carry no published weight in the
+                      model, so they are listed for the clinician without a
+                      severity grade. Optional chaining keeps this compatible
+                      with a backend that predates the field. */}
+                  {(result.nice.comorbidities || []).map((f) => (
+                    <div className="pe-factor" key={f}>
+                      <span className="pe-factor__tag pe-factor__tag--noted">Noted</span>
                       <span>{f}</span>
                     </div>
                   ))}
@@ -449,13 +471,12 @@ export default function PreeclampsiaRiskCalculator({ calculate, loadMothers, sav
               )}
 
               {outsideScreeningWindow && (
-                <p className="pe-note">Best assessed at 11–13 weeks.</p>
+                <p className="pe-note">
+                  Screened at {form.currentGestationWeeks} weeks. This screening is
+                  designed for 11–13 weeks of pregnancy, so treat this result as a
+                  rough guide rather than a definitive figure.
+                </p>
               )}
-
-              <p className="pe-source">
-                Maternal factors only — biomarkers not included.
-                <br />FMF competing-risks model, Wright et al. <em>AJOG</em> 2015.
-              </p>
             </>
           )}
         </aside>

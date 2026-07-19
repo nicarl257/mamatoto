@@ -61,6 +61,10 @@ export const rejectNurse = (id) => api.put(`/nurses/${id}/reject`).then((res) =>
 export const getLabScientist = (id) => api.get(`/lab-scientists/${id}`);
 export const createLabScientist = (data) => api.post('/lab-scientists', data).then((res) => { invalidateCache('labScientists'); return res; });
 export const updateLabScientist = (id, data) => api.put(`/lab-scientists/${id}`, data).then((res) => { invalidateCache('labScientists'); return res; });
+export const getRadiologists = () => cachedGet('radiologists', LIST_TTL, () => api.get('/radiologists'));
+export const createRadiologist = (data) => api.post('/radiologists', data).then((res) => { invalidateCache('radiologists'); return res; });
+export const updateRadiologist = (id, data) => api.put(`/radiologists/${id}`, data).then((res) => { invalidateCache('radiologists'); return res; });
+export const getAllRadiologyOrders = () => api.get('/radiology');
 export const getEmergencies = () => api.get('/emergencies');
 export const acknowledgeEmergency = (id) => api.put(`/emergencies/${id}/acknowledge`);
 export const getDeviceAlerts = () => api.get('/device-alerts');

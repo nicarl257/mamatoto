@@ -217,8 +217,24 @@ const NICE_MODERATE_RISK = {
   ageOver40: 'Age 40 or older',
   bmiOver35: 'BMI 35 kg/m² or above at booking',
   familyHistoryPreeclampsia: 'Family history of pre-eclampsia',
-  multiplePregnancy: 'Multiple pregnancy',
+  multiplePregnancy: 'Twin or multiple pregnancy (this pregnancy)',
   intervalOver10Years: 'More than 10 years since last pregnancy',
+};
+
+// Comorbidities common in this population that the clinical team wants
+// captured at screening. Neither the FMF regression nor the NICE checklist
+// publishes a weight for any of them, so they are recorded and shown on the
+// result but do not move the calculated risk or the aspirin decision -
+// inventing coefficients would silently corrupt the output (see the scope
+// note at the top of this file). If the medical team decides one of these
+// should count towards aspirin prophylaxis, move its label into
+// NICE_HIGH_RISK or NICE_MODERATE_RISK and add the matching `if` in
+// evaluateNiceChecklist; that alone changes the aspirin logic.
+const COMORBIDITIES = {
+  hiv: 'HIV',
+  malaria: 'Malaria',
+  tuberculosis: 'Tuberculosis',
+  sickleCell: 'Sickle cell disease',
 };
 
 function evaluateNiceChecklist(input) {
@@ -241,9 +257,16 @@ function evaluateNiceChecklist(input) {
     moderate.push(NICE_MODERATE_RISK.intervalOver10Years);
   }
 
+  const comorbidities = [];
+  if (input.hiv) comorbidities.push(COMORBIDITIES.hiv);
+  if (input.malaria) comorbidities.push(COMORBIDITIES.malaria);
+  if (input.tuberculosis) comorbidities.push(COMORBIDITIES.tuberculosis);
+  if (input.sickleCell) comorbidities.push(COMORBIDITIES.sickleCell);
+
   return {
     highRiskFactors: high,
     moderateRiskFactors: moderate,
+    comorbidities,
     // NICE: offer aspirin for one high-risk factor or two moderate ones.
     aspirinIndicated: high.length >= 1 || moderate.length >= 2,
   };
@@ -272,6 +295,10 @@ function normaliseInput(raw = {}) {
     chronicKidneyDisease: !!raw.chronicKidneyDisease,
     familyHistoryPreeclampsia: !!raw.familyHistoryPreeclampsia,
     multiplePregnancy: !!raw.multiplePregnancy,
+    hiv: !!raw.hiv,
+    malaria: !!raw.malaria,
+    tuberculosis: !!raw.tuberculosis,
+    sickleCell: !!raw.sickleCell,
   };
 }
 

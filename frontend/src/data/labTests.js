@@ -2,6 +2,7 @@ export const LAB_TEST_CATALOG = [
   "Urine Protein (Dipstick)",
   "Urine Protein (24h)",
   "Urine Protein/Creatinine Ratio",
+  "Urine Output (24h)",
   "Hemoglobin",
   "Platelet Count",
   "ALT",
@@ -29,6 +30,9 @@ const LAB_REFERENCE_RANGES = {
   "Urine Protein (Dipstick)":        { type: "qualitative", range: "Negative" },
   "Urine Protein (24h)":             { type: "numeric", low: 0,    high: 0.3,  range: "<0.3 g/24h" },
   "Urine Protein/Creatinine Ratio":  { type: "numeric", low: 0,    high: 0.3,  range: "<0.3 mg/mg" },
+  // <500 mL/24h is oliguria - a pre-eclampsia severe feature; the backend
+  // rule engine reads this test by name (backend/services/preeclampsia.js).
+  "Urine Output (24h)":              { type: "numeric", low: 500,  high: 2000, range: "500-2000 mL/24h" },
   "Hemoglobin":                      { type: "numeric", low: 11,   high: 16,   range: "11-16 g/dL" },
   "Platelet Count":                  { type: "numeric", low: 150,  high: 450,  range: "150-450 x10⁹/L" },
   "ALT":                             { type: "numeric", low: 7,    high: 56,   range: "7-56 U/L" },

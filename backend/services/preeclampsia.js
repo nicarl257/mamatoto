@@ -116,7 +116,13 @@ function evaluateSevereFeatures({ vitals = {}, symptoms = {}, fetalAssessment = 
   const creatinine = getLatestLabValue(labVisits, 'Serum Creatinine');
   if (creatinine != null && creatinine > 1.2) features.push('RENAL_INSUFFICIENCY');
 
-  if (urineOutput24h != null && urineOutput24h < 500) features.push('OLIGURIA');
+  // Urine output moved from the visit vitals to the lab request flow
+  // ("Urine Output (24h)" in the catalog); the vitals field is still read so
+  // visits recorded before the move keep triggering the check.
+  const urineOutputLab = getLatestLabValue(labVisits, 'Urine Output (24h)');
+  if ((urineOutput24h != null && urineOutput24h < 500) || (urineOutputLab != null && urineOutputLab < 500)) {
+    features.push('OLIGURIA');
+  }
 
   const platelets = getLatestLabValue(labVisits, 'Platelet Count');
   if (platelets != null && platelets < 150) features.push('THROMBOCYTOPENIA');

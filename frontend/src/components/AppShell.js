@@ -48,6 +48,18 @@ function IconLab() {
     </svg>
   );
 }
+function IconRadiology() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M3 7V5a2 2 0 0 1 2-2h2" />
+      <path d="M17 3h2a2 2 0 0 1 2 2v2" />
+      <path d="M21 17v2a2 2 0 0 1-2 2h-2" />
+      <path d="M7 21H5a2 2 0 0 1-2-2v-2" />
+      <path d="M7 12a5 5 0 0 1 10 0" />
+      <circle cx="12" cy="12" r="1" />
+    </svg>
+  );
+}
 function IconRiskScreening() {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -110,6 +122,7 @@ const NAV = [
   { to: '/dashboard/patients',         end: false, label: 'Mothers',           icon: <IconPatients /> },
   { to: '/dashboard/staff',            end: false, label: 'Staff',             icon: <IconCHW /> },
   { to: '/dashboard/laboratory',       end: false, label: 'Laboratory',        icon: <IconLab /> },
+  { to: '/dashboard/radiology',        end: false, label: 'Radiology',         icon: <IconRadiology /> },
   { to: '/dashboard/preeclampsia-risk', end: false, label: 'PE Risk Screening', icon: <IconRiskScreening /> },
   { to: '/dashboard/billing',          end: false, label: 'Billing',           icon: <IconBilling /> },
   { to: '/dashboard/referrals',        end: false, label: 'Referrals',         icon: <IconReferrals /> },

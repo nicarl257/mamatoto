@@ -8,6 +8,8 @@ const {
   getMyMotherLatestReading,
   getMyMotherLabs,
   orderMyLabTest,
+  getMyMotherRadiology,
+  orderMyUltrasound,
   getMyMotherVisits,
   createMyVisit,
   updateMyVisit,
@@ -22,6 +24,8 @@ router.get('/mothers/:id/readings',          getMyMotherReadings);
 router.get('/mothers/:id/readings/latest',   getMyMotherLatestReading);
 router.get('/mothers/:id/labs',              getMyMotherLabs);
 router.post('/mothers/:id/labs',             orderMyLabTest);
+router.get('/mothers/:id/radiology',         getMyMotherRadiology);
+router.post('/mothers/:id/radiology',        orderMyUltrasound);
 router.get('/mothers/:id/visits',            getMyMotherVisits);
 router.post('/mothers/:id/visits',           createMyVisit);
 router.put('/mothers/:id/visits/:visitId',   updateMyVisit);

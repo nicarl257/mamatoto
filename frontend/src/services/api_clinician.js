@@ -19,6 +19,8 @@ export const getMyMotherLatestReading = (id) =>
   clinicianApi.get(`/clinician-portal/mothers/${id}/readings/latest`);
 export const getMyMotherLabs = (id) => clinicianApi.get(`/clinician-portal/mothers/${id}/labs`);
 export const orderMyLabTest = (id, data) => clinicianApi.post(`/clinician-portal/mothers/${id}/labs`, data);
+export const getMyMotherRadiology = (id) => clinicianApi.get(`/clinician-portal/mothers/${id}/radiology`);
+export const orderMyUltrasound = (id, data) => clinicianApi.post(`/clinician-portal/mothers/${id}/radiology`, data);
 export const getMyMotherVisits = (id) => clinicianApi.get(`/clinician-portal/mothers/${id}/visits`);
 export const createMyVisit = (id, data) => clinicianApi.post(`/clinician-portal/mothers/${id}/visits`, data);
 export const updateMyVisit = (id, visitId, data) =>

@@ -13,6 +13,7 @@ import Clinicians from './components/Clinicians';
 import ClinicianDetails from './components/ClinicianDetails';
 import LabScientists from './components/LabScientists';
 import Laboratory from './components/Laboratory';
+import Radiology from './components/Radiology';
 import MotherDetails from './components/MotherDetails';
 import StaffLogin from './pages/StaffLogin';
 import StaffSignup from './pages/StaffSignup';
@@ -24,6 +25,8 @@ import DoctorDashboard from './pages/DoctorDashboard';
 import DoctorMotherView from './pages/DoctorMotherView';
 import LabShell from './pages/LabShell';
 import LabDashboard from './pages/LabDashboard';
+import RadiologistShell from './pages/RadiologistShell';
+import RadiologistDashboard from './pages/RadiologistDashboard';
 import NurseShell from './pages/NurseShell';
 import NurseDashboard from './pages/NurseDashboard';
 import NurseMotherView from './pages/NurseMotherView';
@@ -59,6 +62,11 @@ function RequireDoctorAuth({ children }) {
 
 function RequireLabAuth({ children }) {
   const token = localStorage.getItem('mamatoto_labscientist_token');
+  return token ? children : <Navigate to="/login" replace />;
+}
+
+function RequireRadiologistAuth({ children }) {
+  const token = localStorage.getItem('mamatoto_radiologist_token');
   return token ? children : <Navigate to="/login" replace />;
 }
 
@@ -140,6 +148,11 @@ function App() {
               <Laboratory />
             </RequireStaffAuth>
           } />
+          <Route path="radiology" element={
+            <RequireStaffAuth>
+              <Radiology />
+            </RequireStaffAuth>
+          } />
           <Route path="preeclampsia-risk" element={
             <RequireStaffAuth>
               <StaffPreeclampsiaRisk />
@@ -192,6 +205,19 @@ function App() {
         >
           <Route index element={<Navigate to="dashboard" replace />} />
           <Route path="dashboard" element={<LabDashboard />} />
+        </Route>
+
+        {/* Radiologist portal routes - sign-in also lives on the shared /login page */}
+        <Route
+          path="/radiologist"
+          element={
+            <RequireRadiologistAuth>
+              <RadiologistShell />
+            </RequireRadiologistAuth>
+          }
+        >
+          <Route index element={<Navigate to="dashboard" replace />} />
+          <Route path="dashboard" element={<RadiologistDashboard />} />
         </Route>
 
         {/* Nurse portal routes - sign-in lives on the shared /login page (Staff or HW tab) */}

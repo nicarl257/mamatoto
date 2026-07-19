@@ -1,6 +1,7 @@
 const jwt = require('jsonwebtoken');
 const Clinician = require('../models/Clinician');
 const LabScientist = require('../models/LabScientist');
+const Radiologist = require('../models/Radiologist');
 const User = require('../models/User');
 const { recordLogin } = require('../services/loginEvents');
 
@@ -34,6 +35,14 @@ exports.login = async (req, res) => {
         return res.status(403).json({ message: 'This account has been deactivated. Contact your administrator.' });
       }
       return res.json({ token: generateToken(labScientist._id, 'labScientist'), workerType: 'labScientist' });
+    }
+
+    const radiologist = await Radiologist.findOne({ nationalId: id });
+    if (radiologist && normalizePhone(radiologist.phone) === normalizePhone(phone)) {
+      if (radiologist.status !== 'Active') {
+        return res.status(403).json({ message: 'This account has been deactivated. Contact your administrator.' });
+      }
+      return res.json({ token: generateToken(radiologist._id, 'radiologist'), workerType: 'radiologist' });
     }
 
     // Nurses are Users (role: 'nurse'), not a separate roster - same

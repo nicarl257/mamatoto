@@ -91,6 +91,9 @@ export default function StaffLogin() {
         if (workerType === "labScientist") {
           localStorage.setItem("mamatoto_labscientist_token", token);
           navigate("/lab/dashboard");
+        } else if (workerType === "radiologist") {
+          localStorage.setItem("mamatoto_radiologist_token", token);
+          navigate("/radiologist/dashboard");
         } else if (workerType === "nurse") {
           localStorage.setItem("mamatoto_nurse_token", token);
           navigate("/nurse/dashboard");

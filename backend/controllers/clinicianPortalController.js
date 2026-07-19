@@ -1,6 +1,7 @@
 const Mother = require('../models/Mother');
 const HealthReading = require('../models/HealthReading');
 const LabVisit = require('../models/LabVisit');
+const RadiologyOrder = require('../models/RadiologyOrder');
 const Visit = require('../models/Visit');
 const Prescription = require('../models/Prescription');
 const { reassessMother } = require('../services/preeclampsia');
@@ -155,6 +156,44 @@ exports.orderMyLabTest = async (req, res) => {
       orderedBy: req.clinician._id,
     });
     res.status(201).json(labVisit);
+  } catch (err) { res.status(err.status || 500).json({ message: err.message }); }
+};
+
+// GET /api/clinician-portal/mothers/:id/radiology - scan requests + reports,
+// so a report the radiologist just posted shows up like a fulfilled lab order
+exports.getMyMotherRadiology = async (req, res) => {
+  try {
+    await assertAssigned(req.clinician, req.params.id);
+    const orders = await RadiologyOrder.find({ mother: req.params.id })
+      .populate('reportedBy', 'name qualification')
+      .sort({ requestDate: -1 });
+    res.json(orders);
+  } catch (err) { res.status(err.status || 500).json({ message: err.message }); }
+};
+
+// POST /api/clinician-portal/mothers/:id/radiology - doctor requests an
+// obstetric ultrasound, optionally tied to a visit. Goes straight to the
+// radiologist portal's pending queue, the same way lab orders reach the lab.
+exports.orderMyUltrasound = async (req, res) => {
+  try {
+    await assertAssigned(req.clinician, req.params.id);
+    const { visit, indication, requestDate } = req.body;
+
+    if (visit) {
+      const linkedVisit = await Visit.findOne({ _id: visit, mother: req.params.id });
+      if (!linkedVisit) return res.status(404).json({ message: 'Visit not found' });
+    }
+
+    const order = await RadiologyOrder.create({
+      mother: req.params.id,
+      visit: visit || undefined,
+      scanType: 'Obstetric Ultrasound',
+      indication: (indication || '').trim(),
+      requestDate: requestDate || Date.now(),
+      status: 'requested',
+      orderedBy: req.clinician._id,
+    });
+    res.status(201).json(order);
   } catch (err) { res.status(err.status || 500).json({ message: err.message }); }
 };
 

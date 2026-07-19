@@ -7,6 +7,8 @@ import {
   getMyMotherLatestReading,
   getMyMotherLabs,
   orderMyLabTest,
+  getMyMotherRadiology,
+  orderMyUltrasound,
   getMyMotherVisits,
   createMyVisit,
   updateMyVisit,
@@ -14,10 +16,11 @@ import {
   createMyPrescription,
 } from "../services/api_clinician";
 import { LAB_TEST_CATALOG } from "../data/labTests";
+import { UltrasoundReportRows } from "./RadiologistDashboard";
 import { SEVERE_FEATURE_LABELS, DIAGNOSTIC_CRITERIA_LABELS, CLASSIFICATION_LABELS, emptyPreeclampsiaAssessment } from "../data/preeclampsia";
 import VisitVitalsForm, {
   VisitNotesForm, NewVisitModal,
-  initialVitalsState, initialPreventiveCareState, initialSymptomsState, initialFetalAssessmentState,
+  initialVitalsState, initialPreventiveCareState, initialSymptomsState,
   vitalsPayload, preventiveCarePayload,
 } from "../components/VisitVitalsForm";
 import "../components/StaffDashboard.css";
@@ -51,6 +54,7 @@ export default function DoctorMotherView() {
   const [reading, setReading] = useState(null);
   const [history, setHistory] = useState([]);
   const [labVisits, setLabVisits] = useState([]);
+  const [radiologyOrders, setRadiologyOrders] = useState([]);
   const [visits, setVisits] = useState([]);
   const [prescriptions, setPrescriptions] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -72,15 +76,17 @@ export default function DoctorMotherView() {
       getMyMotherLatestReading(id).catch(() => ({ data: null })),
       getMyMotherReadings(id, { limit: 20 }).catch(() => ({ data: [] })),
       getMyMotherLabs(id).catch(() => ({ data: [] })),
+      getMyMotherRadiology(id).catch(() => ({ data: [] })),
       getMyMotherVisits(id).catch(() => ({ data: [] })),
       getMyMotherPrescriptions(id).catch(() => ({ data: [] })),
     ])
-      .then(([mRes, rRes, hRes, lRes, vRes, pRes]) => {
+      .then(([mRes, rRes, hRes, lRes, radRes, vRes, pRes]) => {
         if (!mounted) return;
         setMother(mRes.data);
         setReading(rRes.data);
         setHistory(hRes.data || []);
         setLabVisits(lRes.data || []);
+        setRadiologyOrders(radRes.data || []);
         setVisits(vRes.data || []);
         setPrescriptions(pRes.data || []);
       })
@@ -97,12 +103,16 @@ export default function DoctorMotherView() {
     return () => { mounted = false; };
   }, [id, navigate]);
 
-  // Keep lab orders fresh so a result the lab just posted shows up here
-  // (including inside an open visit's Lab Orders section) without a reload.
+  // Keep lab orders and scan requests fresh so a result the lab or the
+  // radiologist just posted shows up here (including inside an open visit's
+  // orders sections) without a reload.
   useEffect(() => {
     const interval = setInterval(() => {
       getMyMotherLabs(id)
         .then((res) => setLabVisits(res.data || []))
+        .catch(() => {});
+      getMyMotherRadiology(id)
+        .then((res) => setRadiologyOrders(res.data || []))
         .catch(() => {});
     }, 10000);
     return () => clearInterval(interval);
@@ -142,6 +152,11 @@ export default function DoctorMotherView() {
       visit: visitId,
     });
     setLabVisits((prev) => [res.data, ...prev]);
+  }
+
+  async function handleOrderUltrasound(visitId, indication) {
+    const res = await orderMyUltrasound(id, { visit: visitId, indication });
+    setRadiologyOrders((prev) => [res.data, ...prev]);
   }
 
   async function handleCreatePrescription(payload) {
@@ -352,6 +367,33 @@ export default function DoctorMotherView() {
               </div>
 
               <div className="md-card">
+                <h2 className="md-card__title">Ultrasound Reports</h2>
+                {radiologyOrders.length > 0 ? (
+                  <div className="md-lab-visits">
+                    {radiologyOrders.map((o) => (
+                      <div key={o._id} className="md-lab-visit">
+                        <div className="md-lab-visit__date">
+                          {o.scanType || "Obstetric Ultrasound"} &middot; {new Date(o.requestDate).toLocaleDateString("en-KE", { day: "numeric", month: "short", year: "numeric" })}
+                          {o.status === "completed" && o.reportedBy?.name ? ` - ${o.reportedBy.name}` : ""}
+                        </div>
+                        {o.status === "completed" && o.report ? (
+                          <UltrasoundReportRows report={o.report} />
+                        ) : (
+                          <div className="md-lab-test-row">
+                            <span className="md-lab-test-row__name">{o.indication || "Awaiting radiologist"}</span>
+                            <span className="md-lab-test-row__result">Sent to radiology</span>
+                            <span className="md-lab-test-row__flag md-lab-test-row__flag--pending">pending</span>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="md-lab-empty">No ultrasound scans requested yet. Request one from an open visit.</p>
+                )}
+              </div>
+
+              <div className="md-card">
                 <div className="md-card__head">
                   <h2 className="md-card__title">Prescriptions</h2>
                   <button
@@ -475,12 +517,14 @@ export default function DoctorMotherView() {
         <VisitDetailModal
           visit={viewingVisit}
           labOrders={labVisits.filter((lv) => lv.visit === viewingVisit._id)}
+          radiologyOrders={radiologyOrders.filter((o) => o.visit === viewingVisit._id)}
           visitPrescriptions={prescriptions.filter((p) => p.visit === viewingVisit._id)}
           error={visitSaveError}
           isSubmitting={isSavingVisit}
           onClose={() => { setVisitSaveError(""); setViewingVisit(null); }}
           onSave={(payload) => handleSaveVisit(viewingVisit._id, payload)}
           onOrderLab={(testNames) => handleOrderLab(viewingVisit._id, testNames)}
+          onOrderUltrasound={(indication) => handleOrderUltrasound(viewingVisit._id, indication)}
           onPrescribe={(drugs, notes) => handlePrescribeInVisit(viewingVisit._id, drugs, notes)}
         />
       )}
@@ -498,7 +542,7 @@ export default function DoctorMotherView() {
 }
 
 
-function VisitDetailModal({ visit, labOrders, visitPrescriptions, onClose, onSave, onOrderLab, onPrescribe, error, isSubmitting }) {
+function VisitDetailModal({ visit, labOrders, radiologyOrders, visitPrescriptions, onClose, onSave, onOrderLab, onOrderUltrasound, onPrescribe, error, isSubmitting }) {
   const isOpen = visit.status === "open";
   const [isProcessing, setIsProcessing] = useState(false);
   const busy = isSubmitting || isProcessing;
@@ -510,18 +554,24 @@ function VisitDetailModal({ visit, labOrders, visitPrescriptions, onClose, onSav
   const [vitals, setVitals] = useState(initialVitalsState(visit));
   const [preventiveCare, setPreventiveCare] = useState(initialPreventiveCareState(visit));
   const [symptoms, setSymptoms] = useState(initialSymptomsState(visit));
-  const [fetalAssessment, setFetalAssessment] = useState(initialFetalAssessmentState(visit));
   const [showOrderLab, setShowOrderLab] = useState(false);
   const [orderTests, setOrderTests] = useState([""]);
   const [orderError, setOrderError] = useState("");
   const [isOrdering, setIsOrdering] = useState(false);
+  const [showOrderScan, setShowOrderScan] = useState(false);
+  const [scanIndication, setScanIndication] = useState("");
+  const [scanError, setScanError] = useState("");
+  const [isOrderingScan, setIsOrderingScan] = useState(false);
 
   async function handleSaveDraft(e) {
     e.preventDefault();
     if (busy) return;
     setIsProcessing(true);
     try {
-      await onSave({ notes, vitals: vitalsPayload(vitals), preventiveCare: preventiveCarePayload(preventiveCare), symptoms, fetalAssessment, nextVisitDate: nextVisitDate || null });
+      // fetalAssessment is deliberately not sent: the radiologist's report
+      // writes it server-side, and re-sending a stale copy from this modal
+      // would overwrite findings posted while the modal was open.
+      await onSave({ notes, vitals: vitalsPayload(vitals), preventiveCare: preventiveCarePayload(preventiveCare), symptoms, nextVisitDate: nextVisitDate || null });
     } finally {
       setIsProcessing(false);
     }
@@ -557,7 +607,7 @@ function VisitDetailModal({ visit, labOrders, visitPrescriptions, onClose, onSav
         }
       }
 
-      await onSave({ notes, vitals: vitalsPayload(vitals), preventiveCare: preventiveCarePayload(preventiveCare), symptoms, fetalAssessment, nextVisitDate: nextVisitDate || null, close: true });
+      await onSave({ notes, vitals: vitalsPayload(vitals), preventiveCare: preventiveCarePayload(preventiveCare), symptoms, nextVisitDate: nextVisitDate || null, close: true });
     } finally {
       setIsProcessing(false);
     }
@@ -587,6 +637,20 @@ function VisitDetailModal({ visit, labOrders, visitPrescriptions, onClose, onSav
       setOrderError(err?.response?.data?.message || "Unable to request lab test.");
     } finally {
       setIsOrdering(false);
+    }
+  }
+
+  async function handleOrderScanSubmit() {
+    setScanError("");
+    setIsOrderingScan(true);
+    try {
+      await onOrderUltrasound(scanIndication.trim());
+      setScanIndication("");
+      setShowOrderScan(false);
+    } catch (err) {
+      setScanError(err?.response?.data?.message || "Unable to request the ultrasound.");
+    } finally {
+      setIsOrderingScan(false);
     }
   }
 
@@ -621,8 +685,6 @@ function VisitDetailModal({ visit, labOrders, visitPrescriptions, onClose, onSav
             setPreventiveCare={setPreventiveCare}
             symptoms={symptoms}
             setSymptoms={setSymptoms}
-            fetalAssessment={fetalAssessment}
-            setFetalAssessment={setFetalAssessment}
           />
 
           <p className="md-modal__section">Lab Orders</p>
@@ -691,6 +753,58 @@ function VisitDetailModal({ visit, labOrders, visitPrescriptions, onClose, onSav
                 </button>
                 <button type="button" className="md-modal__save" onClick={handleOrderSubmit} disabled={isOrdering}>
                   {isOrdering ? "Requesting..." : "Send to Laboratory"}
+                </button>
+              </div>
+            </div>
+          )}
+
+          <p className="md-modal__section">Radiology</p>
+          {radiologyOrders && radiologyOrders.length > 0 ? (
+            <div className="md-lab-visits">
+              {radiologyOrders.map((o) => (
+                <div key={o._id} className="md-lab-visit">
+                  {o.status === "completed" && o.report ? (
+                    <UltrasoundReportRows report={o.report} />
+                  ) : (
+                    <div className="md-lab-test-row">
+                      <span className="md-lab-test-row__name">{o.scanType || "Obstetric Ultrasound"}</span>
+                      <span className="md-lab-test-row__result">
+                        {o.indication ? o.indication + " · " : ""}Awaiting the radiologist's report
+                      </span>
+                      <span className="md-lab-test-row__flag md-lab-test-row__flag--pending">pending</span>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="md-lab-empty">No scans requested for this visit yet.</p>
+          )}
+
+          {isOpen && !showOrderScan && (
+            <button type="button" className="md-lab-form-add" onClick={() => setShowOrderScan(true)}>
+              + Request Obstetric Ultrasound
+            </button>
+          )}
+
+          {isOpen && showOrderScan && (
+            <div className="md-edit-field md-edit-field--full">
+              {scanError && <p className="md-modal__error">{scanError}</p>}
+              <label className="md-edit-field md-edit-field--full">
+                <span>Indication (optional)</span>
+                <textarea
+                  rows={2}
+                  value={scanIndication}
+                  onChange={(e) => setScanIndication(e.target.value)}
+                  placeholder="Reason for the scan, e.g. growth assessment at 22 weeks"
+                />
+              </label>
+              <div className="md-modal__actions">
+                <button type="button" className="md-modal__cancel" onClick={() => { setShowOrderScan(false); setScanError(""); }} disabled={isOrderingScan}>
+                  Cancel
+                </button>
+                <button type="button" className="md-modal__save" onClick={handleOrderScanSubmit} disabled={isOrderingScan}>
+                  {isOrderingScan ? "Requesting..." : "Send to Radiology"}
                 </button>
               </div>
             </div>
