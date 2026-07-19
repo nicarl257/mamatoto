@@ -6,6 +6,7 @@ const cors = require('cors');
 const cron = require('node-cron');
 const connectDB = require('./config/db');
 const { sendDueVisitReminders } = require('./services/visitReminders');
+const { sweepOfflineDevices } = require('./services/deviceMonitor');
 
 const app = express();
 const server = http.createServer(app);
@@ -54,6 +55,7 @@ app.use('/api/mother-auth', require('./routes/motherAuth'));
 app.use('/api/mother-portal', require('./routes/motherPortal'));
 app.use('/api/preeclampsia-risk', require('./routes/preeclampsiaRisk'));
 app.use('/api/emergencies', require('./routes/emergencies'));
+app.use('/api/device-alerts', require('./routes/deviceAlerts'));
 app.use('/api/login-events', require('./routes/loginEvents'));
 
 // Socket.io: staff clients join a room per mother they're watching, and
@@ -78,6 +80,19 @@ cron.schedule('0 8 * * *', () => {
   sendDueVisitReminders()
     .then((sent) => sent && console.log(`Visit reminders: sent ${sent}`))
     .catch((err) => console.error('Visit reminder job failed:', err.message));
+});
+
+// Every 5 minutes - opens a DEVICE_OFFLINE alert for any monitored mother
+// whose band has been silent past deviceMonitor.DEVICE_OFFLINE_AFTER_MS, and
+// closes it again when readings resume. Runs on a schedule rather than on
+// ingest because it fires on the ABSENCE of data, which no request handler
+// is ever invoked for.
+cron.schedule('*/5 * * * *', () => {
+  sweepOfflineDevices({ io })
+    .then(({ raised, resolved }) => {
+      if (raised || resolved) console.log(`Device sweep: ${raised} raised, ${resolved} resolved`);
+    })
+    .catch((err) => console.error('Device offline sweep failed:', err.message));
 });
 
 const PORT = process.env.PORT || 5000;

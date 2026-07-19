@@ -39,6 +39,24 @@ export const onEmergency = (callback) => {
   socket.on('emergency', callback);
 };
 
+// Raised by the scheduled sweep in backend/services/deviceMonitor.js when a
+// wearable stops reporting, and resolved when it comes back.
+export const onDeviceAlert = (callback) => {
+  socket.on('device_alert', callback);
+};
+
+export const offDeviceAlert = (callback) => {
+  socket.off('device_alert', callback);
+};
+
+export const onDeviceAlertResolved = (callback) => {
+  socket.on('device_alert_resolved', callback);
+};
+
+export const offDeviceAlertResolved = (callback) => {
+  socket.off('device_alert_resolved', callback);
+};
+
 export const offNewReading = (callback) => {
   socket.off('new_reading', callback);
 };

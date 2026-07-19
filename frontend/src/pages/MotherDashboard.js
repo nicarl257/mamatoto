@@ -12,15 +12,8 @@ import {
 import { CLASSIFICATION_LABELS, emptyPreeclampsiaAssessment } from "../data/preeclampsia";
 import "../components/StaffDashboard.css";
 import "../components/MotherDetails.css";
+import { getStatus, STATUS_LABELS } from "../data/monitoringStatus";
 
-function getStatus(reading) {
-  if (!reading) return "unmonitored";
-  if (reading.alerts?.some((a) => a.severity === "high")) return "urgent";
-  if (reading.alerts?.length) return "monitor";
-  if (reading.heartRate > 100 || reading.bloodOxygen < 95 || reading.bodyTemperature >= 38 || reading.stressLevel >= 65)
-    return "urgent";
-  return "stable";
-}
 
 function calcAge(dob) {
   if (!dob) return null;

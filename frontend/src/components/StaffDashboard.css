@@ -199,6 +199,9 @@
 }
 
 .sd-status--unmonitored { background: #eef1f4; color: #8aa2b0; }
+/* Grey, not amber: a quiet device is an absence of information, not a
+   clinical finding, and must not compete with Monitor/Urgent for attention. */
+.sd-status--stale       { background: #eef1f4; color: #7d919c; }
 .sd-status--stable      { background: #eafaf1; color: #1A7A4A; }
 .sd-status--monitor     { background: #fef5ea; color: #E67E22; }
 .sd-status--urgent      { background: #fdecea; color: #C0392B; }

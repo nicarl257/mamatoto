@@ -103,6 +103,7 @@
 }
 
 .md-status-badge--unmonitored { background: #eef1f4; color: #8aa2b0; }
+.md-status-badge--stale       { background: #eef1f4; color: #7d919c; }
 .md-status-badge--stable      { background: #eafaf1; color: #1A7A4A; }
 .md-status-badge--monitor     { background: #fef5ea; color: #E67E22; }
 .md-status-badge--urgent      { background: #fdecea; color: #C0392B; }

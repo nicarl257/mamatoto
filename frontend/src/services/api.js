@@ -63,6 +63,8 @@ export const createLabScientist = (data) => api.post('/lab-scientists', data).th
 export const updateLabScientist = (id, data) => api.put(`/lab-scientists/${id}`, data).then((res) => { invalidateCache('labScientists'); return res; });
 export const getEmergencies = () => api.get('/emergencies');
 export const acknowledgeEmergency = (id) => api.put(`/emergencies/${id}/acknowledge`);
+export const getDeviceAlerts = () => api.get('/device-alerts');
+export const acknowledgeDeviceAlert = (id) => api.put(`/device-alerts/${id}/acknowledge`);
 export const getLoginEvents = () => api.get('/login-events');
 export const acknowledgeLoginEvent = (id) => api.put(`/login-events/${id}/acknowledge`);
 // First-trimester pre-eclampsia screening. Stateless, so it is never cached.

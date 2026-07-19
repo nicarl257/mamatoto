@@ -8,6 +8,7 @@ import { getMother, getLatestReading, getReadings, getLabVisits, createLabVisit,
 import { LAB_TEST_CATALOG, LAB_STATUSES, evaluateLabResult } from "../data/labTests";
 import { SEVERE_FEATURE_LABELS, DIAGNOSTIC_CRITERIA_LABELS, CLASSIFICATION_LABELS, CLASSIFICATION_CSS, emptyPreeclampsiaAssessment } from "../data/preeclampsia";
 import "./MotherDetails.css";
+import { getStatus, STATUS_LABELS, isStale, formatAge } from "../data/monitoringStatus";
 
 const VISIT_TYPES = ["ANC", "Emergency", "Postnatal", "General"];
 const BLOOD_GROUPS = ["A+","A-","B+","B-","AB+","AB-","O+","O-"];
@@ -38,14 +39,6 @@ const COUNTRY_CODES = ["+254","+255","+256","+250","+251","+252","+253","+211","
 const COUNTY_SUBCOUNTIES = {"Baringo":["Baringo Central","Baringo North","Baringo South","Eldama Ravine","Mogotio","Tiaty"],"Bomet":["Bomet Central","Bomet East","Chepalungu","Konoin","Sotik"],"Bungoma":["Bumula","Kabuchai","Kanduyi","Kimilili","Mt Elgon","Sirisia","Tongaren","Webuye East","Webuye West"],"Busia":["Budalangi","Butula","Funyula","Nambale","Teso North","Teso South"],"Elgeyo-Marakwet":["Keiyo North","Keiyo South","Marakwet East","Marakwet West"],"Embu":["Embu East","Embu North","Embu West","Manyatta","Mbeere North","Mbeere South","Runyenjes"],"Garissa":["Balambala","Dadaab","Fafi","Garissa Township","Hulugho","Ijara","Lagdera"],"Homa Bay":["Homabay Town","Kabondo Kasipul","Karachuonyo","Kasipul","Mbita","Ndhiwa","Rachuonyo North","Rachuonyo South","Suba North","Suba South"],"Isiolo":["Garbatulla","Isiolo","Merti"],"Kajiado":["Kajiado Central","Kajiado East","Kajiado North","Kajiado South","Loitokitok"],"Kakamega":["Butere","Ikolomani","Khwisero","Likuyani","Lugari","Lurambi","Malava","Matete","Mumias East","Mumias West","Navakholo","Shinyalu"],"Kericho":["Ainamoi","Belgut","Bureti","Kipkelion East","Kipkelion West","Soin/Sigowet"],"Kiambu":["Gatundu North","Gatundu South","Githunguri","Juja","Kabete","Kiambaa","Kiambu","Kikuyu","Lari","Limuru","Ruiru","Thika Town"],"Kilifi":["Ganze","Kaloleni","Kilifi North","Kilifi South","Magarini","Malindi","Rabai"],"Kirinyaga":["Gichugu","Kirinyaga Central","Mwea East","Mwea West","Ndia"],"Kisii":["Bobasi","Bomachoge Borabu","Bomachoge Chache","Bonchari","Kitutu Chache North","Kitutu Chache South","Nyaribari Chache","Nyaribari Masaba","South Mugirango","West Mugirango"],"Kisumu":["Kisumu Central","Kisumu East","Kisumu West","Muhoroni","Nyakach","Nyando","Seme"],"Kitui":["Kitui Central","Kitui East","Kitui Rural","Kitui South","Kitui West","Mwingi Central","Mwingi North","Mwingi West"],"Kwale":["Kinango","Lungalunga","Matuga","Msambweni"],"Laikipia":["Laikipia East","Laikipia North","Laikipia West","Nanyuki","Nyahururu"],"Lamu":["Lamu East","Lamu West"],"Machakos":["Kathiani","Machakos Town","Masinga","Matungulu","Mavoko","Mwala","Yatta"],"Makueni":["Kaiti","Kibwezi East","Kibwezi West","Kilome","Makueni","Mbooni"],"Mandera":["Banissa","Lafey","Mandera East","Mandera North","Mandera South","Mandera West"],"Marsabit":["Laisamis","Moyale","North Horr","Saku"],"Meru":["Buuri","Igembe Central","Igembe North","Igembe South","Imenti North","Imenti South","Tigania East","Tigania West"],"Migori":["Awendo","Kuria East","Kuria West","Mabera","Ntimaru","Nyatike","Rongo","Suna East","Suna West","Uriri"],"Mombasa":["Changamwe","Jomvu","Kisauni","Likoni","Mvita","Nyali"],"Murang'a":["Gatanga","Kahuro","Kandara","Kangema","Kigumo","Kiharu","Mathioya","Murang'a South"],"Nairobi":["Dagoretti North","Dagoretti South","Embakasi Central","Embakasi East","Embakasi North","Embakasi South","Embakasi West","Githurai","Highridge","Kabete","Kamukunji","Kasarani","Kibra","Lang'ata","Makadara","Mathare","Njiru","Roysambu","Ruaraka","Starehe","Westlands"],"Nakuru":["Bahati","Gilgil","Kuresoi North","Kuresoi South","Molo","Naivasha","Nakuru Town East","Nakuru Town West","Njoro","Rongai","Subukia"],"Nandi":["Aldai","Chesumei","Emgwen","Mosop","Nandi Hills","Tindiret"],"Narok":["Emurua Dikirr","Kilgoris","Narok East","Narok North","Narok South","Narok West"],"Nyamira":["Borabu","Manga","Masaba North","Nyamira North","Nyamira South"],"Nyandarua":["Kinangop","Kipipiri","Ndaragwa","Ol Kalou","Ol Joro Orok"],"Nyeri":["Kieni East","Kieni West","Mathira East","Mathira West","Mukurweini","Nyeri Town","Tetu"],"Samburu":["Samburu East","Samburu North","Samburu West"],"Siaya":["Alego Usonga","Bondo","Gem","Rarieda","Ugenya","Ugunja"],"Taita-Taveta":["Mwatate","Taveta","Voi","Wundanyi"],"Tana River":["Bura","Galole","Garsen"],"Tharaka-Nithi":["Chuka/Igambang'ombe","Maara","Tharaka North","Tharaka South"],"Trans Nzoia":["Cherangany","Endebess","Kiminini","Kwanza","Saboti"],"Turkana":["Loima","Turkana Central","Turkana East","Turkana North","Turkana South","Turkana West"],"Uasin Gishu":["Ainabkoi","Kapseret","Kesses","Moiben","Soy","Turbo"],"Vihiga":["Emuhaya","Hamisi","Luanda","Sabatia","Vihiga"],"Wajir":["Eldas","Tarbaj","Wajir East","Wajir North","Wajir South","Wajir West"],"West Pokot":["Kacheliba","Kapenguria","Pokot South","West Pokot"]};
 const KENYA_COUNTIES = Object.keys(COUNTY_SUBCOUNTIES).sort();
 
-function getStatus(reading) {
-  if (!reading) return "unmonitored";
-  if (reading.alerts?.some((a) => a.severity === "high")) return "urgent";
-  if (reading.alerts?.length) return "monitor";
-  if (reading.heartRate > 100 || reading.bloodOxygen < 95 || reading.bodyTemperature >= 38 || reading.stressLevel >= 65)
-    return "urgent";
-  return "stable";
-}
 
 function getInitials(name = "") {
   return name.trim().split(/\s+/).map((p) => p[0]).join("").slice(0, 2).toUpperCase();
@@ -83,7 +76,6 @@ function stripCountryCode(phone) {
   return { code: "+254", digits: phone };
 }
 
-const STATUS_LABELS  = { unmonitored: "No Device Data", stable: "Stable", monitor: "Monitor", urgent: "Urgent" };
 
 // Device-only alerts (heart rate, SpO2, temperature, stress) - pre-eclampsia
 // signs from clinician-entered vitals are surfaced separately in the
@@ -92,6 +84,17 @@ function buildAlerts(reading, mother) {
   const alerts = [];
   if (!reading) {
     alerts.push({ tone: "unmonitored", title: "No device connected", detail: "No health data has been recorded yet." });
+    return alerts;
+  }
+  // Without this, a device that stopped hours ago still produces "No active
+  // alerts - all vitals within current monitoring bands" off its last
+  // reading, which reads as reassurance we have no basis for.
+  if (isStale(reading)) {
+    alerts.push({
+      tone: "unmonitored",
+      title: "Device not measuring",
+      detail: "Last reading was " + formatAge(reading) + ". Vitals below are from that reading and may no longer reflect her condition.",
+    });
     return alerts;
   }
   if (reading.bloodOxygen && reading.bloodOxygen < 95)
@@ -130,6 +133,7 @@ function generateClinicalNote(mother, reading, status, vitals) {
     (status === "urgent" ? " Recommend: confirm readings manually, left lateral rest, repeat BP in 15 min, escalate to obstetric clinician." :
      status === "monitor" ? " Recommend: continue monitoring, encourage hydration and rest, recheck trending metrics next round." :
      status === "unmonitored" ? " Recommend: connect a monitoring device to begin wearable vitals tracking." :
+     status === "stale" ? " Note: the wearable has not reported recently, so the vitals above are not current. Recommend: check the device is worn and charged before acting on them." :
      " Continue routine care and scheduled antenatal visits.")
   );
 }

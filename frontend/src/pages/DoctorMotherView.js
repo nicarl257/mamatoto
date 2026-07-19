@@ -22,15 +22,8 @@ import VisitVitalsForm, {
 } from "../components/VisitVitalsForm";
 import "../components/StaffDashboard.css";
 import "../components/MotherDetails.css";
+import { getStatus, STATUS_LABELS } from "../data/monitoringStatus";
 
-function getStatus(reading) {
-  if (!reading) return "unmonitored";
-  if (reading.alerts?.some((a) => a.severity === "high")) return "urgent";
-  if (reading.alerts?.length) return "monitor";
-  if (reading.heartRate > 100 || reading.bloodOxygen < 95 || reading.bodyTemperature >= 38 || reading.stressLevel >= 65)
-    return "urgent";
-  return "stable";
-}
 
 function getInitials(name = "") {
   return name.trim().split(/\s+/).map((p) => p[0]).join("").slice(0, 2).toUpperCase();

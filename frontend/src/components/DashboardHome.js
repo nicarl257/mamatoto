@@ -7,14 +7,8 @@ import {
 } from "recharts";
 import { getCHWs, getLatestReadingsBatch, getMothers } from "../services/api";
 import "./DashboardHome.css";
+import { getStatus, STATUS_LABELS, STATUS_COLORS } from "../data/monitoringStatus";
 
-function getStatus(reading) {
-  if (!reading) return "unmonitored";
-  if (reading.alerts?.some((a) => a.severity === "high")) return "urgent";
-  if (reading.alerts?.length) return "monitor";
-  if (reading.heartRate > 100 || reading.bloodOxygen < 95 || reading.bodyTemperature >= 38) return "urgent";
-  return "stable";
-}
 
 function getTrimester(week) {
   const w = Number(week);
@@ -36,8 +30,6 @@ function isDueSoon(dueDate) {
   return diffDays >= 0 && diffDays <= 28;
 }
 
-const STATUS_COLORS = { unmonitored: "#8aa2b0", stable: "#1A7A4A", monitor: "#E67E22", urgent: "#C0392B" };
-const STATUS_LABELS = { unmonitored: "No Device Data", stable: "Stable", monitor: "Monitor", urgent: "Urgent" };
 const TRIMESTER_COLORS = ["#35b6ba", "#2c5282", "#1a3a52"];
 
 function StatCard({ label, value, sub, accent, icon, onClick }) {

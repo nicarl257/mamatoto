@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Outlet, NavLink, useNavigate } from 'react-router-dom';
-import { getCurrentUser, updateFacility, getEmergencies, acknowledgeEmergency, getLoginEvents, acknowledgeLoginEvent } from '../services/api';
-import { onEmergency, offEmergency, joinSuperAdminRoom, onLoginEvent, offLoginEvent } from '../services/socket';
+import { getCurrentUser, updateFacility, getEmergencies, acknowledgeEmergency, getLoginEvents, acknowledgeLoginEvent, getDeviceAlerts, acknowledgeDeviceAlert } from '../services/api';
+import { onEmergency, offEmergency, joinSuperAdminRoom, onLoginEvent, offLoginEvent, onDeviceAlert, offDeviceAlert, onDeviceAlertResolved, offDeviceAlertResolved } from '../services/socket';
 import { clearAllCache } from '../services/cache';
 import { KENYA_HOSPITALS, DEFAULT_FACILITY, HOSPITAL_LEVELS } from '../data/kenyaHospitals';
 import './AppShell.css';
@@ -131,6 +131,7 @@ export default function AppShell({ apiStatus, socketStatus }) {
   const [showFacilityModal, setShowFacilityModal] = useState(false);
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('mamatoto_sidebar_collapsed') === '1');
   const [emergencies, setEmergencies] = useState([]);
+  const [deviceAlerts, setDeviceAlerts] = useState([]);
   const [loginEvents, setLoginEvents] = useState([]);
   const [showNotifPanel, setShowNotifPanel] = useState(false);
   const notifRef = useRef(null);
@@ -172,6 +173,33 @@ export default function AppShell({ apiStatus, socketStatus }) {
     return () => offEmergency(handleIncoming);
   }, []);
 
+  useEffect(() => {
+    getDeviceAlerts()
+      .then((r) => setDeviceAlerts(r.data || []))
+      .catch(() => {});
+
+    function handleRaised(payload) {
+      setDeviceAlerts((prev) => {
+        // The sweep dedupes server-side, but a reconnect can replay an event
+        // that is already on screen.
+        if (prev.some((a) => String(a._id) === String(payload._id))) return prev;
+        return [{ ...payload, mother: { _id: payload.motherId, name: payload.motherName } }, ...prev];
+      });
+    }
+    // The band came back on its own, so the alert stops being actionable and
+    // should disappear rather than wait for someone to dismiss it.
+    function handleResolved(payload) {
+      setDeviceAlerts((prev) => prev.filter((a) => String(a._id) !== String(payload._id)));
+    }
+
+    onDeviceAlert(handleRaised);
+    onDeviceAlertResolved(handleResolved);
+    return () => {
+      offDeviceAlert(handleRaised);
+      offDeviceAlertResolved(handleResolved);
+    };
+  }, []);
+
   // Login-event notifications are super_admin-only oversight info — only
   // fetch/subscribe once we know the signed-in user actually is one.
   useEffect(() => {
@@ -202,6 +230,11 @@ export default function AppShell({ apiStatus, socketStatus }) {
     try { await acknowledgeEmergency(id); } catch { /* already removed from view; next fetch will reconcile */ }
   }
 
+  async function handleAcknowledgeDevice(id) {
+    setDeviceAlerts((prev) => prev.filter((a) => a._id !== id));
+    try { await acknowledgeDeviceAlert(id); } catch { /* already removed from view; next fetch will reconcile */ }
+  }
+
   async function handleAcknowledgeLogin(id) {
     setLoginEvents((prev) => prev.filter((e) => e._id !== id));
     try { await acknowledgeLoginEvent(id); } catch { /* already removed from view; next fetch will reconcile */ }
@@ -225,6 +258,8 @@ export default function AppShell({ apiStatus, socketStatus }) {
 
   const isOnline = apiStatus && apiStatus.toLowerCase().includes('running');
   const isSuperAdmin = user?.role === 'super_admin';
+  const notifCount =
+    emergencies.length + deviceAlerts.length + (isSuperAdmin ? loginEvents.length : 0);
   const facility = user?.facility?.name ? user.facility : DEFAULT_FACILITY;
 
   return (
@@ -351,10 +386,8 @@ export default function AppShell({ apiStatus, socketStatus }) {
                 onClick={() => setShowNotifPanel((v) => !v)}
               >
                 <IconBell />
-                {(emergencies.length + (isSuperAdmin ? loginEvents.length : 0)) > 0 && (
-                  <span className="shell__notif-badge">
-                    {(emergencies.length + (isSuperAdmin ? loginEvents.length : 0)) > 9 ? '9+' : emergencies.length + (isSuperAdmin ? loginEvents.length : 0)}
-                  </span>
+                {notifCount > 0 && (
+                  <span className="shell__notif-badge">{notifCount > 9 ? '9+' : notifCount}</span>
                 )}
               </button>
 
@@ -379,6 +412,30 @@ export default function AppShell({ apiStatus, socketStatus }) {
                         </button>
                       </div>
                     ))
+                  )}
+
+                  {deviceAlerts.length > 0 && (
+                    <>
+                      <p className="shell__notif-panel__title">Devices Not Reporting</p>
+                      {deviceAlerts.map((a) => (
+                        <div key={a._id} className="shell__notif-item">
+                          <div>
+                            <strong>{a.mother?.name || 'Unknown mother'}</strong>
+                            <span className="shell__notif-item__time">
+                              Silent {a.silentForMinutes != null ? `${a.silentForMinutes} min` : 'a while'}
+                              {' · '}{timeAgo(a.createdAt)}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            className="shell__notif-item__watch"
+                            onClick={() => handleAcknowledgeDevice(a._id)}
+                          >
+                            Dismiss
+                          </button>
+                        </div>
+                      ))}
+                    </>
                   )}
 
                   {isSuperAdmin && (

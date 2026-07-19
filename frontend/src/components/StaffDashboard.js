@@ -9,22 +9,14 @@ import {
   SCREENING_BAND_CSS,
 } from "../data/preeclampsia";
 import "./StaffDashboard.css";
+import { getStatus, STATUS_LABELS } from "../data/monitoringStatus";
 
 /* helpers */
 function getInitials(name = "") {
   return name.trim().split(/\s+/).map((p) => p[0]).join("").slice(0, 2).toUpperCase();
 }
 
-function getStatus(reading) {
-  if (!reading) return "unmonitored";
-  if (reading.alerts?.some((a) => a.severity === "high")) return "urgent";
-  if (reading.alerts?.length) return "monitor";
-  if (reading.heartRate > 100 || reading.bloodOxygen < 95 || reading.bodyTemperature >= 38 || reading.stressLevel >= 65)
-    return "urgent";
-  return "stable";
-}
 
-const STATUS_LABELS = { unmonitored: "No Device Data", stable: "Stable", monitor: "Monitor", urgent: "Urgent" };
 const PAGE_SIZE = 5;
 
 /* main registry component */
