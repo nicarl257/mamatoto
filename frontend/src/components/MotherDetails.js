@@ -705,7 +705,11 @@ export default function MotherDetails() {
     },
     {
       label: "Blood Pressure",
-      value: reading?.bloodPressure || "---/---",
+      // HealthReading stores these as two separate numbers - there is no single
+      // `bloodPressure` field, so reading one always rendered "---/---".
+      value: reading?.bloodPressureSystolic && reading?.bloodPressureDiastolic
+        ? `${reading.bloodPressureSystolic}/${reading.bloodPressureDiastolic}`
+        : "---/---",
       icon: (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
@@ -713,7 +717,8 @@ export default function MotherDetails() {
       ),
       accent: "amber",
       state: (() => {
-        const [s, d] = String(reading?.bloodPressure || "").split("/").map(Number);
+        const s = reading?.bloodPressureSystolic;
+        const d = reading?.bloodPressureDiastolic;
         if (!s) return null;
         return s >= 140 || d >= 90 ? "High" : "Normal";
       })(),

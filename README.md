@@ -1,13 +1,14 @@
 # MamaToto Link: Maternal Health Monitoring Platform
 
-A multi-portal clinical platform for monitoring pregnant mothers, built for community health facilities in Kenya. It connects a custom Arduino (MAX30102) vitals device to a mother's phone over Bluetooth Low Energy, and surfaces live vitals, alerts, and SOS emergencies to staff, doctors, and lab scientists, each through their own dedicated portal.
+A multi-portal clinical platform for monitoring pregnant mothers, built for community health facilities in Kenya. It pairs a wrist-worn vitals band to a mother's phone over Bluetooth Low Energy, and surfaces live vitals, alerts, pre-eclampsia risk, and SOS emergencies to staff, nurses, doctors, and lab scientists, each through their own dedicated portal.
 
 ## Feature Overview
 
-### Staff Dashboard (admin / super_admin / nurse) - `frontend`
+### Staff Dashboard (admin / super_admin) - `frontend`
 
 - **Mothers registry**: register, search, and edit mother profiles (demographics, pregnancy week, due date, next of kin).
-- **Mother detail view**: live vitals (heart rate, blood oxygen, blood pressure, steps), heart rate history chart, demographics, active alerts, laboratory visits, ANC visit tracking (recommended vs. completed visits against a preeclampsia-risk-based target, with a progress-dot timeline), prescriptions, and a template-generated clinical summary.
+- **Mother detail view**: live vitals (heart rate, blood oxygen, blood pressure, steps), heart rate history chart, demographics, active alerts, laboratory visits, ANC visit tracking (recommended vs. completed visits against a preeclampsia-risk-based target, with a progress-dot timeline), prescriptions, last known location, and a template-generated clinical summary.
+- **Pre-eclampsia risk screening** (`/dashboard/preeclampsia-risk`): first-trimester risk calculator, see [Pre-eclampsia](#pre-eclampsia-two-separate-features) below.
 - **Staff management**: four rosters under one "Staff" section:
   - **Nurses**: self-signup with National ID + phone, held as `pending` until an admin/super_admin approves or rejects them from a detail page (with a confirmation warning before either action).
   - **Community Health Workers, Clinicians, Lab Scientists**: admin-managed rosters.
@@ -16,9 +17,15 @@ A multi-portal clinical platform for monitoring pregnant mothers, built for comm
 - **Collapsible sidebar**: toggles between full and icon-only, remembered across reloads.
 - **SMS alerts**: high-severity vital alerts and upcoming-visit reminders are texted to the mother (and next of kin, for alerts) via Africa's Talking.
 
+### Nurse Portal - `/nurse`
+
+Login is the shared **"HW" tab** (National ID + phone, no password), the same entry point doctors and lab scientists use. A nurse self-signs-up, stays `pending` until an admin/super_admin approves them, and then signs in to their own shell: a dashboard of mothers, a per-mother clinical view (`/nurse/mothers/:id`), and the pre-eclampsia risk calculator.
+
+Under the hood nurses are `User` accounts rather than a separate roster, so they reuse the standard staff auth instead of a parallel portal backend - but they land in `/nurse`, never the admin Staff Dashboard, and their session is held under its own `mamatoto_nurse_token`.
+
 ### Doctor (Clinician) Portal - `/doctor`
 
-Separate login: National ID + phone number (no password), shared "HW" tab on the login screen. Dashboard of assigned mothers and a per-mother clinical view.
+Separate login: National ID + phone number (no password), shared "HW" tab on the login screen. Dashboard of assigned mothers, a per-mother clinical view, and the pre-eclampsia risk calculator (`/doctor/preeclampsia-risk`).
 
 ### Lab Scientist Portal - `/lab`
 
@@ -27,12 +34,37 @@ Same ID + phone login flow as the doctor portal. Dashboard for fulfilling ordere
 ### Mother-Facing Experience
 
 - **Web portal** (`/mother/register`, `/mother/portal`): self-registration and a lightweight dashboard.
-- **React Native mobile app** (Android/iOS): the primary mother-facing experience.
-  - Home dashboard with a personalized greeting, pregnancy progress (clinical fetal weight/length by week, not fruit comparisons), and quick stats.
-  - **Device sync**: pairs with the Arduino (MAX30102) vitals device over BLE and pushes heart rate and SpO2 readings to the backend.
-  - Background step and location tracking (phone sensors, independent of the vitals device).
+- **React Native mobile app** (Android; iOS scaffolded but not built/shipped): the primary mother-facing experience.
+  - **Home dashboard**: personalized greeting, pregnancy progress (clinical fetal weight/length by week, not fruit comparisons), Latest Vitals cards, and a **vitals trend graph** (heart rate / SpO2 / blood pressure, switchable; BP plots systolic and diastolic as a pair). Refreshes on focus and polls while open, so readings synced on the Device tab appear without a manual pull-to-refresh.
+  - **Device sync** (`Device` tab): connects to the vitals band over BLE and pushes **heart rate, blood pressure, SpO2, and battery** to the backend. See [Vitals Band](#vitals-band-ble) below.
+  - **History** (`Quick Actions -> History`): every synced reading, grouped by day, with labelled vitals rows, a source badge distinguishing band readings from phone-sensor ones, and any alerts raised by that reading.
+  - Background step and location tracking (phone sensors, independent of the vitals band).
   - Alerts, medication reminders, and profile screens.
   - **SOS button**: one tap broadcasts an emergency straight to every connected staff member.
+
+### Pre-eclampsia (two separate features)
+
+These answer different clinical questions and are deliberately kept as separate modules - don't conflate them:
+
+| | **Diagnosis** (`backend/services/preeclampsia.js`) | **Risk screening** (`backend/services/preeclampsiaRisk.js`) |
+| --- | --- | --- |
+| Question | "Does this mother have pre-eclampsia *right now*?" | "How likely is she to *develop* it later this pregnancy?" |
+| Inputs | Observed BP, labs, symptoms from visits | Maternal characteristics captured at booking |
+| Basis | Severity features (severe hypertension, proteinuria, thrombocytopenia, HELLP markers, IUGR...) | Fetal Medicine Foundation competing-risks model (Wright et al., *AJOG* 2015;213:62.e1-10), maternal-factors regression |
+| Surfaced in | Mother detail view, alerts, SMS | `preeclampsia-risk` page in the staff, nurse, and doctor portals |
+
+Risk screening is first-trimester **prediction** only; the published biomarker terms (PAPP-A, PlGF, uterine artery PI) are deliberately omitted since those assays aren't available at these facilities, so it runs on maternal factors alone.
+
+### Vitals Band (BLE)
+
+The mother's vitals come from a generic BLE fitness band (the "FitPro" protocol family - a large range of inexpensive OEM bands sold under many brand names; this deployment's unit reports as `716`/HW `LT716`). It replaced an earlier custom Arduino + MAX30102 prototype.
+
+- **Transport**: plain BLE GATT over the Nordic UART Service - no authentication, no encryption, no pairing key.
+- **Captured**: heart rate, blood pressure (systolic/diastolic), SpO2, and battery. HR/BP/SpO2 all arrive together in a single notification per measurement.
+- **Cadence**: measurements are paced off the *previous result*, not a fixed timer - the band needs ~15s to complete a cycle, and re-triggering sooner restarts the sensor before it reports. Effective cadence is ~18s per reading.
+- **Protocol logic** lives in `mobile/src/services/fitProProtocol.js` and is unit-tested (`fitProProtocol.test.js`) against real captured device packets, separately from the React Native/BLE glue in `fitProBle.js`.
+
+> **Blood pressure caveat**: optical wrist sensors are not clinically accurate for BP. It is captured, stored, and displayed, but deliberately **not** wired into the automatic alert/SMS system - see [Alert Thresholds](#alert-thresholds).
 
 ### Real-Time Layer (Socket.io)
 
@@ -43,9 +75,9 @@ Same ID + phone login flow as the doctor portal. Dashboard for fulfilling ordere
 ## System Architecture
 
 ```text
-[Arduino (MAX30102) vitals device]
- (heart rate, SpO2)
-        |  Bluetooth Low Energy
+[FitPro BLE vitals band]
+ (heart rate, blood pressure, SpO2, battery)
+        |  Bluetooth Low Energy (Nordic UART Service)
         v
 [React Native Mobile App]  -- SOS button, step/location tracking
         |  HTTPS (readings, SOS, location)
@@ -53,7 +85,7 @@ Same ID + phone login flow as the doctor portal. Dashboard for fulfilling ordere
 [Node.js + Express + MongoDB Atlas Backend]
         |  Socket.io (live vitals, alerts, SOS)          |  Africa's Talking (SMS)
         v                                                v
-[ Staff Dashboard   Doctor Portal   Lab Portal ]     Mother / next of kin
+[ Staff   Nurse   Doctor   Lab   Mother portals ]    Mother / next of kin
      (React, one codebase, role-based routes)
 ```
 
@@ -63,7 +95,7 @@ Same ID + phone login flow as the doctor portal. Dashboard for fulfilling ordere
 | --- | --- |
 | Backend | Node.js, Express, MongoDB (Mongoose), Socket.io, JWT auth, node-cron, Africa's Talking SDK |
 | Frontend | React (Vite), React Router, Recharts, Axios, Socket.io-client |
-| Mobile | React Native, React Navigation, react-native-ble-plx, react-native-sensors, react-native-background-actions, lucide-react-native |
+| Mobile | React Native, React Navigation, react-native-ble-plx, react-native-svg (vitals charts), react-native-sensors, react-native-background-actions, lucide-react-native |
 
 ## Project Structure
 
@@ -86,6 +118,8 @@ mamacare/
 |   |-- middleware/                   # auth.js, motherAuth.js, clinicianAuth.js, labScientistAuth.js
 |   |-- services/
 |   |   |-- sms.js                    # Africa's Talking SMS alerts
+|   |   |-- preeclampsia.js           # Pre-eclampsia DIAGNOSIS (severity features, alerts)
+|   |   |-- preeclampsiaRisk.js       # Pre-eclampsia RISK PREDICTION (FMF competing-risks model)
 |   |   `-- visitReminders.js         # Daily cron: texts mothers about upcoming visits
 |   |-- config/db.js                  # MongoDB connection
 |   `-- server.js                     # Express + Socket.io entry point
@@ -101,11 +135,14 @@ mamacare/
 |       |   |-- Nurses.js / NurseDetails.js       # Nurse roster + approve/reject flow
 |       |   |-- Clinicians.js / ClinicianDetails.js
 |       |   |-- CommunityWorkers.js
+|       |   |-- PreeclampsiaRiskCalculator.js     # Shared FMF risk-screening form/result
 |       |   `-- LabScientists.js / Laboratory.js
 |       |-- pages/
 |       |   |-- StaffLogin.js / StaffSignup.js    # Staff + "HW" (ID+phone) login tabs
 |       |   |-- MotherRegister.js / MotherShell.js / MotherDashboard.js
+|       |   |-- NurseShell.js / NurseDashboard.js / NurseMotherView.js
 |       |   |-- DoctorShell.js / DoctorDashboard.js / DoctorMotherView.js
+|       |   |-- StaffPreeclampsiaRisk.js / DoctorPreeclampsiaRisk.js
 |       |   `-- LabShell.js / LabDashboard.js
 |       `-- services/
 |           |-- api.js (+ api_mother.js, api_clinician.js, api_labscientist.js, api_healthworker.js)
@@ -114,13 +151,14 @@ mamacare/
 |
 `-- mobile/                           # React Native, mother-facing app
     `-- src/
-        |-- screens/                 # Dashboard, Explore, ArduinoSync (BLE device), Alerts,
-        |                            # Medication, Profile, Login
+        |-- screens/                 # Dashboard, Explore, FitProSync (BLE band), History,
+        |                            # Alerts, Medication, Profile, Login
         |-- services/
-        |   |-- arduinoBle.js        # BLE pairing + reading parser (Arduino MAX30102 device)
+        |   |-- fitProProtocol.js    # Pure BLE packet framing/parsing (unit-tested)
+        |   |-- fitProBle.js         # React Native/BLE glue: scan, connect, pace, post
         |   |-- stepTracking.js / locationTracking.js
         |   `-- api.js / storage.js
-        |-- components/              # CustomTabBar, etc.
+        |-- components/              # CustomTabBar, VitalsChart (SVG trend graph), etc.
         |-- data/                    # babyDevelopment.js (clinical fetal weight/length by week)
         `-- theme.js
 ```
@@ -191,7 +229,7 @@ Covers `/api/auth`, `/api/mothers`, `/api/health`, `/api/visits`, `/api/labs`, `
 | PUT | `/api/auth/facility` | Update facility (super admin) |
 | GET/POST/PUT | `/api/mothers` | List / register / update mothers |
 | POST | `/api/mothers/:id/notify` | Manual SMS to a mother |
-| POST | `/api/health` | Ingest a vitals reading (from mobile app) |
+| POST | `/api/health` | Ingest a vitals reading (from mobile app): `heartRate`, `bloodPressureSystolic`, `bloodPressureDiastolic`, `bloodOxygen`, `steps`, `source` |
 | GET | `/api/health/:motherId`, `/latest`, `/latest-batch` | Reading history / latest / batch latest |
 | GET/POST | `/api/visits/:motherId`, `/api/visits` | ANC/Emergency/Postnatal visit records |
 | GET/POST/PUT | `/api/labs` | Lab visit results |
@@ -220,6 +258,8 @@ Covers `/api/chw`, `/api/clinicians`, `/api/nurses`, `/api/lab-scientists`.
 | GET | `/api/clinician-portal/*`, `/api/lab-scientist-portal/*` | Assigned-mothers dashboards |
 | POST | `/api/mother-auth/*` | Mother login/register |
 | GET/POST | `/api/mother-portal/*` | Mother's own readings/labs/visits/prescriptions, `POST /emergency` (SOS), `POST /location` |
+| POST | `/api/preeclampsia-risk` | First-trimester pre-eclampsia risk (FMF model) |
+| GET | `/api/login-events` | Recent staff login events (super admin notifications) |
 | GET | `/api/ping` | Health check + current Mother schema fields |
 
 ## Alert Thresholds
@@ -232,6 +272,11 @@ Covers `/api/chw`, `/api/clinicians`, `/api/nurses`, `/api/lab-scientists`.
 | Stress Level | > 70 / 100 | Medium |
 | Body Temperature | > 37.8 C | High (fever) |
 | Body Temperature | < 36.1 C | Medium |
+| Blood Pressure | *(not alerted - see below)* | - |
+
+Blood pressure from the band is captured, stored, and displayed, but is intentionally **excluded** from `generateAlerts()` and the automatic SMS path. Optical wrist sensors are not reliable enough for BP, and false alarms sent to health workers are worse than no alarm. Pre-eclampsia diagnosis (`services/preeclampsia.js`) does act on blood pressure, but only on **clinician-recorded** readings from `Visit` records, not band readings.
+
+> Note the two models name BP differently: `HealthReading` uses `bloodPressureSystolic`/`bloodPressureDiastolic` (band readings), while `Visit` uses `systolicBP`/`diastolicBP` (clinician-recorded). Neither has a single combined `bloodPressure` field - reading one silently renders blank.
 
 High-severity alerts trigger an automatic SMS to the mother and next of kin, with a 30-minute cooldown per mother to prevent spam. A daily 08:00 cron job also texts mothers whose next visit date is coming up.
 
@@ -246,9 +291,15 @@ High-severity alerts trigger an automatic SMS to the mother and next of kin, wit
 
 Backend and database are in different regions (Amsterdam and Cape Town). Cross-region latency is a known tradeoff, mitigated on the frontend with short-TTL client-side caching (`frontend/src/services/cache.js`) to avoid redundant round-trips.
 
+## Known Limitations
+
+- **The vitals band's Bluetooth address is hardcoded** (`KNOWN_DEVICE_ID` in `mobile/src/services/fitProBle.js`). This is a deliberate interim choice for single-device testing: the app connects to one specific physical band and will not work with any other unit. Productionising it needs a pair-once-and-remember flow, because a bonded BLE band stops advertising and can only be reached by address (a scan will never find it again). The address would belong on the `Mother` record, not in local storage - clearing app data would otherwise wipe it while the OS-level bond survives, leaving the band unreachable. Note `Mother.deviceId` is *not* available for this: it is a human-typed clinic asset tag (`MTL-NS-3`).
+- **SpO2 offset differs from Gadgetbridge on purpose.** Gadgetbridge's `handleHR()` reads SpO2 from a byte that is actually part of the packet's timestamp, so it can only ever return 0 or 1. This project reads the correct offset. Don't "fix" it back to match upstream.
+- **The web dashboard does not live-update on new readings.** The backend emits `new_reading` over Socket.io, but no web client subscribes to it, so vitals refresh on page load rather than instantly (SOS emergencies *do* arrive live).
+- **iOS is scaffolded but unbuilt.** Only Android release APKs are produced. BLE reconnection-by-address is also Android-specific: iOS exposes opaque per-app UUIDs rather than MAC addresses.
+
 ## Not Yet Built
 
-- [ ] Nurse dashboard + nurse login via the "HW" (ID+phone) tab. Nurses currently log in with email/password like other staff once approved
 - [ ] Billing / payment records
 - [ ] Referral tracking
-- [ ] Arduino/BLE pairing guide for facility staff onboarding a new device to a mother
+- [ ] BLE pairing guide for facility staff onboarding a new band to a mother

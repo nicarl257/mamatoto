@@ -32,5 +32,7 @@ export const createMyPrescription = (id, data) =>
 // call, reached here with the clinician token.
 export const calculatePreeclampsiaRisk = (data) =>
   clinicianApi.post('/preeclampsia-risk/calculate', data);
+export const saveMotherPreeclampsiaScreening = (motherId, data) =>
+  clinicianApi.post(`/preeclampsia-risk/mothers/${motherId}`, data);
 
 export default clinicianApi;

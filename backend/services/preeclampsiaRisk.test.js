@@ -188,6 +188,40 @@ test('aspirin can be indicated by the checklist even when FMF risk is below thre
   assert.equal(result.aspirin.indicated, true);
 });
 
+test('riskBand: high above the triage cutoff, elevated when aspirin is indicated', () => {
+  const { HIGH_RISK_BAND_THRESHOLD } = require('./preeclampsiaRisk');
+
+  // Healthy white nulliparous woman - below the aspirin threshold entirely.
+  const low = assessPreeclampsiaRisk(referenceWoman());
+  assert.equal(low.riskBand, 'low');
+  assert.equal(low.aspirin.indicated, false);
+
+  // Nulliparous at 41: NICE fires, FMF risk does not, so this is the
+  // elevated band rather than high.
+  const elevated = assessPreeclampsiaRisk(referenceWoman({ age: 41 }));
+  assert.equal(elevated.aspirin.indicated, true);
+  assert.ok(elevated.risks.pretermPreeclampsia.risk < HIGH_RISK_BAND_THRESHOLD);
+  assert.equal(elevated.riskBand, 'elevated');
+
+  // Previous PE delivered at 30 weeks pushes preterm risk well past the cutoff.
+  const high = assessPreeclampsiaRisk(referenceWoman({
+    obstetricHistory: 'parous_previous_pe',
+    previousDeliveryGestationWeeks: 30,
+  }));
+  assert.ok(high.risks.pretermPreeclampsia.risk >= HIGH_RISK_BAND_THRESHOLD);
+  assert.equal(high.riskBand, 'high');
+});
+
+test('riskBand is only ever one of the three known values', () => {
+  const bands = [
+    assessPreeclampsiaRisk(referenceWoman()),
+    assessPreeclampsiaRisk(referenceWoman({ age: 41 })),
+    assessPreeclampsiaRisk(referenceWoman({ chronicHypertension: true })),
+    assessPreeclampsiaRisk(referenceWoman({ racialOrigin: 'afro_caribbean' })),
+  ].map((r) => r.riskBand);
+  bands.forEach((b) => assert.ok(['low', 'elevated', 'high'].includes(b), `unexpected band: ${b}`));
+});
+
 test('missing and out-of-range inputs are rejected with messages', () => {
   const missing = assessPreeclampsiaRisk({});
   assert.equal(missing.ok, false);

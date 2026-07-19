@@ -23,6 +23,20 @@ const riskFactorsSchema = new mongoose.Schema({
   prePregnancyBMI:             { type: Number },
 }, { _id: false });
 
+// Result of a first-trimester FMF risk SCREENING (prediction), saved
+// explicitly by a clinician. Kept separate from
+// lastPreeclampsiaClassification, which is the DIAGNOSIS engine's output -
+// "likely to develop pre-eclampsia" and "has pre-eclampsia" must never
+// collapse into one field. See backend/services/preeclampsiaRisk.js.
+const preeclampsiaScreeningSchema = new mongoose.Schema({
+  riskBand:          { type: String, enum: ['low', 'elevated', 'high'] },
+  pretermRisk:       { type: Number },  // probability of PE requiring delivery <37w
+  aspirinIndicated:  { type: Boolean },
+  screenedAt:        { type: Date },
+  screenedByName:    { type: String },
+  gestationAtScreeningWeeks: { type: Number },
+}, { _id: false });
+
 const motherSchema = new mongoose.Schema({
   name:           { type: String, required: true },
   nationalId:     { type: String },
@@ -52,6 +66,7 @@ const motherSchema = new mongoose.Schema({
   riskFactors:    { type: riskFactorsSchema, default: () => ({}) },
   lastPreeclampsiaClassification: { type: String },
   lastPreeclampsiaAlertAt:        { type: Date },
+  preeclampsiaScreening:          { type: preeclampsiaScreeningSchema },
 }, { timestamps: true, strict: false });
 
 module.exports = mongoose.model('Mother', motherSchema);

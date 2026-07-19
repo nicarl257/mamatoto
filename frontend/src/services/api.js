@@ -67,5 +67,9 @@ export const getLoginEvents = () => api.get('/login-events');
 export const acknowledgeLoginEvent = (id) => api.put(`/login-events/${id}/acknowledge`);
 // First-trimester pre-eclampsia screening. Stateless, so it is never cached.
 export const calculatePreeclampsiaRisk = (data) => api.post('/preeclampsia-risk/calculate', data);
+// Saving a screening changes the risk band shown in the mothers registry,
+// so the cached mothers list has to be dropped.
+export const saveMotherPreeclampsiaScreening = (motherId, data) =>
+  api.post(`/preeclampsia-risk/mothers/${motherId}`, data).then((res) => { invalidateCache('mothers'); return res; });
 
 export default api;

@@ -35,10 +35,16 @@ async function sendAssignmentSMS(chw, mother) {
 async function sendAlertSMS(mother, reading) {
   const results = [];
 
+  // Systolic/diastolic are stored separately on HealthReading - there is no
+  // single `bloodPressure` field, so this line used to always send "BP: ?".
+  const bp = reading.bloodPressureSystolic && reading.bloodPressureDiastolic
+    ? `${reading.bloodPressureSystolic}/${reading.bloodPressureDiastolic}`
+    : '?';
+
   if (mother.assignedCHW?.phone) {
     const msg =
       `ALERT - MamaToto Link: ${mother.name} needs urgent attention.\n` +
-      `BP: ${reading.bloodPressure || '?'}, HR: ${reading.heartRate || '?'} bpm, SpO2: ${reading.bloodOxygen || '?'}%.\n` +
+      `BP: ${bp}, HR: ${reading.heartRate || '?'} bpm, SpO2: ${reading.bloodOxygen || '?'}%.\n` +
       `Please respond immediately.`;
     results.push(sendSMS(mother.assignedCHW.phone, msg));
   }

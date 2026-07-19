@@ -83,6 +83,21 @@ const GA_ANY = 42;
 // the threshold the FMF calculator itself flags on.
 const ASPIRIN_RISK_THRESHOLD = 1 / 100;
 
+// TRIAGE ONLY - not from any guideline, unlike ASPIRIN_RISK_THRESHOLD above.
+// This decides nothing clinical; it only chooses how the mothers registry
+// colours a screened mother. A separate cutoff is needed because in this
+// population the guideline aspirin threshold sits *below* the local baseline
+// (a healthy nulliparous mother already screens at roughly 1 in 60), so
+// banding on it alone would paint nearly every mother red and the column
+// would carry no information.
+//
+// 5% is roughly 3x the local baseline. Picked by checking where real
+// profiles land rather than for being a round number: at 10% a woman whose
+// previous pregnancy ended in pre-eclampsia at 30 weeks still came out as
+// merely "elevated", which understates one of the strongest predictors in
+// the model. Tune freely - nothing downstream of this is clinical.
+const HIGH_RISK_BAND_THRESHOLD = 0.05;
+
 // Aspirin prophylaxis only reduces pre-eclampsia when started before
 // placentation completes; benefit is lost if it begins much after 16 weeks.
 const ASPIRIN_LATEST_START_WEEKS = 16;
@@ -341,12 +356,18 @@ function assessPreeclampsiaRisk(raw = {}) {
 
   const nice = evaluateNiceChecklist(input);
   const fmfAspirinIndicated = riskPreterm >= ASPIRIN_RISK_THRESHOLD;
+  const aspirinIndicated = fmfAspirinIndicated || nice.aspirinIndicated;
+
+  let riskBand = 'low';
+  if (riskPreterm >= HIGH_RISK_BAND_THRESHOLD) riskBand = 'high';
+  else if (aspirinIndicated) riskBand = 'elevated';
 
   return {
     ok: true,
     model: 'FMF competing-risks (maternal factors only)',
     meanGestationalAgeAtDelivery: mu,
     sigma: SIGMA,
+    riskBand,
     bmi: computeBMI(input.weight, input.height),
     risks: {
       earlyPreeclampsia: { beforeWeeks: GA_EARLY, risk: riskEarly, oneIn: toOddsDenominator(riskEarly) },
@@ -357,7 +378,7 @@ function assessPreeclampsiaRisk(raw = {}) {
     aspirin: {
       // Either route to prophylaxis is sufficient on its own; they are
       // different guidelines, not a two-of-two test.
-      indicated: fmfAspirinIndicated || nice.aspirinIndicated,
+      indicated: aspirinIndicated,
       byFmfRisk: fmfAspirinIndicated,
       byNiceChecklist: nice.aspirinIndicated,
       threshold: ASPIRIN_RISK_THRESHOLD,
@@ -379,4 +400,5 @@ module.exports = {
   SIGMA,
   COEFFICIENTS: C,
   ASPIRIN_RISK_THRESHOLD,
+  HIGH_RISK_BAND_THRESHOLD,
 };

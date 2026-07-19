@@ -2,7 +2,12 @@
 import { useNavigate, useOutletContext } from "react-router-dom";
 import { createMother, getCHWs, getLatestReadingsBatch, getMothers } from "../services/api";
 import { COUNTY_SUBCOUNTIES, KENYA_COUNTIES } from "../data/kenyaCounties";
-import { CLASSIFICATION_LABELS, CLASSIFICATION_CSS } from "../data/preeclampsia";
+import {
+  CLASSIFICATION_LABELS,
+  CLASSIFICATION_CSS,
+  SCREENING_BAND_LABELS,
+  SCREENING_BAND_CSS,
+} from "../data/preeclampsia";
 import "./StaffDashboard.css";
 
 /* helpers */
@@ -70,6 +75,19 @@ export default function StaffDashboard() {
       // every time a visit or lab result is saved, so the registry table can
       // show it here without an extra per-mother visit fetch.
       const classification = m.lastPreeclampsiaClassification || "unknown";
+
+      // A confirmed diagnosis always outranks a prediction. First-trimester
+      // screening only fills the gap for mothers who have no diagnosis yet -
+      // otherwise a mother who actually has pre-eclampsia could be shown as
+      // merely "screened elevated risk", which reads as far less urgent than
+      // she is. Low screening bands stay silent so the column keeps meaning
+      // "something to look at".
+      const screeningBand = m.preeclampsiaScreening?.riskBand;
+      const isDiagnosed =
+        classification === "without_severe_features" || classification === "with_severe_features";
+      const showScreening =
+        !isDiagnosed && (screeningBand === "high" || screeningBand === "elevated");
+
       return {
         id,
         name:       m.name || "Unnamed",
@@ -78,8 +96,8 @@ export default function StaffDashboard() {
         week:       m.weekOfPregnancy,
         age:        m.age ?? "---",
         phone:      m.phoneNumber || "---",
-        risk:       CLASSIFICATION_LABELS[classification],
-        riskCss:    CLASSIFICATION_CSS[classification],
+        risk:       showScreening ? SCREENING_BAND_LABELS[screeningBand] : CLASSIFICATION_LABELS[classification],
+        riskCss:    showScreening ? SCREENING_BAND_CSS[screeningBand]    : CLASSIFICATION_CSS[classification],
         status,
         lastVisit:  lastTs ? new Date(lastTs).toISOString().split("T")[0] : "---",
       };

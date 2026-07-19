@@ -41,6 +41,23 @@ export const CLASSIFICATION_CSS = {
   with_severe_features: "high",
 };
 
+// First-trimester SCREENING bands (prediction) - distinct from the
+// CLASSIFICATION codes above, which are the DIAGNOSIS. A mother can be
+// screened "high risk" long before she has any signs of disease, so these
+// labels always say "screened" to keep the two readable apart at a glance.
+// Mirrors riskBand in backend/services/preeclampsiaRisk.js.
+export const SCREENING_BAND_LABELS = {
+  low: "Screened low risk",
+  elevated: "Screened elevated risk",
+  high: "Screened high risk",
+};
+
+export const SCREENING_BAND_CSS = {
+  low: "low",
+  elevated: "medium",
+  high: "high",
+};
+
 // No visit/BP recorded yet -> "unknown", not a confirmed "none" (which would
 // wrongly read as "assessed, no signs").
 export function emptyPreeclampsiaAssessment() {

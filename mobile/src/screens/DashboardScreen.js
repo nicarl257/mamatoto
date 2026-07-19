@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  ActivityIndicator, Alert, Linking, RefreshControl, ScrollView,
+  ActivityIndicator, Alert, Dimensions, Linking, RefreshControl, ScrollView,
   StyleSheet, Text, TouchableOpacity, View,
 } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import { Bell, Siren, RefreshCw, PhoneCall, Pill, History } from 'lucide-react-native';
 import { getMotherMe, fetchReadings, triggerEmergency } from '../services/api';
 import { setLocationEmergencyMode } from '../services/locationTracking';
@@ -10,11 +11,21 @@ import { getStepTrackingStatus } from '../services/stepTracking';
 import { colors, radius, spacing, cardShadow, vitalStateColors } from '../theme';
 import { getBabyDevelopment, formatFetalWeight } from '../data/babyDevelopment';
 import { getRiskStatus, vitalState } from '../utils/pregnancy';
+import VitalsChart from '../components/VitalsChart';
 
 // One small type scale instead of a dozen near-duplicate sizes (11.5, 12,
 // 12.5, 13...) scattered per style everything that isn't the greeting or
 // a headline number/value reads at one of these three sizes.
 const FONT = { heading: 16, body: 14, caption: 12 };
+
+// The band produces a reading roughly every ~18s (see fitProBle.js), so polling
+// a little faster than that keeps Home in step with the Device tab without
+// hammering the API.
+const READINGS_POLL_MS = 15_000;
+
+// Chart card spans the screen minus the same horizontal margin the other cards
+// use, minus its own internal padding.
+const chartWidth = Dimensions.get('window').width - spacing.md * 2 - spacing.md * 2;
 
 function initials(name = '') {
   return name.trim().split(' ').map((n) => n[0] || '').join('').slice(0, 2).toUpperCase();
@@ -25,6 +36,13 @@ function timeOfDayGreeting() {
   if (hour < 12) return 'Good Morning';
   if (hour < 17) return 'Good Afternoon';
   return 'Good Evening';
+}
+
+// Readings store systolic/diastolic as separate numbers - there is no single
+// `bloodPressure` field on HealthReading, so reading one silently renders blank.
+function formatBP(r) {
+  if (!r || r.bloodPressureSystolic == null || r.bloodPressureDiastolic == null) return null;
+  return `${r.bloodPressureSystolic}/${r.bloodPressureDiastolic}`;
 }
 
 function timeAgo(ts) {
@@ -107,6 +125,18 @@ export default function DashboardScreen({ onLogout, navigation }) {
   useEffect(() => {
     if (mother) { setLoading(true); load(mother); }
   }, [mother, load]);
+
+  // Refetch whenever this tab regains focus, and keep polling while it's open.
+  // Without this the screen only ever loaded once on mount, so vitals synced
+  // over on the Device tab never appeared here until a manual pull-to-refresh.
+  useFocusEffect(
+    useCallback(() => {
+      if (!mother) return undefined;
+      load(mother);
+      const id = setInterval(() => load(mother), READINGS_POLL_MS);
+      return () => clearInterval(id);
+    }, [mother, load])
+  );
 
   // Switches locationTracking's GPS ping interval from every 2h to every
   // 3min the moment a reading crosses the same thresholds used for alerts.
@@ -275,14 +305,15 @@ export default function DashboardScreen({ onLogout, navigation }) {
             <Text style={st.cardSectionTitle}>Latest Vitals</Text>
             <View style={st.vitalsGrid}>
               <VitalCard icon="❤️" label="Heart Rate" unit="bpm" value={latest.heartRate} state={vitalState(latest.heartRate, 'heartRate')} updated={timeAgo(latest.timestamp)} />
-              <VitalCard icon="🩸" label="Blood Pressure" value={latest.bloodPressure ?? null} state={latest.bloodPressure ? 'normal' : 'empty'} updated={timeAgo(latest.timestamp)} />
+              <VitalCard icon="🩸" label="Blood Pressure" unit="mmHg" value={formatBP(latest)} state={formatBP(latest) ? 'normal' : 'empty'} updated={timeAgo(latest.timestamp)} />
               <VitalCard icon="🫁" label="Blood Oxygen" unit="%" value={latest.bloodOxygen} state={vitalState(latest.bloodOxygen, 'bloodOxygen')} updated={timeAgo(latest.timestamp)} />
               <VitalCard icon="🚶" label="Steps Today" value={stepsToday > 0 ? stepsToday.toLocaleString() : null} state={stepsToday > 0 ? 'normal' : 'empty'} updated="Since midnight" />
               <VitalCard icon="😴" label="Sleep" unit="hrs" value={latest.sleepHours} state={latest.sleepHours != null ? 'normal' : 'empty'} updated={timeAgo(latest.timestamp)} />
             </View>
           </View>
 
-          {/* Recent readings */}
+          {/* Vitals trend - replaces the old flat "Recent Readings" list; the
+              per-reading detail now lives in History (Quick Actions above). */}
           <View style={st.recentHeadRow}>
             <Text style={st.sectionTitle}>Recent Readings</Text>
             {readings.length > 0 && (
@@ -292,26 +323,7 @@ export default function DashboardScreen({ onLogout, navigation }) {
             )}
           </View>
 
-          {readings.length === 0 ? (
-            <Text style={st.noReadings}>No readings yet. Sync your watch to see data here.</Text>
-          ) : (
-            <View style={st.timeline}>
-              {readings.slice(0, 6).map((r, i) => (
-                <View key={r._id || i} style={st.timelineRow}>
-                  <View style={st.timelineDot} />
-                  <View style={{ flex: 1 }}>
-                    <Text style={st.timelineTime}>{timeAgo(r.timestamp)}</Text>
-                    <View style={st.timelineVitals}>
-                      {r.heartRate != null && <Text style={st.rv}>❤️ {r.heartRate} bpm</Text>}
-                      {r.bloodOxygen != null && <Text style={st.rv}>🫁 {r.bloodOxygen}%</Text>}
-                      {r.bodyTemperature != null && <Text style={st.rv}>🌡 {r.bodyTemperature}°C</Text>}
-                      {r.stressLevel != null && <Text style={st.rv}>😌 {r.stressLevel}/100</Text>}
-                    </View>
-                  </View>
-                </View>
-              ))}
-            </View>
-          )}
+          <VitalsChart readings={readings} width={chartWidth} />
         </>
       )}
     </ScrollView>
@@ -416,12 +428,4 @@ const st = StyleSheet.create({
   recentHeadRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingRight: spacing.md },
   viewAllLink: { fontSize: FONT.body, color: colors.primary, fontWeight: '700', marginTop: spacing.lg },
 
-  noReadings: { textAlign: 'center', color: colors.textMuted, marginTop: 24, fontSize: FONT.body, paddingHorizontal: 32, lineHeight: 22 },
-
-  timeline: { paddingHorizontal: spacing.md },
-  timelineRow: { flexDirection: 'row', backgroundColor: colors.white, borderRadius: radius.sm, padding: 14, marginBottom: 10, ...cardShadow },
-  timelineDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.primary, marginTop: 5, marginRight: 10 },
-  timelineTime: { fontSize: FONT.body, color: colors.textSecondary, fontWeight: '700', marginBottom: 6 },
-  timelineVitals: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  rv: { fontSize: FONT.body, color: colors.textPrimary },
 });

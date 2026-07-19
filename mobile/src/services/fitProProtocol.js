@@ -84,7 +84,17 @@ function parseIncomingPacket(value) {
 
     const bloodPressureSystolic = value[17];
     const bloodPressureDiastolic = value[18];
-    const spo2Raw = value[13];
+
+    // SpO2 is at value[16], NOT value[13] as Gadgetbridge's handleHR() reads it.
+    // handleHR() has an upstream bug: it takes spo2 from value[13] while also
+    // reading a 4-byte timestamp from value[12..15], so byte 13 sits inside that
+    // timestamp. The timestamp is seconds-since-midnight (handleHR(int seconds,..)
+    // adds it to a midnight Calendar), so it maxes at 86400 = 0x00015180 - meaning
+    // value[12] is always 0x00 and value[13] is only ever 0x00 or 0x01. Reading it
+    // as SpO2 yields 0% or 1% forever, which is why this showed blank on-device.
+    // value[16] completes the contiguous vitals block [16]=SpO2 [17]=systolic
+    // [18]=diastolic [19]=HR, and is 0x62=98% in the real captured packet.
+    const spo2Raw = value[16];
 
     return {
       type: 'measurement',
@@ -93,7 +103,10 @@ function parseIncomingPacket(value) {
         heartRate,
         bloodPressureSystolic: bloodPressureSystolic > 0 ? bloodPressureSystolic : undefined,
         bloodPressureDiastolic: bloodPressureDiastolic > 0 ? bloodPressureDiastolic : undefined,
-        bloodOxygen: spo2Raw > 0 ? spo2Raw : undefined,
+        // Guard the range rather than just >0: SpO2 is only physiologically
+        // meaningful in this band, and it keeps a misparse from surfacing as a
+        // plausible-looking clinical number.
+        bloodOxygen: spo2Raw >= 70 && spo2Raw <= 100 ? spo2Raw : undefined,
       },
     };
   }

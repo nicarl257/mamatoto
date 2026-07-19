@@ -62,6 +62,24 @@ describe('parseIncomingPacket - real captured heart rate/BP/SpO2 example', () =>
     expect(vitals.bloodPressureDiastolic).toBe(0x48);
   });
 
+  it('extracts SpO2 = 98% from byte[16], not Gadgetbridge\'s buggy byte[13]', () => {
+    const value = hexToBytes(REAL_EXAMPLE);
+    const { vitals } = parseIncomingPacket(value);
+    expect(vitals.bloodOxygen).toBe(0x62); // 98%
+    expect(vitals.bloodOxygen).not.toBe(value[13]); // byte 13 = 0x01, a timestamp byte
+  });
+
+  it('yields a complete, physiologically coherent vitals set', () => {
+    const value = hexToBytes(REAL_EXAMPLE);
+    const { vitals } = parseIncomingPacket(value);
+    expect(vitals).toEqual({
+      heartRate: 83,
+      bloodPressureSystolic: 92,
+      bloodPressureDiastolic: 72,
+      bloodOxygen: 98,
+    });
+  });
+
   it('builds the correct ack for this exact packet (length bytes = 0x00,0x11 -> size 0x14)', () => {
     const value = hexToBytes(REAL_EXAMPLE);
     const { ack } = parseIncomingPacket(value);
@@ -82,6 +100,20 @@ describe('parseIncomingPacket - edge cases', () => {
     expect(result.type).toBe('measurement');
     expect(result.vitals).toBeNull();
     expect(result.ack).not.toBeNull(); // still acked even when discarded, per source
+  });
+
+  it('drops an out-of-range SpO2 rather than reporting it as a clinical value', () => {
+    // payload[8..11] land at value[16..19]: spo2, systolic, diastolic, heartRate.
+    // spo2=1 here is what the old byte[13] offset produced from a timestamp byte.
+    const payload = new Uint8Array(12);
+    payload[8] = 1;   // implausible SpO2
+    payload[9] = 95;  // systolic
+    payload[10] = 64; // diastolic
+    payload[11] = 75; // heart rate
+    const { vitals } = parseIncomingPacket(craftData(0x15, 0x0e, payload));
+    expect(vitals.heartRate).toBe(75);
+    expect(vitals.bloodPressureSystolic).toBe(95);
+    expect(vitals.bloodOxygen).toBeUndefined();
   });
 
   it('classifies non-measurement packets as "other" with no ack', () => {

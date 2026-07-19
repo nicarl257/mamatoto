@@ -15,6 +15,7 @@ import FitProSyncScreen from './src/screens/FitProSyncScreen';
 import AlertsScreen from './src/screens/AlertsScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
 import MedicationScreen from './src/screens/MedicationScreen';
+import HistoryScreen from './src/screens/HistoryScreen';
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -93,6 +94,7 @@ export default function App() {
                     component={MedicationScreen}
                     options={{ presentation: 'modal' }}
                   />
+                  <Stack.Screen name="History" component={HistoryScreen} />
                 </Stack.Navigator>
               )}
             </Stack.Screen>

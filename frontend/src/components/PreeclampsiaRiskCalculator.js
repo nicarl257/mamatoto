@@ -106,24 +106,31 @@ function formatPercent(risk) {
   return `${(risk * 100).toFixed(2)}%`;
 }
 
-function RiskCard({ title, subtitle, risk, oneIn, emphasis }) {
+// Mirrors riskBand in backend/services/preeclampsiaRisk.js.
+const BAND_TEXT = {
+  low: 'Low risk',
+  elevated: 'Elevated risk',
+  high: 'High risk',
+};
+
+function RiskRow({ label, risk, oneIn }) {
   return (
-    <div className={`pe-risk-card${emphasis ? ' pe-risk-card--primary' : ''}`}>
-      <span className="pe-risk-card__title">{title}</span>
-      <strong className="pe-risk-card__value">{formatPercent(risk)}</strong>
-      <span className="pe-risk-card__odds">{oneIn ? `1 in ${oneIn}` : '--'}</span>
-      <span className="pe-risk-card__sub">{subtitle}</span>
+    <div className="pe-row">
+      <span className="pe-row__label">{label}</span>
+      <span className="pe-row__odds">{oneIn ? `1 in ${oneIn}` : '—'}</span>
+      <span className="pe-row__value">{formatPercent(risk)}</span>
     </div>
   );
 }
 
-export default function PreeclampsiaRiskCalculator({ calculate, loadMothers }) {
+export default function PreeclampsiaRiskCalculator({ calculate, loadMothers, saveScreening }) {
   const [form, setForm] = useState(EMPTY_FORM);
   const [mothers, setMothers] = useState([]);
   const [selectedMotherId, setSelectedMotherId] = useState('');
   const [result, setResult] = useState(null);
   const [errors, setErrors] = useState([]);
   const [busy, setBusy] = useState(false);
+  const [saveState, setSaveState] = useState('idle'); // idle | saving | saved | error
 
   useEffect(() => {
     if (!loadMothers) return undefined;
@@ -154,17 +161,29 @@ export default function PreeclampsiaRiskCalculator({ calculate, loadMothers }) {
     return Number.isFinite(ga) && (ga < 11 || ga >= 14);
   }, [form.currentGestationWeeks]);
 
+  // The parity-only fields are cleared when they do not apply, so a value
+  // left behind by an earlier selection cannot leak into the model.
+  function buildPayload() {
+    return {
+      ...form,
+      previousDeliveryGestationWeeks: isParous ? form.previousDeliveryGestationWeeks : '',
+      interPregnancyIntervalYears: needsInterval ? form.interPregnancyIntervalYears : '',
+    };
+  }
+
   function setField(key, value) {
     setForm((prev) => ({ ...prev, [key]: value }));
     // The previous result described the old inputs, so drop it rather than
     // leaving a stale risk on screen next to edited values.
     setResult(null);
+    setSaveState('idle');
   }
 
   function handleSelectMother(id) {
     setSelectedMotherId(id);
     setResult(null);
     setErrors([]);
+    setSaveState('idle');
     if (!id) {
       setForm(EMPTY_FORM);
       return;
@@ -177,14 +196,9 @@ export default function PreeclampsiaRiskCalculator({ calculate, loadMothers }) {
     event.preventDefault();
     setBusy(true);
     setErrors([]);
+    setSaveState('idle');
     try {
-      const res = await calculate({
-        ...form,
-        // Clear the parity-only fields when they do not apply, so a value
-        // left behind by an earlier selection cannot leak into the model.
-        previousDeliveryGestationWeeks: isParous ? form.previousDeliveryGestationWeeks : '',
-        interPregnancyIntervalYears: needsInterval ? form.interPregnancyIntervalYears : '',
-      });
+      const res = await calculate(buildPayload());
       setResult(res.data);
     } catch (err) {
       const status = err?.response?.status;
@@ -206,12 +220,28 @@ export default function PreeclampsiaRiskCalculator({ calculate, loadMothers }) {
     }
   }
 
+  async function handleSave() {
+    if (!saveScreening || !selectedMotherId) return;
+    setSaveState('saving');
+    try {
+      await saveScreening(selectedMotherId, buildPayload());
+      setSaveState('saved');
+    } catch (err) {
+      setSaveState('error');
+      const payload = err?.response?.data;
+      setErrors([typeof payload?.message === 'string' ? payload.message : 'Could not save to the record.']);
+    }
+  }
+
   function handleReset() {
     setForm(EMPTY_FORM);
     setSelectedMotherId('');
     setResult(null);
     setErrors([]);
+    setSaveState('idle');
   }
+
+  const selectedMother = mothers.find((m) => String(m._id) === String(selectedMotherId));
 
   return (
     <div className="pe-calc">
@@ -259,7 +289,11 @@ export default function PreeclampsiaRiskCalculator({ calculate, loadMothers }) {
               </label>
               <label className="pe-field">
                 <span>Current gestation (weeks)</span>
-                <input type="number" min="4" max="42" value={form.currentGestationWeeks}
+                {/* Wide on purpose - a typo guard, not a clinical rule. This
+                    value never feeds the model, only the screening-window
+                    note, so it must not block recording a post-term
+                    gestation or interrupt a half-typed two-digit entry. */}
+                <input type="number" min="1" max="50" value={form.currentGestationWeeks}
                   onChange={(e) => setField('currentGestationWeeks', e.target.value)} />
               </label>
               <div className="pe-field pe-field--readout">
@@ -350,50 +384,66 @@ export default function PreeclampsiaRiskCalculator({ calculate, loadMothers }) {
             </div>
           ) : (
             <>
-              <div className={`pe-verdict${result.aspirin.indicated ? ' pe-verdict--action' : ' pe-verdict--ok'}`}>
-                <span className="pe-verdict__label">
-                  {result.aspirin.indicated ? 'Aspirin prophylaxis indicated' : 'Aspirin prophylaxis not indicated'}
-                </span>
-                {result.aspirin.indicated && <strong>{result.aspirin.regimen}</strong>}
-                <span className="pe-verdict__why">
-                  {result.aspirin.indicated
-                    ? [
-                        result.aspirin.byFmfRisk && 'preterm risk above 1 in 100',
-                        result.aspirin.byNiceChecklist && 'NICE risk-factor checklist',
-                      ].filter(Boolean).join(' and ')
-                    : 'Risk below the 1 in 100 threshold and the NICE checklist is not met'}
-                </span>
+              {/* One headline number. Preterm risk leads because it is the
+                  figure the aspirin decision actually turns on. */}
+              <div className="pe-headline">
+                <span className={`pe-band pe-band--${result.riskBand}`}>{BAND_TEXT[result.riskBand]}</span>
+                <div className="pe-headline__figure">
+                  <strong>{formatPercent(result.risks.pretermPreeclampsia.risk)}</strong>
+                  <span>1 in {result.risks.pretermPreeclampsia.oneIn}</span>
+                </div>
+                <p>Pre-eclampsia requiring delivery before 37 weeks</p>
+
+                <div className={`pe-advice${result.aspirin.indicated ? ' pe-advice--action' : ''}`}>
+                  {result.aspirin.indicated ? (
+                    <>
+                      <strong>Aspirin 150 mg at night</strong>
+                      <span>From 11–16 weeks until 36 weeks.</span>
+                    </>
+                  ) : (
+                    <strong>Aspirin prophylaxis not indicated</strong>
+                  )}
+                </div>
               </div>
 
-              <div className="pe-risk-cards">
-                <RiskCard title="Preterm PE" subtitle="delivery before 37 weeks" emphasis
-                  risk={result.risks.pretermPreeclampsia.risk} oneIn={result.risks.pretermPreeclampsia.oneIn} />
-                <RiskCard title="Early PE" subtitle="delivery before 34 weeks"
+              <div className="pe-panel">
+                <h3>Other estimates</h3>
+                <RiskRow label="Before 34 weeks"
                   risk={result.risks.earlyPreeclampsia.risk} oneIn={result.risks.earlyPreeclampsia.oneIn} />
-                <RiskCard title="Term PE" subtitle="delivery at 37 weeks or later"
+                <RiskRow label="37 weeks or later"
                   risk={result.risks.termPreeclampsia.risk} oneIn={result.risks.termPreeclampsia.oneIn} />
-                <RiskCard title="Any PE" subtitle="at any gestation"
+                <RiskRow label="Any gestation"
                   risk={result.risks.anyPreeclampsia.risk} oneIn={result.risks.anyPreeclampsia.oneIn} />
               </div>
 
               {(result.nice.highRiskFactors.length > 0 || result.nice.moderateRiskFactors.length > 0) && (
                 <div className="pe-panel">
-                  <h3>Risk factors identified</h3>
-                  {result.nice.highRiskFactors.length > 0 && (
-                    <>
-                      <h4>High risk</h4>
-                      <ul className="pe-list pe-list--high">
-                        {result.nice.highRiskFactors.map((f) => <li key={f}>{f}</li>)}
-                      </ul>
-                    </>
-                  )}
-                  {result.nice.moderateRiskFactors.length > 0 && (
-                    <>
-                      <h4>Moderate risk</h4>
-                      <ul className="pe-list pe-list--moderate">
-                        {result.nice.moderateRiskFactors.map((f) => <li key={f}>{f}</li>)}
-                      </ul>
-                    </>
+                  <h3>Risk factors</h3>
+                  {result.nice.highRiskFactors.map((f) => (
+                    <div className="pe-factor" key={f}>
+                      <span className="pe-factor__tag pe-factor__tag--high">High</span>
+                      <span>{f}</span>
+                    </div>
+                  ))}
+                  {result.nice.moderateRiskFactors.map((f) => (
+                    <div className="pe-factor" key={f}>
+                      <span className="pe-factor__tag">Moderate</span>
+                      <span>{f}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {saveScreening && selectedMotherId && (
+                <div className="pe-save">
+                  <button type="button" className="pe-btn pe-btn--primary" onClick={handleSave}
+                    disabled={saveState === 'saving' || saveState === 'saved'}>
+                    {saveState === 'saving' ? 'Saving…'
+                      : saveState === 'saved' ? 'Saved to record'
+                      : `Save to ${selectedMother?.name?.split(' ')[0] || 'mother'}'s record`}
+                  </button>
+                  {saveState === 'saved' && (
+                    <span className="pe-save__note">Now shown as her risk level in the mothers registry.</span>
                   )}
                 </div>
               )}
