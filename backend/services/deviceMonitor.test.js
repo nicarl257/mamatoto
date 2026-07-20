@@ -2,8 +2,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
   evaluateDevice,
+  shouldSendOfflineSMS,
   DEVICE_OFFLINE_AFTER_MS,
   DEVICE_DORMANT_AFTER_MS,
+  DEVICE_OFFLINE_SMS_AFTER_MS,
 } = require('./deviceMonitor');
 
 const NOW = new Date('2026-07-19T12:00:00Z').getTime();
@@ -71,4 +73,25 @@ test('a dormant device that comes back still resolves its old alert', () => {
 
 test('an unparseable timestamp is ignored rather than raising a bogus alert', () => {
   assert.equal(evaluateDevice({ lastReadingAt: 'not-a-date', hasOpenAlert: false, now: NOW }), 'none');
+});
+
+test('the offline-SMS threshold is the agreed 12 hours', () => {
+  assert.equal(DEVICE_OFFLINE_SMS_AFTER_MS, 12 * 60 * 60 * 1000);
+});
+
+test('an episode under 12 hours does not text anyone yet', () => {
+  assert.equal(shouldSendOfflineSMS({ lastReadingAt: hoursAgo(1), smsSentAt: null, now: NOW }), false);
+  assert.equal(shouldSendOfflineSMS({ lastReadingAt: hoursAgo(11.9), smsSentAt: null, now: NOW }), false);
+});
+
+test('crossing 12 hours triggers the SMS exactly once', () => {
+  assert.equal(shouldSendOfflineSMS({ lastReadingAt: hoursAgo(12), smsSentAt: null, now: NOW }), true);
+  assert.equal(shouldSendOfflineSMS({ lastReadingAt: hoursAgo(18), smsSentAt: null, now: NOW }), true);
+  // Already sent this episode - later sweeps must not re-send even though
+  // the mother is still silent.
+  assert.equal(shouldSendOfflineSMS({ lastReadingAt: hoursAgo(13), smsSentAt: hoursAgo(1), now: NOW }), false);
+});
+
+test('a mother who never produced a reading is never texted about it', () => {
+  assert.equal(shouldSendOfflineSMS({ lastReadingAt: null, smsSentAt: null, now: NOW }), false);
 });

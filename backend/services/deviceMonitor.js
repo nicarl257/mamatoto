@@ -1,6 +1,7 @@
 const Mother = require('../models/Mother');
 const HealthReading = require('../models/HealthReading');
 const DeviceAlert = require('../models/DeviceAlert');
+const { sendDeviceOfflineSMS } = require('../services/sms');
 
 // A device that has said nothing for this long is not measuring. The band
 // reports on a roughly 18-second cycle, so 30 minutes is far outside any
@@ -17,6 +18,14 @@ const DEVICE_OFFLINE_AFTER_MS = 30 * 60 * 1000;
 // band at any point in the past, burying the real ones. Anything older than
 // this is left alone entirely.
 const DEVICE_DORMANT_AFTER_MS = 24 * 60 * 60 * 1000;
+
+// Past this much total silence, a quiet band stops being "check the bell
+// when convenient" and becomes "someone should physically go check on her" -
+// worth interrupting the CHW and next of kin for, unlike the 30-minute
+// DeviceAlert itself (see the file-level comment on why that one stays
+// SMS-free). Falls comfortably inside DEVICE_DORMANT_AFTER_MS, so it only
+// ever fires on episodes the sweep is already tracking.
+const DEVICE_OFFLINE_SMS_AFTER_MS = 12 * 60 * 60 * 1000;
 
 /**
  * Pure decision core - no database, so the interesting logic is testable
@@ -45,22 +54,38 @@ function evaluateDevice({ lastReadingAt, hasOpenAlert, now = Date.now() }) {
 }
 
 /**
+ * Same "pure, no database" shape as evaluateDevice - decides whether THIS
+ * pass is the one that should text the CHW/next of kin about a still-open
+ * device-offline episode. One SMS per episode: once smsSentAt is set on the
+ * DeviceAlert, every later pass says no until the alert resolves and a new
+ * one (with a fresh, null smsSentAt) is eventually raised.
+ */
+function shouldSendOfflineSMS({ lastReadingAt, smsSentAt, now = Date.now() }) {
+  if (!lastReadingAt || smsSentAt) return false;
+  const age = now - new Date(lastReadingAt).getTime();
+  if (!Number.isFinite(age)) return false;
+  return age >= DEVICE_OFFLINE_SMS_AFTER_MS;
+}
+
+/**
  * Scans every actively-monitored mother and opens or closes device-offline
  * alerts. Called on a schedule from server.js.
  *
- * Deliberately does NOT send SMS. Health workers are texted for clinical
- * emergencies; a band falling off the wrist is an operational problem, and
- * texting it would train people to ignore the channel that carries the
- * pre-eclampsia alerts.
+ * The 30-minute raise/resolve cycle itself deliberately does NOT send SMS -
+ * a band falling off the wrist is common and usually nothing, and texting
+ * every one would train people to ignore the channel that carries the
+ * pre-eclampsia alerts. Past DEVICE_OFFLINE_SMS_AFTER_MS (12h) of unbroken
+ * silence that stops being true, so a still-open episode escalates to a
+ * one-time CHW/next-of-kin text via shouldSendOfflineSMS.
  */
 async function sweepOfflineDevices({ io } = {}) {
   // Only mothers actually issued a device can have one go quiet.
   const mothers = await Mother.find({
     isActive: true,
     deviceId: { $exists: true, $nin: [null, ''] },
-  }).select('_id name deviceId');
+  }).select('_id name deviceId phoneNumber nextOfKinPhone assignedCHW locationOfResidence nearestHealthFacility');
 
-  if (!mothers.length) return { raised: 0, resolved: 0, checked: 0 };
+  if (!mothers.length) return { raised: 0, resolved: 0, smsSent: 0, checked: 0 };
 
   const ids = mothers.map((m) => m._id);
 
@@ -78,6 +103,7 @@ async function sweepOfflineDevices({ io } = {}) {
   const now = Date.now();
   let raised = 0;
   let resolved = 0;
+  let smsSent = 0;
 
   for (const mother of mothers) {
     const key = String(mother._id);
@@ -85,6 +111,11 @@ async function sweepOfflineDevices({ io } = {}) {
     const openAlert = openByMother.get(key) || null;
 
     const action = evaluateDevice({ lastReadingAt, hasOpenAlert: !!openAlert, now });
+
+    // Tracks whichever DeviceAlert document is open for this mother after
+    // the raise/resolve decision below, so the SMS-escalation check further
+    // down has one thing to look at regardless of which branch ran.
+    let currentAlert = openAlert;
 
     if (action === 'raise') {
       const silentForMinutes = Math.floor((now - new Date(lastReadingAt).getTime()) / 60000);
@@ -95,6 +126,7 @@ async function sweepOfflineDevices({ io } = {}) {
         silentForMinutes,
       });
       raised += 1;
+      currentAlert = alert;
 
       if (io) {
         io.emit('device_alert', {
@@ -110,16 +142,30 @@ async function sweepOfflineDevices({ io } = {}) {
       openAlert.resolvedAt = new Date();
       await openAlert.save();
       resolved += 1;
+      currentAlert = null;
       if (io) io.emit('device_alert_resolved', { _id: openAlert._id, motherId: mother._id });
+    }
+
+    if (currentAlert && shouldSendOfflineSMS({ lastReadingAt, smsSentAt: currentAlert.smsSentAt, now })) {
+      currentAlert.smsSentAt = new Date();
+      await currentAlert.save();
+      smsSent += 1;
+
+      const hoursSilent = Math.floor((now - new Date(lastReadingAt).getTime()) / 3600000);
+      sendDeviceOfflineSMS(mother, hoursSilent).catch((err) =>
+        console.error('Device offline SMS failed:', err.message)
+      );
     }
   }
 
-  return { raised, resolved, checked: mothers.length };
+  return { raised, resolved, smsSent, checked: mothers.length };
 }
 
 module.exports = {
   evaluateDevice,
+  shouldSendOfflineSMS,
   sweepOfflineDevices,
   DEVICE_OFFLINE_AFTER_MS,
   DEVICE_DORMANT_AFTER_MS,
+  DEVICE_OFFLINE_SMS_AFTER_MS,
 };

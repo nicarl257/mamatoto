@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Outlet, NavLink, useNavigate } from 'react-router-dom';
-import { getCurrentUser, updateFacility, getEmergencies, acknowledgeEmergency, getLoginEvents, acknowledgeLoginEvent, getDeviceAlerts, acknowledgeDeviceAlert } from '../services/api';
-import { onEmergency, offEmergency, joinSuperAdminRoom, onLoginEvent, offLoginEvent, onDeviceAlert, offDeviceAlert, onDeviceAlertResolved, offDeviceAlertResolved } from '../services/socket';
+import { getCurrentUser, updateFacility, getEmergencies, acknowledgeEmergency, getLoginEvents, acknowledgeLoginEvent, getDeviceAlerts, acknowledgeDeviceAlert, getVitalsAlerts, acknowledgeVitalsAlert } from '../services/api';
+import { onEmergency, offEmergency, joinSuperAdminRoom, onLoginEvent, offLoginEvent, onDeviceAlert, offDeviceAlert, onDeviceAlertResolved, offDeviceAlertResolved, onVitalsAlert, offVitalsAlert, onVitalsAlertUpdated, offVitalsAlertUpdated } from '../services/socket';
 import { clearAllCache } from '../services/cache';
 import { KENYA_HOSPITALS, DEFAULT_FACILITY, HOSPITAL_LEVELS } from '../data/kenyaHospitals';
 import './AppShell.css';
@@ -145,6 +145,7 @@ export default function AppShell({ apiStatus, socketStatus }) {
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('mamatoto_sidebar_collapsed') === '1');
   const [emergencies, setEmergencies] = useState([]);
   const [deviceAlerts, setDeviceAlerts] = useState([]);
+  const [vitalsAlerts, setVitalsAlerts] = useState([]);
   const [loginEvents, setLoginEvents] = useState([]);
   const [showNotifPanel, setShowNotifPanel] = useState(false);
   const notifRef = useRef(null);
@@ -213,6 +214,48 @@ export default function AppShell({ apiStatus, socketStatus }) {
     };
   }, []);
 
+  // Vitals alerts: a mother currently in an emergency (high-severity
+  // reading). Payload already carries her phone/location denormalized so
+  // the bell entry is fully actionable with no extra fetch.
+  useEffect(() => {
+    getVitalsAlerts()
+      .then((r) => setVitalsAlerts(r.data || []))
+      .catch(() => {});
+
+    function toBellShape(payload) {
+      return {
+        ...payload,
+        mother: {
+          _id: payload.motherId,
+          name: payload.motherName,
+          phoneNumber: payload.motherPhone,
+          nextOfKinPhone: payload.nextOfKinPhone,
+          locationOfResidence: payload.locationOfResidence,
+          nearestHealthFacility: payload.nearestHealthFacility,
+        },
+      };
+    }
+
+    function handleRaised(payload) {
+      setVitalsAlerts((prev) => {
+        if (prev.some((a) => String(a._id) === String(payload._id))) return prev;
+        return [toBellShape(payload), ...prev];
+      });
+    }
+    // A later reading still breaching threshold updates the same bell entry
+    // in place (see healthController.ingestReading) rather than duplicating it.
+    function handleUpdated(payload) {
+      setVitalsAlerts((prev) => prev.map((a) => (String(a._id) === String(payload._id) ? toBellShape(payload) : a)));
+    }
+
+    onVitalsAlert(handleRaised);
+    onVitalsAlertUpdated(handleUpdated);
+    return () => {
+      offVitalsAlert(handleRaised);
+      offVitalsAlertUpdated(handleUpdated);
+    };
+  }, []);
+
   // Login-event notifications are super_admin-only oversight info — only
   // fetch/subscribe once we know the signed-in user actually is one.
   useEffect(() => {
@@ -248,6 +291,17 @@ export default function AppShell({ apiStatus, socketStatus }) {
     try { await acknowledgeDeviceAlert(id); } catch { /* already removed from view; next fetch will reconcile */ }
   }
 
+  async function handleAcknowledgeVitals(id) {
+    setVitalsAlerts((prev) => prev.filter((a) => a._id !== id));
+    try { await acknowledgeVitalsAlert(id); } catch { /* already removed from view; next fetch will reconcile */ }
+  }
+
+  function handleWatchVitalsMother(alert) {
+    setShowNotifPanel(false);
+    handleAcknowledgeVitals(alert._id);
+    if (alert.mother?._id) navigate(`/dashboard/patients/${alert.mother._id}`);
+  }
+
   async function handleAcknowledgeLogin(id) {
     setLoginEvents((prev) => prev.filter((e) => e._id !== id));
     try { await acknowledgeLoginEvent(id); } catch { /* already removed from view; next fetch will reconcile */ }
@@ -272,7 +326,7 @@ export default function AppShell({ apiStatus, socketStatus }) {
   const isOnline = apiStatus && apiStatus.toLowerCase().includes('running');
   const isSuperAdmin = user?.role === 'super_admin';
   const notifCount =
-    emergencies.length + deviceAlerts.length + (isSuperAdmin ? loginEvents.length : 0);
+    emergencies.length + vitalsAlerts.length + deviceAlerts.length + (isSuperAdmin ? loginEvents.length : 0);
   const facility = user?.facility?.name ? user.facility : DEFAULT_FACILITY;
 
   return (
@@ -425,6 +479,50 @@ export default function AppShell({ apiStatus, socketStatus }) {
                         </button>
                       </div>
                     ))
+                  )}
+
+                  {vitalsAlerts.length > 0 && (
+                    <>
+                      <p className="shell__notif-panel__title">Vitals Alerts</p>
+                      {vitalsAlerts.map((a) => {
+                        const v = a.vitals || {};
+                        const bp = v.bloodPressureSystolic && v.bloodPressureDiastolic
+                          ? `${v.bloodPressureSystolic}/${v.bloodPressureDiastolic}`
+                          : null;
+                        const parts = [
+                          v.heartRate != null && `HR ${v.heartRate}`,
+                          v.bloodOxygen != null && `SpO2 ${v.bloodOxygen}%`,
+                          bp && `BP ${bp}`,
+                          v.bodyTemperature != null && `Temp ${v.bodyTemperature}°C`,
+                        ].filter(Boolean);
+                        return (
+                          <div key={a._id} className="shell__notif-item">
+                            <div>
+                              <strong>{a.mother?.name || 'Unknown mother'}</strong>
+                              <span className="shell__notif-item__time">
+                                {(a.alerts || []).map((al) => al.message).join('; ') || 'Vitals above safe range'}
+                              </span>
+                              {parts.length > 0 && (
+                                <span className="shell__notif-item__time">{parts.join(' · ')}</span>
+                              )}
+                              {a.mother?.phoneNumber && (
+                                <span className="shell__notif-item__time">
+                                  Call: <a href={`tel:${a.mother.phoneNumber}`} onClick={(e) => e.stopPropagation()}>{a.mother.phoneNumber}</a>
+                                </span>
+                              )}
+                              <span className="shell__notif-item__time">{timeAgo(a.createdAt)}</span>
+                            </div>
+                            <button
+                              type="button"
+                              className="shell__notif-item__watch"
+                              onClick={() => handleWatchVitalsMother(a)}
+                            >
+                              Watch Mother
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </>
                   )}
 
                   {deviceAlerts.length > 0 && (

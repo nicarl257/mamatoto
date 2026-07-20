@@ -42,9 +42,16 @@ async function sendAlertSMS(mother, reading) {
     : '?';
 
   if (mother.assignedCHW?.phone) {
+    // Everything a CHW needs to act on the SMS alone, without opening the
+    // app first: what's wrong, and how/where to reach her.
+    const location = [mother.locationOfResidence, mother.nearestHealthFacility && `near ${mother.nearestHealthFacility}`]
+      .filter(Boolean).join(', ') || 'not recorded';
     const msg =
       `ALERT - MamaToto Link: ${mother.name} needs urgent attention.\n` +
-      `BP: ${bp}, HR: ${reading.heartRate || '?'} bpm, SpO2: ${reading.bloodOxygen || '?'}%.\n` +
+      `BP: ${bp}, HR: ${reading.heartRate || '?'} bpm, SpO2: ${reading.bloodOxygen || '?'}%` +
+      `${reading.bodyTemperature ? `, Temp: ${reading.bodyTemperature}°C` : ''}.\n` +
+      `Call her: ${mother.phoneNumber || 'phone not on file'}\n` +
+      `Location: ${location}\n` +
       `Please respond immediately.`;
     results.push(sendSMS(mother.assignedCHW.phone, msg));
   }
@@ -80,6 +87,29 @@ async function sendPreeclampsiaAlertSMS(mother, featureSummary) {
   return Promise.allSettled(results);
 }
 
+async function sendDeviceOfflineSMS(mother, hoursSilent) {
+  const results = [];
+  const hours = Number.isFinite(hoursSilent) ? hoursSilent : '12+';
+
+  if (mother.assignedCHW?.phone) {
+    const msg =
+      `MamaToto Link: ${mother.name}'s wearable has not reported for over ${hours} hours - ` +
+      `she has not been monitored in that time.\n` +
+      `Call her: ${mother.phoneNumber || 'phone not on file'}\n` +
+      `Please check on her in person.`;
+    results.push(sendSMS(mother.assignedCHW.phone, msg));
+  }
+
+  if (mother.nextOfKinPhone) {
+    const msg =
+      `MamaToto Link: ${mother.name}'s health wearable has not reported for over ${hours} hours. ` +
+      `Please check that she is okay and remind her to put it back on.`;
+    results.push(sendSMS(mother.nextOfKinPhone, msg));
+  }
+
+  return Promise.allSettled(results);
+}
+
 async function sendManualNotifySMS(mother) {
   const results = [];
 
@@ -107,4 +137,4 @@ async function sendVisitReminderSMS(mother, nextVisitDate) {
   return sendSMS(mother.phoneNumber, msg);
 }
 
-module.exports = { sendSMS, sendAssignmentSMS, sendAlertSMS, sendPreeclampsiaAlertSMS, sendManualNotifySMS, sendVisitReminderSMS };
+module.exports = { sendSMS, sendAssignmentSMS, sendAlertSMS, sendPreeclampsiaAlertSMS, sendDeviceOfflineSMS, sendManualNotifySMS, sendVisitReminderSMS };

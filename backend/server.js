@@ -60,6 +60,7 @@ app.use('/api/mother-portal', require('./routes/motherPortal'));
 app.use('/api/preeclampsia-risk', require('./routes/preeclampsiaRisk'));
 app.use('/api/emergencies', require('./routes/emergencies'));
 app.use('/api/device-alerts', require('./routes/deviceAlerts'));
+app.use('/api/vitals-alerts', require('./routes/vitalsAlerts'));
 app.use('/api/login-events', require('./routes/loginEvents'));
 
 // Socket.io: staff clients join a room per mother they're watching, and
@@ -93,8 +94,8 @@ cron.schedule('0 8 * * *', () => {
 // is ever invoked for.
 cron.schedule('*/5 * * * *', () => {
   sweepOfflineDevices({ io })
-    .then(({ raised, resolved }) => {
-      if (raised || resolved) console.log(`Device sweep: ${raised} raised, ${resolved} resolved`);
+    .then(({ raised, resolved, smsSent }) => {
+      if (raised || resolved || smsSent) console.log(`Device sweep: ${raised} raised, ${resolved} resolved, ${smsSent} SMS sent`);
     })
     .catch((err) => console.error('Device offline sweep failed:', err.message));
 });

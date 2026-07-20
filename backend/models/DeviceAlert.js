@@ -20,6 +20,11 @@ const deviceAlertSchema = new mongoose.Schema({
   acknowledged:  { type: Boolean, default: false },
   acknowledgedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   acknowledgedAt: { type: Date },
+  // Set once this episode's silence crosses deviceMonitor.DEVICE_OFFLINE_SMS_AFTER_MS
+  // and the CHW/next-of-kin SMS has gone out - one text per episode, not one
+  // per 5-minute sweep. Naturally resets for the next episode since that's a
+  // brand-new DeviceAlert document.
+  smsSentAt:     { type: Date },
 }, { timestamps: true });
 
 // The sweep's hot query: "is there already an open alert for this mother?"

@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const HealthReading = require('../models/HealthReading');
 const Mother = require('../models/Mother');
+const VitalsAlert = require('../models/VitalsAlert');
 const { sendAlertSMS } = require('../services/sms');
 
 const ALERT_COOLDOWN_MS = 30 * 60 * 1000; // 30 minutes between auto-SMS per patient
@@ -64,11 +65,56 @@ exports.ingestReading = async (req, res) => {
       }
     }
 
-    // Auto-SMS on high-severity alerts with cooldown to avoid spamming
+    // High-severity alerts raise the mother into an active emergency: a
+    // persisted, bell-visible VitalsAlert (so staff see it even if no one's
+    // watching a socket right now) plus a CHW/next-of-kin SMS. Same
+    // cooldown-gated threshold as before - medium/low alerts still ride the
+    // unscoped 'alert' socket event above, but don't rise to "call someone".
     const hasHighAlert = alerts.some((a) => a.severity === 'high');
     if (hasHighAlert) {
       const mother = await Mother.findById(motherId);
       if (mother) {
+        const vitalsSnapshot = {
+          heartRate, bloodOxygen, bloodPressureSystolic, bloodPressureDiastolic,
+          stressLevel, bodyTemperature,
+        };
+
+        // One open VitalsAlert per mother - a sustained breach across many
+        // ~18s-cycle readings updates the existing bell entry in place
+        // instead of flooding the panel with near-duplicates.
+        const existing = await VitalsAlert.findOne({ mother: motherId, acknowledged: false });
+        let vitalsAlert;
+        let isNew = false;
+        if (existing) {
+          existing.reading = reading._id;
+          existing.vitals = vitalsSnapshot;
+          existing.alerts = alerts;
+          vitalsAlert = await existing.save();
+        } else {
+          isNew = true;
+          vitalsAlert = await VitalsAlert.create({
+            mother: motherId,
+            reading: reading._id,
+            vitals: vitalsSnapshot,
+            alerts,
+          });
+        }
+
+        if (io) {
+          io.emit(isNew ? 'vitals_alert' : 'vitals_alert_updated', {
+            _id: vitalsAlert._id,
+            motherId,
+            motherName: mother.name,
+            motherPhone: mother.phoneNumber,
+            nextOfKinPhone: mother.nextOfKinPhone,
+            locationOfResidence: mother.locationOfResidence,
+            nearestHealthFacility: mother.nearestHealthFacility,
+            vitals: vitalsSnapshot,
+            alerts,
+            createdAt: vitalsAlert.createdAt,
+          });
+        }
+
         const lastSent = mother.lastAlertNotifiedAt?.getTime() || 0;
         if (Date.now() - lastSent > ALERT_COOLDOWN_MS) {
           sendAlertSMS(mother, reading).catch((err) =>

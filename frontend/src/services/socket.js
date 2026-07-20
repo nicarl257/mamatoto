@@ -57,6 +57,26 @@ export const offDeviceAlertResolved = (callback) => {
   socket.off('device_alert_resolved', callback);
 };
 
+// Raised by healthController.ingestReading when a reading crosses a
+// high-severity vitals threshold - the mother is now an active emergency.
+// 'vitals_alert' is a new bell entry; 'vitals_alert_updated' refreshes an
+// already-open one (same mother, still breaching, later reading).
+export const onVitalsAlert = (callback) => {
+  socket.on('vitals_alert', callback);
+};
+
+export const offVitalsAlert = (callback) => {
+  socket.off('vitals_alert', callback);
+};
+
+export const onVitalsAlertUpdated = (callback) => {
+  socket.on('vitals_alert_updated', callback);
+};
+
+export const offVitalsAlertUpdated = (callback) => {
+  socket.off('vitals_alert_updated', callback);
+};
+
 export const offNewReading = (callback) => {
   socket.off('new_reading', callback);
 };
