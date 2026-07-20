@@ -2,6 +2,7 @@ const Mother = require('../models/Mother');
 const HealthReading = require('../models/HealthReading');
 const DeviceAlert = require('../models/DeviceAlert');
 const { sendDeviceOfflineSMS } = require('../services/sms');
+const { notifyMother, describeRecipients, joinList } = require('../services/motherNotify');
 
 // A device that has said nothing for this long is not measuring. The band
 // reports on a roughly 18-second cycle, so 30 minutes is far outside any
@@ -83,7 +84,7 @@ async function sweepOfflineDevices({ io } = {}) {
   const mothers = await Mother.find({
     isActive: true,
     deviceId: { $exists: true, $nin: [null, ''] },
-  }).select('_id name deviceId phoneNumber nextOfKinPhone assignedCHW locationOfResidence nearestHealthFacility');
+  }).select('_id name deviceId phoneNumber nextOfKinPhone nextOfKinName assignedCHW locationOfResidence nearestHealthFacility');
 
   if (!mothers.length) return { raised: 0, resolved: 0, smsSent: 0, checked: 0 };
 
@@ -155,6 +156,13 @@ async function sweepOfflineDevices({ io } = {}) {
       sendDeviceOfflineSMS(mother, hoursSilent).catch((err) =>
         console.error('Device offline SMS failed:', err.message)
       );
+      const recipients = describeRecipients(mother);
+      if (recipients.length > 0) {
+        notifyMother(
+          mother._id, 'DEVICE_OFFLINE',
+          `An SMS about your wearable being silent for over ${hoursSilent}h was sent to ${joinList(recipients)}.`
+        ).catch((err) => console.error('Mother notification failed:', err.message));
+      }
     }
   }
 

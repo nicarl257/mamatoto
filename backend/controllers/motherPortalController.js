@@ -2,6 +2,7 @@ const HealthReading = require('../models/HealthReading');
 const LabVisit = require('../models/LabVisit');
 const Visit = require('../models/Visit');
 const Prescription = require('../models/Prescription');
+const MotherNotification = require('../models/MotherNotification');
 
 // GET /api/mother-portal/me - includes nextVisitDate from whichever visit
 // most recently had one set, so the mobile app shows the clinician's actual
@@ -47,6 +48,30 @@ exports.getMyVisits = async (req, res) => {
   try {
     const visits = await Visit.find({ mother: req.motherRecord._id }).sort({ visitDate: -1 });
     res.json(visits);
+  } catch (err) { res.status(500).json({ message: err.message }); }
+};
+
+// GET /api/mother-portal/notifications - "your care team was just texted
+// about you" feed. See services/motherNotify.js for who writes these.
+exports.getMyNotifications = async (req, res) => {
+  try {
+    const notifications = await MotherNotification.find({ mother: req.motherRecord._id })
+      .sort({ createdAt: -1 })
+      .limit(50);
+    res.json(notifications);
+  } catch (err) { res.status(500).json({ message: err.message }); }
+};
+
+// PUT /api/mother-portal/notifications/:id/read
+exports.markNotificationRead = async (req, res) => {
+  try {
+    const notification = await MotherNotification.findOneAndUpdate(
+      { _id: req.params.id, mother: req.motherRecord._id },
+      { read: true, readAt: new Date() },
+      { new: true },
+    );
+    if (!notification) return res.status(404).json({ message: 'Notification not found' });
+    res.json(notification);
   } catch (err) { res.status(500).json({ message: err.message }); }
 };
 

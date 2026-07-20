@@ -14,7 +14,6 @@ const healthReadingSchema = new mongoose.Schema({
   bloodPressureSystolic: { type: Number },  // mmHg
   bloodPressureDiastolic: { type: Number }, // mmHg
   stressLevel: { type: Number },        // 0-100
-  steps: { type: Number },
   sleepHours: { type: Number },
   bodyTemperature: { type: Number },    // Celsius
 

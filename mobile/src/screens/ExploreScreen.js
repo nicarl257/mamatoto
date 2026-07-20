@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Footprints, MapPin } from 'lucide-react-native';
+import { MapPin, TriangleAlert } from 'lucide-react-native';
 import { getTrackingStatus } from '../services/locationTracking';
-import { getStepTrackingStatus } from '../services/stepTracking';
+import { DANGER_SIGNS } from '../data/dangerSigns';
 import { colors, radius, spacing, cardShadow } from '../theme';
 
 function timeAgo(ts) {
@@ -15,17 +15,11 @@ function timeAgo(ts) {
 
 export default function ExploreScreen() {
   const [locationStatus, setLocationStatus] = useState(() => getTrackingStatus());
-  const [stepStatus, setStepStatus] = useState(() => getStepTrackingStatus());
 
-  // Both services run in the background independent of this screen - poll
-  // rather than push, so this just reflects whatever's actually happening.
-  // stepStatus.stepsToday is the same live counter the Dashboard polls, so
-  // the two screens never disagree.
+  // Runs in the background independent of this screen - poll rather than
+  // push, so this just reflects whatever's actually happening.
   useEffect(() => {
-    const id = setInterval(() => {
-      setLocationStatus(getTrackingStatus());
-      setStepStatus(getStepTrackingStatus());
-    }, 4000);
+    const id = setInterval(() => setLocationStatus(getTrackingStatus()), 4000);
     return () => clearInterval(id);
   }, []);
 
@@ -37,40 +31,11 @@ export default function ExploreScreen() {
         ? `Active - last sent ${timeAgo(locationStatus.lastPingAt)}`
         : 'Active - sending first location...';
 
-  const stepLine = stepStatus.subscribeError
-    ? `Sensor error: ${stepStatus.subscribeError}`
-    : stepStatus.isCounting
-      ? `Counting - ${stepStatus.unflushedSteps} step${stepStatus.unflushedSteps === 1 ? '' : 's'} since last upload`
-      : 'Not running';
-
-  // TEMPORARY - lets us read real accelerometer values off Carl's phone
-  // without a Metro/USB tether, to calibrate STEP_THRESHOLD_HIGH and the
-  // rhythm-lock window against real walking data instead of guessing again.
-  // Remove once stepTracking.js's thresholds are confirmed against a device.
-  const stepDebugLine = stepStatus.isCounting
-    ? `debug: mag ${stepStatus.debugMagnitude?.toFixed(1) ?? '-'} (peak ${stepStatus.debugPeakMagnitude?.toFixed(1) ?? '-'}, threshold 13) - run ${stepStatus.debugRhythmLocked ? 'locked' : stepStatus.debugPendingCount}`
-    : null;
-
   return (
     <ScrollView style={st.shell} contentContainerStyle={{ paddingBottom: 110 }}>
       <View style={st.header}>
         <Text style={st.headerTitle}>Explore</Text>
         <Text style={st.headerSub}>How MamaToto Link is keeping watch</Text>
-      </View>
-
-      <View style={st.card}>
-        <View style={st.cardTopRow}>
-          <View style={[st.iconWrap, { backgroundColor: colors.mint }]}>
-            <Footprints color={colors.primaryDark} size={22} strokeWidth={2} />
-          </View>
-          <Text style={st.cardTitle}>Steps Today</Text>
-        </View>
-        <Text style={st.bigNumber}>{stepStatus.stepsToday.toLocaleString()}</Text>
-        <Text style={[st.statusLine, stepStatus.subscribeError && st.statusLineError]}>{stepLine}</Text>
-        <Text style={st.cardNote}>
-          Counted from your phone's motion sensor while you carry it with you.
-        </Text>
-        {stepDebugLine && <Text style={st.debugLine}>{stepDebugLine}</Text>}
       </View>
 
       <View style={st.card}>
@@ -86,6 +51,29 @@ export default function ExploreScreen() {
           3 minutes if a vitals reading needs urgent attention - so you can
           be reached quickly in an emergency.
         </Text>
+      </View>
+
+      <View style={[st.card, st.warningCard]}>
+        <View style={st.cardTopRow}>
+          <View style={[st.iconWrap, { backgroundColor: colors.coralLight }]}>
+            <TriangleAlert color={colors.coral} size={22} strokeWidth={2} />
+          </View>
+          <Text style={st.cardTitle}>Go to the Hospital Immediately If You Feel...</Text>
+        </View>
+        <Text style={st.cardNote}>
+          Don't wait to see if it passes - if you notice any of these, go to
+          your health facility right away or use the SOS button on your
+          Home screen.
+        </Text>
+        {DANGER_SIGNS.map((sign) => (
+          <View key={sign.title} style={st.signRow}>
+            <View style={st.signDot} />
+            <View style={{ flex: 1 }}>
+              <Text style={st.signTitle}>{sign.title}</Text>
+              <Text style={st.signDescription}>{sign.description}</Text>
+            </View>
+          </View>
+        ))}
       </View>
     </ScrollView>
   );
@@ -106,9 +94,13 @@ const st = StyleSheet.create({
     width: 44, height: 44, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center',
   },
   cardTitle: { fontSize: 16, fontWeight: '700', color: colors.textPrimary },
-  bigNumber: { fontSize: 34, fontWeight: '800', color: colors.textPrimary, marginTop: 14 },
   statusLine: { fontSize: 14, fontWeight: '700', color: colors.primaryDark, marginTop: 14 },
   statusLineError: { color: colors.coral },
   cardNote: { fontSize: 13, color: colors.textSecondary, lineHeight: 19, marginTop: 8 },
-  debugLine: { fontSize: 11, color: colors.textSecondary, marginTop: 8, fontFamily: 'monospace' },
+
+  warningCard: { borderWidth: 1.5, borderColor: colors.coralLight, marginBottom: spacing.lg },
+  signRow: { flexDirection: 'row', gap: 10, marginTop: 14 },
+  signDot: { width: 7, height: 7, borderRadius: 3.5, backgroundColor: colors.coral, marginTop: 6 },
+  signTitle: { fontSize: 14, fontWeight: '700', color: colors.textPrimary },
+  signDescription: { fontSize: 12.5, color: colors.textSecondary, lineHeight: 18, marginTop: 2 },
 });

@@ -3,6 +3,7 @@ const HealthReading = require('../models/HealthReading');
 const Mother = require('../models/Mother');
 const VitalsAlert = require('../models/VitalsAlert');
 const { sendAlertSMS } = require('../services/sms');
+const { notifyMother, describeRecipients, joinList } = require('../services/motherNotify');
 
 const ALERT_COOLDOWN_MS = 30 * 60 * 1000; // 30 minutes between auto-SMS per patient
 
@@ -42,7 +43,7 @@ exports.ingestReading = async (req, res) => {
   try {
     const {
       motherId, heartRate, bloodOxygen, bloodPressureSystolic, bloodPressureDiastolic,
-      stressLevel, steps, sleepHours, bodyTemperature, source,
+      stressLevel, sleepHours, bodyTemperature, source,
     } = req.body;
     if (!motherId) return res.status(400).json({ message: 'motherId required' });
 
@@ -53,7 +54,7 @@ exports.ingestReading = async (req, res) => {
 
     const reading = await HealthReading.create({
       motherId, heartRate, bloodOxygen, bloodPressureSystolic, bloodPressureDiastolic,
-      stressLevel, steps, sleepHours, bodyTemperature, source, alerts,
+      stressLevel, sleepHours, bodyTemperature, source, alerts,
     });
 
     // Emit real-time update via socket.io (attached to req.app)
@@ -96,7 +97,7 @@ exports.ingestReading = async (req, res) => {
             mother: motherId,
             reading: reading._id,
             vitals: vitalsSnapshot,
-            alerts,
+            alerts,2
           });
         }
 
@@ -120,6 +121,14 @@ exports.ingestReading = async (req, res) => {
           sendAlertSMS(mother, reading).catch((err) =>
             console.error('Alert SMS failed:', err.message)
           );
+          const recipients = describeRecipients(mother);
+          if (recipients.length > 0) {
+            const summary = alerts.filter((a) => a.severity === 'high').map((a) => a.message).join('; ');
+            notifyMother(
+              motherId, 'VITALS_ALERT',
+              `An SMS about your vitals (${summary}) was sent to ${joinList(recipients)}.`
+            ).catch((err) => console.error('Mother notification failed:', err.message));
+          }
           await Mother.findByIdAndUpdate(motherId, { lastAlertNotifiedAt: new Date() });
         }
       }
@@ -145,31 +154,10 @@ exports.getReadings = async (req, res) => {
   }
 };
 
-// mobile/src/services/stepTracking.js flushes steps as small per-2-minute
-// deltas (e.g. "3"), so a single HealthReading's raw `steps` is meaningless
-// as a display value - sum today's deltas instead. Scoped to source:
-// 'phone_accelerometer' since that's the only thing that ever writes steps.
-async function getTodayStepsTotal(motherId) {
-  const startOfDay = new Date();
-  startOfDay.setUTCHours(0, 0, 0, 0);
-  const result = await HealthReading.aggregate([
-    { $match: { motherId: new mongoose.Types.ObjectId(motherId), source: 'phone_accelerometer', timestamp: { $gte: startOfDay } } },
-    { $group: { _id: null, total: { $sum: '$steps' } } },
-  ]);
-  return result[0]?.total || 0;
-}
-
 // GET /api/health/:motherId/latest
 exports.getLatest = async (req, res) => {
   try {
     const reading = await HealthReading.findOne({ motherId: req.params.motherId }).sort({ timestamp: -1 });
-    if (reading) {
-      // Overridden with today's total here (not changed at the source) so
-      // the phone keeps sending raw deltas - stepTracking.js's own
-      // day-seeding logic sums the history endpoint's readings and would
-      // double-count if those became cumulative too.
-      reading.steps = await getTodayStepsTotal(req.params.motherId);
-    }
     res.json(reading);
   } catch (err) {
     res.status(500).json({ message: err.message });

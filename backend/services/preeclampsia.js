@@ -2,6 +2,7 @@ const Mother = require('../models/Mother');
 const Visit = require('../models/Visit');
 const LabVisit = require('../models/LabVisit');
 const { sendPreeclampsiaAlertSMS } = require('./sms');
+const { notifyMother, describeRecipients, joinList } = require('./motherNotify');
 
 const ALERT_COOLDOWN_MS = 30 * 60 * 1000; // matches healthController's SMS cooldown convention
 
@@ -256,6 +257,13 @@ async function reassessMother(motherId, { io, visitId } = {}) {
       sendPreeclampsiaAlertSMS(mother, featureSummary).catch((err) =>
         console.error('Pre-eclampsia alert SMS failed:', err.message)
       );
+      const recipients = describeRecipients(mother);
+      if (recipients.length > 0) {
+        notifyMother(
+          motherId, 'PREECLAMPSIA_ALERT',
+          `An SMS about signs of severe pre-eclampsia (${featureSummary}) was sent to ${joinList(recipients)}.`
+        ).catch((err) => console.error('Mother notification failed:', err.message));
+      }
       motherUpdate.lastPreeclampsiaAlertAt = new Date();
     }
     if (io) {

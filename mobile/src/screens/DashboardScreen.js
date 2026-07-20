@@ -7,7 +7,6 @@ import { useFocusEffect } from '@react-navigation/native';
 import { Bell, Siren, RefreshCw, PhoneCall, Pill, History } from 'lucide-react-native';
 import { getMotherMe, fetchReadings, triggerEmergency } from '../services/api';
 import { setLocationEmergencyMode } from '../services/locationTracking';
-import { getStepTrackingStatus } from '../services/stepTracking';
 import { colors, radius, spacing, cardShadow, vitalStateColors } from '../theme';
 import { getBabyDevelopment, formatFetalWeight } from '../data/babyDevelopment';
 import { getRiskStatus, vitalState } from '../utils/pregnancy';
@@ -145,15 +144,6 @@ export default function DashboardScreen({ onLogout, navigation }) {
     setLocationEmergencyMode(getRiskStatus(readings[0]) === 'attention');
   }, [readings]);
 
-  // Polls the same live counter the Explore tab shows (stepTracking.js),
-  // instead of re-deriving a separate total from a one-off readings fetch -
-  // so both screens always agree and this updates without a pull-to-refresh.
-  const [stepsToday, setStepsToday] = useState(0);
-  useEffect(() => {
-    const id = setInterval(() => setStepsToday(getStepTrackingStatus().stepsToday), 4000);
-    return () => clearInterval(id);
-  }, []);
-
   if (error) {
     return (
       <View style={[st.shell, { alignItems: 'center', justifyContent: 'center', padding: 24 }]}>
@@ -180,15 +170,22 @@ export default function DashboardScreen({ onLogout, navigation }) {
     ? Math.ceil((new Date(mother.nextVisitDate) - Date.now()) / (24 * 60 * 60 * 1000))
     : null;
   const visitUrgency = daysUntilVisit == null ? null : daysUntilVisit < 0 ? 'overdue' : daysUntilVisit <= 3 ? 'soon' : null;
-  const emergencyPhone = mother.assignedClinician?.phone || mother.assignedCHW?.phone;
+  // "Call Midwife" is explicitly the clinician action, so it keeps trying
+  // her first with the CHW as fallback.
+  const midwifePhone = mother.assignedClinician?.phone || mother.assignedCHW?.phone;
+  // The SOS button is a different intent - in an emergency the CHW is who's
+  // actually nearby and reachable, so she's tried first here, with the
+  // clinician only as a fallback if no CHW is assigned.
+  const emergencyContact = mother.assignedCHW?.phone ? mother.assignedCHW : mother.assignedClinician;
+  const emergencyPhone = emergencyContact?.phone;
   const hasAlerts = readings.slice(0, 5).some((r) => r.alerts?.length);
 
   function callMidwife() {
-    if (!emergencyPhone) {
+    if (!midwifePhone) {
       Alert.alert('No contact on file', 'Your facility has not assigned a clinician or CHW contact yet.');
       return;
     }
-    Linking.openURL(`tel:${emergencyPhone}`);
+    Linking.openURL(`tel:${midwifePhone}`);
   }
 
   function notifyStaffOfEmergency() {
@@ -202,7 +199,7 @@ export default function DashboardScreen({ onLogout, navigation }) {
       Alert.alert('No emergency contact on file', 'Your care team has been notified. Please also contact your health facility directly.');
       return;
     }
-    Alert.alert('Emergency call', `Call ${mother.assignedClinician?.name || mother.assignedCHW?.name || 'your care team'} now?`, [
+    Alert.alert('Emergency call', `Call ${emergencyContact?.name || 'your care team'} now?`, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Call', style: 'destructive', onPress: () => { notifyStaffOfEmergency(); Linking.openURL(`tel:${emergencyPhone}`); } },
     ]);
@@ -307,7 +304,6 @@ export default function DashboardScreen({ onLogout, navigation }) {
               <VitalCard icon="❤️" label="Heart Rate" unit="bpm" value={latest.heartRate} state={vitalState(latest.heartRate, 'heartRate')} updated={timeAgo(latest.timestamp)} />
               <VitalCard icon="🩸" label="Blood Pressure" unit="mmHg" value={formatBP(latest)} state={formatBP(latest) ? 'normal' : 'empty'} updated={timeAgo(latest.timestamp)} />
               <VitalCard icon="🫁" label="Blood Oxygen" unit="%" value={latest.bloodOxygen} state={vitalState(latest.bloodOxygen, 'bloodOxygen')} updated={timeAgo(latest.timestamp)} />
-              <VitalCard icon="🚶" label="Steps Today" value={stepsToday > 0 ? stepsToday.toLocaleString() : null} state={stepsToday > 0 ? 'normal' : 'empty'} updated="Since midnight" />
               <VitalCard icon="😴" label="Sleep" unit="hrs" value={latest.sleepHours} state={latest.sleepHours != null ? 'normal' : 'empty'} updated={timeAgo(latest.timestamp)} />
             </View>
           </View>

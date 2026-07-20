@@ -20,9 +20,9 @@ function timeOnly(ts) {
   return new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
-// Readings can come from the band, from the phone's own sensors, or from older
-// hardware - showing which is which matters, because a heart rate from the band
-// and a step count from the phone are not the same kind of measurement.
+// Readings can come from the band, from the phone's own sensors, or from
+// older hardware - showing which is which matters, because a reading from
+// each source carries different reliability.
 const SOURCE_LABELS = {
   fitpro_ble: { label: 'Vitals band', bg: colors.primaryLight, text: colors.primaryDark },
   phone_accelerometer: { label: 'Phone sensor', bg: colors.softBlue, text: colors.softBlueText },
@@ -44,7 +44,6 @@ function vitalRows(r) {
   if (r.bloodOxygen != null) rows.push({ k: 'Blood oxygen', v: `${r.bloodOxygen}%` });
   if (r.bodyTemperature != null) rows.push({ k: 'Temperature', v: `${r.bodyTemperature}°C` });
   if (r.stressLevel != null) rows.push({ k: 'Stress', v: `${r.stressLevel}/100` });
-  if (r.steps != null) rows.push({ k: 'Steps', v: r.steps.toLocaleString() });
   if (r.sleepHours != null) rows.push({ k: 'Sleep', v: `${r.sleepHours} h` });
   return rows;
 }

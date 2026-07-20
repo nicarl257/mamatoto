@@ -50,6 +50,18 @@ export async function fetchPrescriptions() {
   return res.data || [];
 }
 
+// "Your care team was just texted about you" feed - written server-side
+// alongside every CHW/next-of-kin SMS (see backend/services/motherNotify.js).
+export async function fetchNotifications() {
+  const res = await api.get('/mother-portal/notifications');
+  return res.data || [];
+}
+
+export async function markNotificationRead(id) {
+  const res = await api.put(`/mother-portal/notifications/${id}/read`);
+  return res.data;
+}
+
 // Log-only for now (services/locationTracking.js) - no map view yet.
 export async function postLocation(lat, lng, accuracy, emergency) {
   const res = await api.post('/mother-portal/location', { lat, lng, accuracy, emergency });
@@ -60,14 +72,6 @@ export async function postLocation(lat, lng, accuracy, emergency) {
 // staff see it in the web notification bell even if the call goes unanswered.
 export async function triggerEmergency(lat, lng) {
   const res = await api.post('/mother-portal/emergency', lat != null ? { lat, lng } : {});
-  return res.data;
-}
-
-// Reuses the same unauthenticated bridge endpoint the Arduino BLE device
-// posts vitals to (routes/health.js) - the wearable has no accelerometer,
-// so 'steps' will only ever come from here.
-export async function postSteps(motherId, steps) {
-  const res = await api.post('/health', { motherId, steps, source: 'phone_accelerometer' });
   return res.data;
 }
 

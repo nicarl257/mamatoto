@@ -8,8 +8,7 @@
 import { Alert, Linking, PermissionsAndroid, Platform } from 'react-native';
 import BackgroundService from 'react-native-background-actions';
 import Geolocation from '@react-native-community/geolocation';
-import { getMotherMe, postLocation } from './api';
-import { startStepCounting, stopStepCounting } from './stepTracking';
+import { postLocation } from './api';
 
 const NORMAL_INTERVAL_MS = 2 * 60 * 60 * 1000;
 const EMERGENCY_INTERVAL_MS = 3 * 60 * 1000;
@@ -37,8 +36,8 @@ export function getTrackingStatus() {
 // It's also not something a normal dialog can grant past Android 10 - the
 // OS routes straight to the Settings screen in the screenshot Carl sent,
 // and requesting it blocks on the user manually returning from there. So
-// it's requested best-effort, without ever gating step tracking or the
-// foreground service on its result.
+// it's requested best-effort, without ever gating the foreground service
+// on its result.
 async function requestLocationPermissions() {
   if (Platform.OS !== 'android') return true;
   const fgResult = await PermissionsAndroid.requestMultiple([
@@ -95,11 +94,7 @@ function getPosition() {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function trackingTask(motherId) {
-  // Runs its own internal loop concurrently - doesn't block the location
-  // loop below, both live inside this same kept-alive foreground service.
-  startStepCounting(motherId);
-
+async function trackingTask() {
   // react-native-background-actions expects the task to keep running via
   // its own loop - returning ends the foreground service.
   // eslint-disable-next-line no-constant-condition
@@ -130,9 +125,7 @@ export async function startLocationTracking() {
     return;
   }
 
-  const mother = await getMotherMe();
-
-  await BackgroundService.start(() => trackingTask(mother._id), {
+  await BackgroundService.start(trackingTask, {
     taskName: 'MamaToto Link',
     taskTitle: 'MamaToto Link is monitoring your location',
     taskDesc: 'Keeps your care team able to reach you in an emergency.',
@@ -148,6 +141,5 @@ export async function startLocationTracking() {
 }
 
 export async function stopLocationTracking() {
-  stopStepCounting();
   if (BackgroundService.isRunning()) await BackgroundService.stop();
 }

@@ -2,7 +2,7 @@
 import { useNavigate, useParams, useOutletContext } from "react-router-dom";
 import { formatDistanceToNow } from "date-fns";
 import {
-  AreaChart, Area, CartesianGrid, XAxis, YAxis, Tooltip, ResponsiveContainer,
+  ComposedChart, Area, Line, CartesianGrid, XAxis, YAxis, Tooltip, ResponsiveContainer,
 } from "recharts";
 import { getMother, getLatestReading, getReadings, getLabVisits, createLabVisit, getVisits, createVisit, getPrescriptions, createPrescription, getClinicians, notifyMother, updateMother, getMotherLocation } from "../services/api";
 import { LAB_TEST_CATALOG, LAB_STATUSES, evaluateLabResult } from "../data/labTests";
@@ -76,6 +76,50 @@ function stripCountryCode(phone) {
   return { code: "+254", digits: phone };
 }
 
+
+// Mirrors the color-code thresholds printed on the vitals band itself
+// (green/orange/red), so the dashboard status matches the device.
+function getBPStatus(reading) {
+  const s = reading?.bloodPressureSystolic;
+  const d = reading?.bloodPressureDiastolic;
+  if (!s || !d) return null;
+  if (s >= 160 || d >= 110) return { label: "In need of intervention", tone: "urgent" };
+  if (s >= 140 || d >= 90) return { label: "Warning", tone: "monitor" };
+  return { label: "Normal", tone: "stable" };
+}
+
+// Mirrors mobile/src/components/VitalsChart.js's series switcher, adapted to
+// recharts (ComposedChart, so a secondary Line can sit alongside the Area)
+// instead of react-native-svg.
+const CHART_SERIES = {
+  bloodPressure: {
+    label: "Blood Pressure",
+    unit: "mmHg",
+    color: "#E67E22",
+    secondaryColor: "#C98A2E",
+    dataKey: "sys",
+    secondaryDataKey: "dia",
+    seriesName: "Systolic",
+    secondarySeriesName: "Diastolic",
+    domain: [40, (max) => Math.max(max + 10, 160)],
+  },
+  heartRate: {
+    label: "Heart Rate",
+    unit: "bpm",
+    color: "#ef6f6c",
+    dataKey: "hr",
+    seriesName: "Heart Rate",
+    domain: [40, (max) => Math.max(max + 10, 120)],
+  },
+  bloodOxygen: {
+    label: "Blood Oxygen",
+    unit: "%",
+    color: "#35b6ba",
+    dataKey: "spo2",
+    seriesName: "SpO2",
+    domain: [80, 100],
+  },
+};
 
 // Device-only alerts (heart rate, SpO2, temperature, stress) - pre-eclampsia
 // signs from clinician-entered vitals are surfaced separately in the
@@ -542,6 +586,7 @@ export default function MotherDetails() {
   const [showNewRx,      setShowNewRx]      = useState(false);
   const [isCreatingRx,   setIsCreatingRx]   = useState(false);
   const [newRxError,     setNewRxError]     = useState("");
+  const [activeSeries,   setActiveSeries]   = useState("bloodPressure");
 
   useEffect(() => {
     let mounted = true;
@@ -576,7 +621,7 @@ export default function MotherDetails() {
     return () => { mounted = false; };
   }, [id]);
 
-  // Keep the vitals cards (heart rate/SpO2/BP/steps) fresh so a reading the
+  // Keep the vitals cards (heart rate/SpO2/BP) fresh so a reading the
   // phone just posted shows up without a reload — this page otherwise only
   // fetched once on mount, unlike MotherDashboard.js/DoctorMotherView.js
   // which already poll their lab data the same way.
@@ -633,10 +678,20 @@ export default function MotherDetails() {
     history.map((r) => {
       const d = r.timestamp || r.createdAt;
       const t = d ? new Date(d).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "---";
-      return { time: t, hr: r.heartRate || 0, spo2: r.bloodOxygen || 0 };
+      // null (not 0) for missing values, so a gap in one series doesn't draw
+      // as a dip to zero on the chart.
+      return {
+        time: t,
+        hr: r.heartRate || null,
+        spo2: r.bloodOxygen || null,
+        sys: r.bloodPressureSystolic || null,
+        dia: r.bloodPressureDiastolic || null,
+      };
     }),
     [history]
   );
+  const bpStatus = useMemo(() => getBPStatus(reading), [reading]);
+  const activeChartSeries = CHART_SERIES[activeSeries];
 
   async function handleNotify() {
     if (!id) return;
@@ -726,18 +781,6 @@ export default function MotherDetails() {
         if (!s) return null;
         return s >= 140 || d >= 90 ? "High" : "Normal";
       })(),
-    },
-    {
-      label: "Steps",
-      value: reading?.steps != null ? reading.steps.toLocaleString() : "---",
-      icon: (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <circle cx="12" cy="12" r="9"/>
-          <path d="M7.5 13.5l2.8-3 2.3 2 3.9-4.5"/>
-          <path d="M13.2 7.6h3.3v3.3"/>
-        </svg>
-      ),
-      accent: "violet",
     },
   ];
 
@@ -985,33 +1028,80 @@ export default function MotherDetails() {
 
           <div className="md-card md-card--chart">
             <div className="md-card__head">
-              <h2 className="md-card__title">Heart Rate History</h2>
-              <span className="md-card__sub">{history.length} readings</span>
+              <h2 className="md-card__title">{activeChartSeries.label} History</h2>
+              {bpStatus ? (
+                <span className={"md-bp-status md-bp-status--" + bpStatus.tone}>
+                  <span className="md-bp-status__dot" />
+                  {bpStatus.label}
+                </span>
+              ) : (
+                <span className="md-card__sub">No BP data yet</span>
+              )}
             </div>
+
+            <div className="md-chart-tabs">
+              {Object.entries(CHART_SERIES).map(([key, sr]) => (
+                <button
+                  key={key}
+                  type="button"
+                  className={"md-chart-tab" + (activeSeries === key ? " md-chart-tab--active" : "")}
+                  style={activeSeries === key ? { background: sr.color, borderColor: sr.color } : undefined}
+                  onClick={() => setActiveSeries(key)}
+                >
+                  {sr.label}
+                </button>
+              ))}
+            </div>
+
             <div className="md-chart-frame">
               {chartData.length === 0 ? (
                 <div className="md-chart-empty">No readings recorded yet</div>
               ) : (
                 <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={chartData} margin={{ top: 10, right: 12, left: -20, bottom: 0 }}>
+                  <ComposedChart data={chartData} margin={{ top: 10, right: 12, left: -20, bottom: 0 }}>
                     <defs>
-                      <linearGradient id="mdHrFill" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%"  stopColor="#ef6f6c" stopOpacity={0.3}/>
-                        <stop offset="95%" stopColor="#ef6f6c" stopOpacity={0.02}/>
+                      <linearGradient id="mdSeriesFill" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%"  stopColor={activeChartSeries.color} stopOpacity={0.3}/>
+                        <stop offset="95%" stopColor={activeChartSeries.color} stopOpacity={0.02}/>
                       </linearGradient>
                     </defs>
                     <CartesianGrid vertical={false} stroke="#e8eef4" strokeDasharray="4 8"/>
                     <XAxis dataKey="time" tickLine={false} axisLine={false} tick={{ fill: "#5e777a", fontSize: 11 }}/>
-                    <YAxis domain={[40, (max) => Math.max(max + 10, 120)]} tickLine={false} axisLine={false} tick={{ fill: "#5e777a", fontSize: 11 }} allowDecimals={false}/>
+                    <YAxis domain={activeChartSeries.domain} tickLine={false} axisLine={false} tick={{ fill: "#5e777a", fontSize: 11 }} allowDecimals={false}/>
                     <Tooltip
                       contentStyle={{ border: "1px solid #dde6ed", borderRadius: 8, fontSize: 13 }}
-                      formatter={(v) => [v + " bpm", "Heart Rate"]}
+                      formatter={(v, name) => [v + " " + activeChartSeries.unit, name]}
                     />
-                    <Area type="monotone" dataKey="hr" stroke="#ef6f6c" strokeWidth={2.5} fill="url(#mdHrFill)" dot={{ fill: "#ef6f6c", r: 3, strokeWidth: 0 }} activeDot={{ r: 5 }}/>
-                  </AreaChart>
+                    <Area
+                      type="monotone" dataKey={activeChartSeries.dataKey} name={activeChartSeries.seriesName}
+                      stroke={activeChartSeries.color} strokeWidth={2.5} fill="url(#mdSeriesFill)"
+                      dot={{ fill: activeChartSeries.color, r: 3, strokeWidth: 0 }} activeDot={{ r: 5 }}
+                      connectNulls
+                    />
+                    {activeChartSeries.secondaryDataKey && (
+                      <Line
+                        type="monotone" dataKey={activeChartSeries.secondaryDataKey} name={activeChartSeries.secondarySeriesName}
+                        stroke={activeChartSeries.secondaryColor} strokeWidth={2} strokeDasharray="4 3"
+                        dot={false} activeDot={{ r: 4 }} connectNulls
+                      />
+                    )}
+                  </ComposedChart>
                 </ResponsiveContainer>
               )}
             </div>
+
+            {activeChartSeries.secondaryDataKey && (
+              <div className="md-chart-legend">
+                <span className="md-chart-legend__item">
+                  <span className="md-chart-legend__swatch" style={{ background: activeChartSeries.color }} />
+                  Systolic
+                </span>
+                <span className="md-chart-legend__item">
+                  <span className="md-chart-legend__swatch" style={{ background: activeChartSeries.secondaryColor }} />
+                  Diastolic
+                </span>
+              </div>
+            )}
           </div>
 
           <div className="md-card">
