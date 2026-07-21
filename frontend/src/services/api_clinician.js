@@ -12,6 +12,7 @@ clinicianApi.interceptors.request.use((config) => {
 export const getClinicianMe = () => clinicianApi.get('/clinician-auth/me');
 
 export const getMyMothers = () => clinicianApi.get('/clinician-portal/mothers');
+export const getMyMissedVisitAlerts = () => clinicianApi.get('/clinician-portal/missed-visits');
 export const getMyMother = (id) => clinicianApi.get(`/clinician-portal/mothers/${id}`);
 export const getMyMotherReadings = (id, params) =>
   clinicianApi.get(`/clinician-portal/mothers/${id}/readings`, { params });

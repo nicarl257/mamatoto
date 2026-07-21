@@ -69,6 +69,9 @@ export const getEmergencies = () => api.get('/emergencies');
 export const acknowledgeEmergency = (id) => api.put(`/emergencies/${id}/acknowledge`);
 export const getDeviceAlerts = () => api.get('/device-alerts');
 export const acknowledgeDeviceAlert = (id) => api.put(`/device-alerts/${id}/acknowledge`);
+
+export const getMissedVisitAlerts = () => api.get('/missed-visit-alerts');
+export const acknowledgeMissedVisitAlert = (id) => api.put(`/missed-visit-alerts/${id}/acknowledge`);
 export const getVitalsAlerts = () => api.get('/vitals-alerts');
 export const acknowledgeVitalsAlert = (id) => api.put(`/vitals-alerts/${id}/acknowledge`);
 export const getLoginEvents = () => api.get('/login-events');

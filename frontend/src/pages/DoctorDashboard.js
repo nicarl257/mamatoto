@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useOutletContext } from "react-router-dom";
-import { getMyMothers } from "../services/api_clinician";
+import { getMyMothers, getMyMissedVisitAlerts } from "../services/api_clinician";
+import { MissedVisitsCard } from "../components/MissedVisitsCard";
 import "../components/StaffDashboard.css";
 import "../components/ClinicianDetails.css";
 
@@ -60,6 +61,7 @@ export default function DoctorDashboard() {
   const navigate = useNavigate();
   const { clinician } = useOutletContext() || {};
   const [mothers, setMothers] = useState([]);
+  const [missedVisits, setMissedVisits] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
@@ -80,6 +82,14 @@ export default function DoctorDashboard() {
       .finally(() => { if (mounted) setLoading(false); });
     return () => { mounted = false; };
   }, [navigate]);
+
+  useEffect(() => {
+    let mounted = true;
+    getMyMissedVisitAlerts()
+      .then((res) => { if (mounted) setMissedVisits(res.data || []); })
+      .catch(() => {});
+    return () => { mounted = false; };
+  }, []);
 
   const filteredMothers = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -125,6 +135,8 @@ export default function DoctorDashboard() {
       </div>
 
       {error && <p style={{ color: "#C0392B", fontSize: 13.5 }}>{error}</p>}
+
+      <MissedVisitsCard alerts={missedVisits} onSelect={(id) => navigate("/doctor/mothers/" + id)} />
 
       <div className="sd-card">
         <PatientTable

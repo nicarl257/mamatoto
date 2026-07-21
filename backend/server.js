@@ -7,6 +7,7 @@ const cron = require('node-cron');
 const connectDB = require('./config/db');
 const { sendDueVisitReminders } = require('./services/visitReminders');
 const { sweepOfflineDevices } = require('./services/deviceMonitor');
+const { sweepMissedVisits } = require('./services/missedVisitMonitor');
 
 const app = express();
 const server = http.createServer(app);
@@ -60,6 +61,7 @@ app.use('/api/mother-portal', require('./routes/motherPortal'));
 app.use('/api/preeclampsia-risk', require('./routes/preeclampsiaRisk'));
 app.use('/api/emergencies', require('./routes/emergencies'));
 app.use('/api/device-alerts', require('./routes/deviceAlerts'));
+app.use('/api/missed-visit-alerts', require('./routes/missedVisitAlerts'));
 app.use('/api/vitals-alerts', require('./routes/vitalsAlerts'));
 app.use('/api/login-events', require('./routes/loginEvents'));
 
@@ -98,6 +100,19 @@ cron.schedule('*/5 * * * *', () => {
       if (raised || resolved || smsSent) console.log(`Device sweep: ${raised} raised, ${resolved} resolved, ${smsSent} SMS sent`);
     })
     .catch((err) => console.error('Device offline sweep failed:', err.message));
+});
+
+// Every 6 hours - opens a MISSED_VISIT alert for any mother whose latest
+// visit's nextVisitDate is more than missedVisitMonitor.MISSED_VISIT_AFTER_MS
+// (5 days) overdue with no newer visit logged, and closes it again once one
+// is. Day-scale threshold, so this doesn't need the 5-minute cadence the
+// device sweep runs on.
+cron.schedule('0 */6 * * *', () => {
+  sweepMissedVisits({ io })
+    .then(({ raised, resolved }) => {
+      if (raised || resolved) console.log(`Missed-visit sweep: ${raised} raised, ${resolved} resolved`);
+    })
+    .catch((err) => console.error('Missed-visit sweep failed:', err.message));
 });
 
 const PORT = process.env.PORT || 5000;

@@ -1,0 +1,66 @@
+/* Missed Visits card - Nurse/Doctor dashboards */
+
+.mvc {
+  border-left: 3px solid #C0392B;
+}
+
+.mvc__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  border-bottom: 1px solid #f0f4f8;
+}
+
+.mvc__head h2 {
+  font-size: 14px;
+  font-weight: 700;
+  color: #0D1F3C;
+  margin: 0;
+}
+
+.mvc__count {
+  font-size: 11px;
+  font-weight: 700;
+  color: #C0392B;
+  background: #fdecea;
+  padding: 3px 9px;
+  border-radius: 20px;
+}
+
+.mvc__list {
+  display: flex;
+  flex-direction: column;
+}
+
+.mvc__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-bottom: 1px solid #f0f4f8;
+  cursor: pointer;
+  transition: background 0.1s;
+}
+
+.mvc__item:last-child { border-bottom: none; }
+.mvc__item:hover { background: #f8fcff; }
+
+.mvc__item strong {
+  display: block;
+  font-size: 13.5px;
+  color: #0D1F3C;
+}
+
+.mvc__item-sub {
+  display: block;
+  font-size: 12px;
+  color: #C0392B;
+  font-weight: 600;
+  margin-top: 2px;
+}
+
+.mvc__chevron {
+  color: #8aa2b0;
+  font-size: 16px;
+}

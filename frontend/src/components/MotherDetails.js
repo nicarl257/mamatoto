@@ -5,6 +5,7 @@ import {
   ComposedChart, Area, Line, CartesianGrid, XAxis, YAxis, Tooltip, ResponsiveContainer,
 } from "recharts";
 import { getMother, getLatestReading, getReadings, getLabVisits, createLabVisit, getVisits, createVisit, getPrescriptions, createPrescription, getClinicians, notifyMother, updateMother, getMotherLocation } from "../services/api";
+import { findNearestFacility } from "../data/kenyaHospitals";
 import { LAB_TEST_CATALOG, LAB_STATUSES, evaluateLabResult } from "../data/labTests";
 import { SEVERE_FEATURE_LABELS, DIAGNOSTIC_CRITERIA_LABELS, CLASSIFICATION_LABELS, CLASSIFICATION_CSS, emptyPreeclampsiaAssessment } from "../data/preeclampsia";
 import "./MotherDetails.css";
@@ -673,6 +674,13 @@ export default function MotherDetails() {
   const latestVisit = visits[0];
   const preeclampsia = latestVisit?.preeclampsia || emptyPreeclampsiaAssessment();
   const alerts = useMemo(() => buildAlerts(reading, mother), [reading, mother]);
+  // Straight-line distance to the closest listed facility from her last GPS
+  // ping - not a substitute for the driving-directions link below, just a
+  // quick "how far is she from care" read for staff triaging an alert.
+  const nearestFacility = useMemo(
+    () => (location ? findNearestFacility(location.lat, location.lng) : null),
+    [location]
+  );
 
   const chartData = useMemo(() =>
     history.map((r) => {
@@ -818,6 +826,7 @@ export default function MotherDetails() {
         <LocationMapModal
           motherName={mother.name}
           location={location}
+          nearestFacility={nearestFacility}
           onClose={() => setShowMapModal(false)}
         />
       )}
@@ -971,6 +980,12 @@ export default function MotherDetails() {
                   />
                   <span className="md-map-thumb__hint">Click to enlarge</span>
                 </div>
+                {nearestFacility && (
+                  <p className="md-nearest-facility">
+                    Nearest listed facility: <strong>{nearestFacility.name}</strong>
+                    {" "}({nearestFacility.distanceKm.toFixed(1)} km away, straight-line)
+                  </p>
+                )}
                 <a
                   className="md-map-directions-btn"
                   href={`https://www.google.com/maps/dir/?api=1&destination=${location.lat},${location.lng}`}
@@ -1299,7 +1314,7 @@ export default function MotherDetails() {
 }
 
 /* Location Map Modal */
-function LocationMapModal({ motherName, location, onClose }) {
+function LocationMapModal({ motherName, location, nearestFacility, onClose }) {
   return (
     <div className="md-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="md-modal md-modal--map">
@@ -1316,6 +1331,12 @@ function LocationMapModal({ motherName, location, onClose }) {
           className="md-map-modal__frame"
           src={`https://www.google.com/maps?q=${location.lat},${location.lng}&z=16&output=embed`}
         />
+        {nearestFacility && (
+          <p className="md-nearest-facility">
+            Nearest listed facility: <strong>{nearestFacility.name}</strong>
+            {" "}({nearestFacility.distanceKm.toFixed(1)} km away, straight-line)
+          </p>
+        )}
         <div className="md-map-modal__footer">
           <span>Updated {formatDistanceToNow(new Date(location.createdAt), { addSuffix: true })}</span>
           <a

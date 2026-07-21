@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Outlet, NavLink, useNavigate } from 'react-router-dom';
-import { getCurrentUser, updateFacility, getEmergencies, acknowledgeEmergency, getLoginEvents, acknowledgeLoginEvent, getDeviceAlerts, acknowledgeDeviceAlert, getVitalsAlerts, acknowledgeVitalsAlert } from '../services/api';
-import { onEmergency, offEmergency, joinSuperAdminRoom, onLoginEvent, offLoginEvent, onDeviceAlert, offDeviceAlert, onDeviceAlertResolved, offDeviceAlertResolved, onVitalsAlert, offVitalsAlert, onVitalsAlertUpdated, offVitalsAlertUpdated } from '../services/socket';
+import { getCurrentUser, updateFacility, getEmergencies, acknowledgeEmergency, getLoginEvents, acknowledgeLoginEvent, getDeviceAlerts, acknowledgeDeviceAlert, getVitalsAlerts, acknowledgeVitalsAlert, getMissedVisitAlerts, acknowledgeMissedVisitAlert } from '../services/api';
+import { onEmergency, offEmergency, joinSuperAdminRoom, onLoginEvent, offLoginEvent, onDeviceAlert, offDeviceAlert, onDeviceAlertResolved, offDeviceAlertResolved, onDeviceAlertEscalated, offDeviceAlertEscalated, onVitalsAlert, offVitalsAlert, onVitalsAlertUpdated, offVitalsAlertUpdated, onMissedVisitAlert, offMissedVisitAlert, onMissedVisitAlertResolved, offMissedVisitAlertResolved } from '../services/socket';
 import { clearAllCache } from '../services/cache';
 import { KENYA_HOSPITALS, DEFAULT_FACILITY, HOSPITAL_LEVELS } from '../data/kenyaHospitals';
 import './AppShell.css';
@@ -146,6 +146,7 @@ export default function AppShell({ apiStatus, socketStatus }) {
   const [emergencies, setEmergencies] = useState([]);
   const [deviceAlerts, setDeviceAlerts] = useState([]);
   const [vitalsAlerts, setVitalsAlerts] = useState([]);
+  const [missedVisitAlerts, setMissedVisitAlerts] = useState([]);
   const [loginEvents, setLoginEvents] = useState([]);
   const [showNotifPanel, setShowNotifPanel] = useState(false);
   const notifRef = useRef(null);
@@ -205,12 +206,49 @@ export default function AppShell({ apiStatus, socketStatus }) {
     function handleResolved(payload) {
       setDeviceAlerts((prev) => prev.filter((a) => String(a._id) !== String(payload._id)));
     }
+    // Crossed 12h silent - the CHW/next-of-kin SMS already went out, this
+    // just makes sure the dashboard itself shows it as urgent instead of
+    // looking identical to a 30-minute "band came off" blip.
+    function handleEscalated(payload) {
+      setDeviceAlerts((prev) => prev.map((a) => (
+        String(a._id) === String(payload._id)
+          ? { ...a, smsSentAt: payload.smsSentAt, hoursSilent: payload.hoursSilent }
+          : a
+      )));
+    }
 
     onDeviceAlert(handleRaised);
     onDeviceAlertResolved(handleResolved);
+    onDeviceAlertEscalated(handleEscalated);
     return () => {
       offDeviceAlert(handleRaised);
       offDeviceAlertResolved(handleResolved);
+      offDeviceAlertEscalated(handleEscalated);
+    };
+  }, []);
+
+  useEffect(() => {
+    getMissedVisitAlerts()
+      .then((r) => setMissedVisitAlerts(r.data || []))
+      .catch(() => {});
+
+    function handleRaised(payload) {
+      setMissedVisitAlerts((prev) => {
+        if (prev.some((a) => String(a._id) === String(payload._id))) return prev;
+        return [{ ...payload, mother: { _id: payload.motherId, name: payload.motherName } }, ...prev];
+      });
+    }
+    // A new visit was logged, so the overdue episode is resolved - it stops
+    // being actionable and should disappear rather than wait for a dismiss.
+    function handleResolved(payload) {
+      setMissedVisitAlerts((prev) => prev.filter((a) => String(a._id) !== String(payload._id)));
+    }
+
+    onMissedVisitAlert(handleRaised);
+    onMissedVisitAlertResolved(handleResolved);
+    return () => {
+      offMissedVisitAlert(handleRaised);
+      offMissedVisitAlertResolved(handleResolved);
     };
   }, []);
 
@@ -291,6 +329,17 @@ export default function AppShell({ apiStatus, socketStatus }) {
     try { await acknowledgeDeviceAlert(id); } catch { /* already removed from view; next fetch will reconcile */ }
   }
 
+  async function handleAcknowledgeMissedVisit(id) {
+    setMissedVisitAlerts((prev) => prev.filter((a) => a._id !== id));
+    try { await acknowledgeMissedVisitAlert(id); } catch { /* already removed from view; next fetch will reconcile */ }
+  }
+
+  function handleWatchMissedVisitMother(alert) {
+    setShowNotifPanel(false);
+    handleAcknowledgeMissedVisit(alert._id);
+    if (alert.mother?._id) navigate(`/dashboard/patients/${alert.mother._id}`);
+  }
+
   async function handleAcknowledgeVitals(id) {
     setVitalsAlerts((prev) => prev.filter((a) => a._id !== id));
     try { await acknowledgeVitalsAlert(id); } catch { /* already removed from view; next fetch will reconcile */ }
@@ -325,8 +374,14 @@ export default function AppShell({ apiStatus, socketStatus }) {
 
   const isOnline = apiStatus && apiStatus.toLowerCase().includes('running');
   const isSuperAdmin = user?.role === 'super_admin';
+  // A VitalsAlert can be raised by a high-severity reading (urgent) or by
+  // orange-band BP alone (moderate - see healthController.ingestReading's
+  // hasElevatedBP branch). Split so the bell doesn't blur "call someone now"
+  // with "repeat the measurement".
+  const urgentVitalsAlerts = vitalsAlerts.filter((a) => (a.alerts || []).some((al) => al.severity === 'high'));
+  const elevatedBPAlerts = vitalsAlerts.filter((a) => !(a.alerts || []).some((al) => al.severity === 'high'));
   const notifCount =
-    emergencies.length + vitalsAlerts.length + deviceAlerts.length + (isSuperAdmin ? loginEvents.length : 0);
+    emergencies.length + vitalsAlerts.length + deviceAlerts.length + missedVisitAlerts.length + (isSuperAdmin ? loginEvents.length : 0);
   const facility = user?.facility?.name ? user.facility : DEFAULT_FACILITY;
 
   return (
@@ -481,10 +536,10 @@ export default function AppShell({ apiStatus, socketStatus }) {
                     ))
                   )}
 
-                  {vitalsAlerts.length > 0 && (
+                  {urgentVitalsAlerts.length > 0 && (
                     <>
                       <p className="shell__notif-panel__title">Vitals Alerts</p>
-                      {vitalsAlerts.map((a) => {
+                      {urgentVitalsAlerts.map((a) => {
                         const v = a.vitals || {};
                         const bp = v.bloodPressureSystolic && v.bloodPressureDiastolic
                           ? `${v.bloodPressureSystolic}/${v.bloodPressureDiastolic}`
@@ -525,24 +580,89 @@ export default function AppShell({ apiStatus, socketStatus }) {
                     </>
                   )}
 
+                  {elevatedBPAlerts.length > 0 && (
+                    <>
+                      <p className="shell__notif-panel__title shell__notif-panel__title--elevated">Elevated Blood Pressure</p>
+                      {elevatedBPAlerts.map((a) => {
+                        const v = a.vitals || {};
+                        const bp = v.bloodPressureSystolic && v.bloodPressureDiastolic
+                          ? `${v.bloodPressureSystolic}/${v.bloodPressureDiastolic} mmHg`
+                          : 'BP moderate';
+                        return (
+                          <div key={a._id} className="shell__notif-item shell__notif-item--elevated">
+                            <div>
+                              <strong>{a.mother?.name || 'Unknown mother'}</strong>
+                              <span className="shell__notif-item__time">{bp} · repeat measurement, review within 24h</span>
+                              {a.mother?.phoneNumber && (
+                                <span className="shell__notif-item__time">
+                                  Call: <a href={`tel:${a.mother.phoneNumber}`} onClick={(e) => e.stopPropagation()}>{a.mother.phoneNumber}</a>
+                                </span>
+                              )}
+                              <span className="shell__notif-item__time">{timeAgo(a.createdAt)}</span>
+                            </div>
+                            <button
+                              type="button"
+                              className="shell__notif-item__watch"
+                              onClick={() => handleWatchVitalsMother(a)}
+                            >
+                              Watch Mother
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </>
+                  )}
+
                   {deviceAlerts.length > 0 && (
                     <>
                       <p className="shell__notif-panel__title">Devices Not Reporting</p>
-                      {deviceAlerts.map((a) => (
+                      {deviceAlerts.map((a) => {
+                        const escalated = !!a.smsSentAt;
+                        return (
+                          <div key={a._id} className={`shell__notif-item${escalated ? ' shell__notif-item--escalated' : ''}`}>
+                            <div>
+                              <strong>
+                                {escalated && <span className="shell__notif-item__badge">URGENT</span>}
+                                {a.mother?.name || 'Unknown mother'}
+                              </strong>
+                              <span className="shell__notif-item__time">
+                                {escalated
+                                  ? `Not reporting ${a.hoursSilent != null ? `${a.hoursSilent}h+` : 'over 12h'} - CHW & next of kin texted`
+                                  : `Silent ${a.silentForMinutes != null ? `${a.silentForMinutes} min` : 'a while'}`}
+                                {' · '}{timeAgo(a.createdAt)}
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              className="shell__notif-item__watch"
+                              onClick={() => handleAcknowledgeDevice(a._id)}
+                            >
+                              Dismiss
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </>
+                  )}
+
+                  {missedVisitAlerts.length > 0 && (
+                    <>
+                      <p className="shell__notif-panel__title">Missed Visits</p>
+                      {missedVisitAlerts.map((a) => (
                         <div key={a._id} className="shell__notif-item">
                           <div>
                             <strong>{a.mother?.name || 'Unknown mother'}</strong>
                             <span className="shell__notif-item__time">
-                              Silent {a.silentForMinutes != null ? `${a.silentForMinutes} min` : 'a while'}
+                              {a.daysOverdue != null ? `${a.daysOverdue} day${a.daysOverdue === 1 ? '' : 's'} overdue` : 'Overdue'}
                               {' · '}{timeAgo(a.createdAt)}
                             </span>
                           </div>
                           <button
                             type="button"
                             className="shell__notif-item__watch"
-                            onClick={() => handleAcknowledgeDevice(a._id)}
+                            onClick={() => handleWatchMissedVisitMother(a)}
                           >
-                            Dismiss
+                            Watch Mother
                           </button>
                         </div>
                       ))}

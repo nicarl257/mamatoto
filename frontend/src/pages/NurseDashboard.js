@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { getMothers, createMother } from "../services/api";
+import { getMothers, createMother, getMissedVisitAlerts } from "../services/api";
 import { AddMotherModal } from "../components/StaffDashboard";
+import { MissedVisitsCard } from "../components/MissedVisitsCard";
 import "../components/StaffDashboard.css";
 import "../components/ClinicianDetails.css";
 
@@ -60,6 +61,7 @@ function MotherTable({ mothers, emptyText, navigate }) {
 export default function NurseDashboard() {
   const navigate = useNavigate();
   const [mothers, setMothers] = useState([]);
+  const [missedVisits, setMissedVisits] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
@@ -83,6 +85,14 @@ export default function NurseDashboard() {
       .finally(() => { if (mounted) setLoading(false); });
     return () => { mounted = false; };
   }, [navigate]);
+
+  useEffect(() => {
+    let mounted = true;
+    getMissedVisitAlerts()
+      .then((res) => { if (mounted) setMissedVisits(res.data || []); })
+      .catch(() => {});
+    return () => { mounted = false; };
+  }, []);
 
   const filteredMothers = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -139,6 +149,8 @@ export default function NurseDashboard() {
       </div>
 
       {error && <p style={{ color: "#C0392B", fontSize: 13.5 }}>{error}</p>}
+
+      <MissedVisitsCard alerts={missedVisits} onSelect={(id) => navigate("/nurse/mothers/" + id)} />
 
       <div className="sd-card">
         <MotherTable

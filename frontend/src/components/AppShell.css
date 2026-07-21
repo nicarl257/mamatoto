@@ -661,6 +661,40 @@
   border-bottom: none;
 }
 
+/* A device-offline alert that has crossed 12h silent and already texted the
+   CHW/next of kin - needs to read as more urgent than a routine "band came
+   off" blip, not just look identical to one until someone opens it. */
+.shell__notif-item--escalated {
+  background: #FDECEA;
+  border-left: 3px solid #C0392B;
+  padding-left: 13px;
+}
+
+/* Orange-band BP (moderate) - distinct from the red "Vitals Alerts" tier so
+   the bell doesn't blur "repeat the measurement" with "call someone now". */
+.shell__notif-panel__title--elevated { color: #E67E22; }
+
+.shell__notif-item--elevated {
+  background: #FEF5EA;
+  border-left: 3px solid #E67E22;
+  padding-left: 13px;
+}
+
+.shell__notif-item--elevated .shell__notif-item__time { color: #C77A1F; }
+
+.shell__notif-item__badge {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #fff;
+  background: #C0392B;
+  border-radius: 4px;
+  padding: 1px 6px;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+
 .shell__notif-item strong {
   display: block;
   font-size: 13.5px;

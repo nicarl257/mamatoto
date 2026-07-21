@@ -7,25 +7,25 @@ A multi-portal clinical platform for monitoring pregnant mothers, built for comm
 ### Staff Dashboard (admin / super_admin) - `frontend`
 
 - **Mothers registry**: register, search, and edit mother profiles (demographics, pregnancy week, due date, next of kin).
-- **Mother detail view**: live vitals (heart rate, blood oxygen, blood pressure, steps), heart rate history chart, demographics, active alerts, laboratory visits, ANC visit tracking (recommended vs. completed visits against a preeclampsia-risk-based target, with a progress-dot timeline), prescriptions, last known location, and a template-generated clinical summary.
+- **Mother detail view**: live vitals (heart rate, blood oxygen, blood pressure, steps), a switchable vitals trend chart (Blood Pressure / Heart Rate / Blood Oxygen, blood pressure shown by default with systolic/diastolic plotted together) with a color-coded BP status badge (green/orange/red, matching the color code printed on the wearable band itself), demographics, active alerts, laboratory visits, ANC visit tracking (recommended vs. completed visits against a preeclampsia-risk-based target, with a progress-dot timeline), prescriptions, last known location, and a template-generated clinical summary.
 - **Pre-eclampsia risk screening** (`/dashboard/preeclampsia-risk`): first-trimester risk calculator, see [Pre-eclampsia](#pre-eclampsia-two-separate-features) below.
 - **Staff management**: four rosters under one "Staff" section:
   - **Nurses**: self-signup with National ID + phone, held as `pending` until an admin/super_admin approves or rejects them from a detail page (with a confirmation warning before either action).
   - **Community Health Workers, Clinicians, Lab Scientists**: admin-managed rosters.
-- **Live emergency notifications**: a notification bell fed by Socket.io. When a mother presses the SOS button in the mobile app, staff see it appear instantly (no refresh needed) and can click **Watch Mother** to jump straight to her detail page while the alert is acknowledged.
+- **Live emergency notifications**: a notification bell fed by Socket.io, with distinct sections for SOS emergencies, urgent vitals alerts, orange-tier elevated-BP alerts, device-offline alerts, and missed-visit alerts (see [Alert Thresholds](#alert-thresholds) below for what raises each one). Clicking **Watch Mother** on any of them jumps straight to that mother's detail page while the alert is acknowledged.
 - **Facility switcher**: super admins can change the facility name/county shown in the header from a searchable list of Kenyan hospitals (or enter one manually).
 - **Collapsible sidebar**: toggles between full and icon-only, remembered across reloads.
-- **SMS alerts**: high-severity vital alerts and upcoming-visit reminders are texted to the mother (and next of kin, for alerts) via Africa's Talking.
+- **SMS alerts**: high-severity vital alerts, orange-tier elevated-BP alerts, device-offline escalations, and upcoming-visit reminders are texted to the mother's assigned CHW (and next of kin, for the higher-severity tiers) via Africa's Talking.
 
 ### Nurse Portal - `/nurse`
 
-Login is the shared **"HW" tab** (National ID + phone, no password), the same entry point doctors and lab scientists use. A nurse self-signs-up, stays `pending` until an admin/super_admin approves them, and then signs in to their own shell: a dashboard of mothers, a per-mother clinical view (`/nurse/mothers/:id`), and the pre-eclampsia risk calculator.
+Login is the shared **"HW" tab** (National ID + phone, no password), the same entry point doctors and lab scientists use. A nurse self-signs-up, stays `pending` until an admin/super_admin approves them, and then signs in to their own shell: a dashboard of mothers (with a **Missed Visits** card flagging mothers overdue on their recommended follow-up, same 5-day rule as the staff bell), a per-mother clinical view (`/nurse/mothers/:id`), and the pre-eclampsia risk calculator.
 
 Under the hood nurses are `User` accounts rather than a separate roster, so they reuse the standard staff auth instead of a parallel portal backend - but they land in `/nurse`, never the admin Staff Dashboard, and their session is held under its own `mamatoto_nurse_token`.
 
 ### Doctor (Clinician) Portal - `/doctor`
 
-Separate login: National ID + phone number (no password), shared "HW" tab on the login screen. Dashboard of assigned mothers, a per-mother clinical view, and the pre-eclampsia risk calculator (`/doctor/preeclampsia-risk`).
+Separate login: National ID + phone number (no password), shared "HW" tab on the login screen. Dashboard of assigned mothers (with the same **Missed Visits** card as the Nurse Portal, scoped to only this clinician's own patients), a per-mother clinical view, and the pre-eclampsia risk calculator (`/doctor/preeclampsia-risk`).
 
 ### Lab Scientist Portal - `/lab`
 
@@ -64,13 +64,36 @@ The mother's vitals come from a generic BLE fitness band (the "FitPro" protocol 
 - **Cadence**: measurements are paced off the *previous result*, not a fixed timer - the band needs ~15s to complete a cycle, and re-triggering sooner restarts the sensor before it reports. Effective cadence is ~18s per reading.
 - **Protocol logic** lives in `mobile/src/services/fitProProtocol.js` and is unit-tested (`fitProProtocol.test.js`) against real captured device packets, separately from the React Native/BLE glue in `fitProBle.js`.
 
-> **Blood pressure caveat**: optical wrist sensors are not clinically accurate for BP. It is captured, stored, and displayed, but deliberately **not** wired into the automatic alert/SMS system - see [Alert Thresholds](#alert-thresholds).
+> **Blood pressure caveat**: optical wrist sensors are not clinically accurate for BP, so severe (red-band) readings are deliberately **not** wired into the urgent automatic alert/SMS system. Orange-band (moderate) readings *are* now alerted, on a lighter CHW-only path - see [Alert Thresholds](#alert-thresholds).
 
 ### Real-Time Layer (Socket.io)
 
-- Staff clients join a `mother_<id>` room via `watch_mother` to receive that mother's live readings.
-- `alert`: broadcast when an ingested reading crosses a threshold.
-- `emergency`: broadcast the moment a mother triggers the SOS button, acknowledged via the staff dashboard.
+- `watch_mother` / `new_reading`: the socket plumbing exists (a client can join a `mother_<id>` room and receive that mother's readings as they're ingested), but no frontend component currently calls `watchMother()` or subscribes to `new_reading` - see [Known Limitations](#known-limitations) for how the mother-detail page actually stays fresh instead.
+- `alert`: broadcast (unscoped) when an ingested reading crosses any threshold, high or medium severity. No frontend component currently subscribes to this raw channel either - the bell instead renders the persisted, higher-signal alert types below.
+- `emergency` / acknowledge via dashboard: broadcast the moment a mother triggers the SOS button.
+- `vitals_alert` / `vitals_alert_updated`: a high-severity reading (or orange-band BP - see [Alert Thresholds](#alert-thresholds)) raises or refreshes a persisted `VitalsAlert`, so it's visible on the bell even if no one had a socket open when it fired.
+- `device_alert` / `device_alert_resolved` / `device_alert_escalated`: raised by the scheduled sweep in `services/deviceMonitor.js` when a band goes silent for 30+ minutes, resolved when it reports again, escalated once silence crosses 12h and the one-time CHW/next-of-kin SMS goes out.
+- `missed_visit_alert` / `missed_visit_alert_resolved`: raised by the scheduled sweep in `services/missedVisitMonitor.js` when a mother's latest visit's recommended next-visit date goes more than 5 days overdue with no newer visit logged, resolved once one is.
+
+## Mother's Journey
+
+A walkthrough of what actually happens end-to-end, tying the pieces above together. Written to match the code exactly - nothing here is aspirational or AI-driven; every step names the real mechanism behind it.
+
+1. **Registration.** A clinician registers her at a facility visit (Staff Dashboard, Nurse Portal, or Doctor Portal), or she self-registers through the mother web portal (`/mother/register`) or the mobile app. Demographics, pregnancy week, due date, next of kin, and pre-eclampsia risk-factor history are captured on her `Mother` record.
+2. **First-trimester risk screening (11-13 weeks).** A clinician - not the mother - runs the pre-eclampsia risk calculator on her behalf, using her maternal history and risk factors. This is a maternal-factors regression model (the Fetal Medicine Foundation competing-risks model), not AI, and it deliberately excludes biomarkers unavailable at these facilities. The result (a risk percentage and category) can be saved to her record. This questionnaire lives on the staff/nurse/doctor portals only - it is not a mobile app feature.
+3. **Getting the wearable.** She's issued a low-cost BLE vitals band (a generic "FitPro"-protocol device, not custom hardware) and pairs it in the mobile app's Device tab.
+4. **Daily monitoring.** Opening the Device tab syncs heart rate, blood pressure, SpO2, and battery from the band (~18s per reading while open). Readings land on her mobile home dashboard (trend graph), her History tab, and the staff-side vitals cards and trend chart.
+5. **Green tier (normal readings).** Nothing beyond being recorded and visible on both sides.
+6. **Orange tier (elevated BP, 140/90-159/109 mmHg).** A moderate alert appears on the staff/nurse/doctor dashboard bell under "Elevated Blood Pressure" ("repeat measurement, review within 24h"), and her assigned CHW - only the CHW, not next of kin - gets an SMS to check in.
+7. **Red tier / high-severity (HR, SpO2, or temperature past threshold; or a clinician-confirmed severe BP from an ANC visit).** An urgent, bell-visible alert is raised, and both her assigned CHW (full clinical detail + her last known location) and next of kin (a lighter "care team notified" message) are texted. A severe BP reading *from the band alone* does **not** trigger this tier - only a clinician-recorded one does, since the band's optical sensor isn't trusted for an urgent escalation on its own.
+8. **Device goes quiet.** If the band stops reporting for 30+ minutes, a device-offline alert appears on the bell. Past 12 hours of continued silence it escalates with a one-time SMS to her CHW and next of kin, asking someone to check that she's okay and the band is charged/worn.
+9. **Antenatal visits.** At each ANC visit, a clinician logs vitals, symptoms, labs, ultrasound findings, and prescriptions, and sets her recommended next-visit date.
+10. **Missing a visit.** If that date passes by more than 5 days with no new visit logged, she's flagged on the staff bell and on the Nurse/Doctor dashboards' "Missed Visits" card, so someone follows up.
+11. **Emergency (SOS).** At any point she can press the SOS button in the mobile app. This broadcasts instantly (no cooldown, no polling delay) to every connected staff member's bell; staff acknowledge and click **Watch Mother** to jump straight to her live vitals, contacts, and location.
+12. **Lab and radiology.** Ordered tests and ultrasounds move through the Lab and Radiology portals and appear on her record once resulted.
+13. **Staying reachable.** A daily reminder SMS goes out ahead of her next visit, and her live GPS location (from mobile background tracking) is visible to staff with a one-tap driving-directions link, for the moments someone needs to physically reach her.
+
+What this journey deliberately does **not** include, because it isn't built: distance-to-facility or transport access influencing her risk score or alert urgency, an automated referral workflow, or a mobile-app-side risk questionnaire. See [Not Yet Built](#not-yet-built).
 
 ## System Architecture
 
@@ -256,29 +279,41 @@ Covers `/api/chw`, `/api/clinicians`, `/api/nurses`, `/api/lab-scientists`.
 | POST | `/api/health-worker-auth/login` | Doctor/Lab Scientist login (National ID + phone) |
 | POST | `/api/clinician-auth/login`, `/api/lab-scientist-auth/login` | Portal-specific logins |
 | GET | `/api/clinician-portal/*`, `/api/lab-scientist-portal/*` | Assigned-mothers dashboards |
+| GET | `/api/clinician-portal/missed-visits` | Missed-visit alerts scoped to this clinician's own assigned mothers |
 | POST | `/api/mother-auth/*` | Mother login/register |
 | GET/POST | `/api/mother-portal/*` | Mother's own readings/labs/visits/prescriptions, `POST /emergency` (SOS), `POST /location` |
 | POST | `/api/preeclampsia-risk` | First-trimester pre-eclampsia risk (FMF model) |
 | GET | `/api/login-events` | Recent staff login events (super admin notifications) |
 | GET | `/api/ping` | Health check + current Mother schema fields |
 
+### Alerts (staff + nurse - shared `protect` auth)
+
+Each of these follows the same shape: `GET /` lists open (unresolved/unacknowledged) alerts newest-first, `PUT /:id/acknowledge` dismisses one. The doctor-scoped equivalent is `GET /api/clinician-portal/missed-visits` above, not this group.
+
+| Endpoint | Raised by | Cleared by |
+| --- | --- | --- |
+| `/api/vitals-alerts` | A reading crossing a high-severity threshold, or landing in the orange BP band | Staff acknowledging it |
+| `/api/device-alerts` | A band going silent for 30+ minutes (`services/deviceMonitor.js`, every 5 min) | The band reporting again, or staff acknowledging it |
+| `/api/missed-visit-alerts` | A recommended next-visit date passing 5+ days overdue (`services/missedVisitMonitor.js`, every 6h) | A new visit being logged, or staff acknowledging it |
+
 ## Alert Thresholds
 
-| Metric | Condition | Severity |
-| --- | --- | --- |
-| Heart Rate | > 100 bpm | High |
-| Heart Rate | < 50 bpm | Medium |
-| Blood Oxygen (SpO2) | < 95% | High |
-| Stress Level | > 70 / 100 | Medium |
-| Body Temperature | > 37.8 C | High (fever) |
-| Body Temperature | < 36.1 C | Medium |
-| Blood Pressure | *(not alerted - see below)* | - |
+| Metric | Condition | Severity | Auto-SMS |
+| --- | --- | --- | --- |
+| Heart Rate | > 100 bpm | High | CHW + next of kin |
+| Heart Rate | < 50 bpm | Medium | - |
+| Blood Oxygen (SpO2) | < 95% | High | CHW + next of kin |
+| Stress Level | > 70 / 100 | Medium | - |
+| Body Temperature | > 37.8 C | High (fever) | CHW + next of kin |
+| Body Temperature | < 36.1 C | Medium | - |
+| Blood Pressure (band) | 140/90 - 159/109 mmHg (orange) | Medium | CHW only |
+| Blood Pressure (band) | >= 160/110 mmHg (red) | *(not auto-alerted - see below)* | - |
 
-Blood pressure from the band is captured, stored, and displayed, but is intentionally **excluded** from `generateAlerts()` and the automatic SMS path. Optical wrist sensors are not reliable enough for BP, and false alarms sent to health workers are worse than no alarm. Pre-eclampsia diagnosis (`services/preeclampsia.js`) does act on blood pressure, but only on **clinician-recorded** readings from `Visit` records, not band readings.
+Blood pressure from the band is captured, stored, and displayed at all three tiers, matching the color code printed on the wearable itself (green/orange/red). **Orange-band** readings raise a bell-visible alert and text the assigned CHW only (no next of kin) - a deliberately lighter path than the high-severity one, on its own 30-minute cooldown (`Mother.lastBPAlertNotifiedAt`) so it never blocks, or gets blocked by, the urgent cooldown below. **Red-band (severe) readings from the wearable are still intentionally excluded from automatic SMS** - optical wrist sensors are not reliable enough for BP, and a false *urgent* alarm sent to a CHW/next-of-kin off a single low-confidence reading is worse than none. Pre-eclampsia diagnosis (`services/preeclampsia.js`) does act on severe blood pressure, but only on **clinician-recorded** readings from `Visit` records, not band readings.
 
 > Note the two models name BP differently: `HealthReading` uses `bloodPressureSystolic`/`bloodPressureDiastolic` (band readings), while `Visit` uses `systolicBP`/`diastolicBP` (clinician-recorded). Neither has a single combined `bloodPressure` field - reading one silently renders blank.
 
-High-severity alerts trigger an automatic SMS to the mother and next of kin, with a 30-minute cooldown per mother to prevent spam. A daily 08:00 cron job also texts mothers whose next visit date is coming up.
+High-severity alerts trigger an automatic SMS to the mother's assigned CHW and next of kin, with a 30-minute cooldown per mother to prevent spam (`Mother.lastAlertNotifiedAt`). A daily 08:00 cron job also texts mothers whose next visit date is coming up, and every 6 hours a separate sweep (`services/missedVisitMonitor.js`) flags mothers whose recommended next-visit date has passed by more than 5 days with no newer visit logged - see [Real-Time Layer](#real-time-layer-socketio) for how each of these reaches the dashboard.
 
 ## Deployment
 
@@ -295,7 +330,7 @@ Backend and database are in different regions (Amsterdam and Cape Town). Cross-r
 
 - **The vitals band's Bluetooth address is hardcoded** (`KNOWN_DEVICE_ID` in `mobile/src/services/fitProBle.js`). This is a deliberate interim choice for single-device testing: the app connects to one specific physical band and will not work with any other unit. Productionising it needs a pair-once-and-remember flow, because a bonded BLE band stops advertising and can only be reached by address (a scan will never find it again). The address would belong on the `Mother` record, not in local storage - clearing app data would otherwise wipe it while the OS-level bond survives, leaving the band unreachable. Note `Mother.deviceId` is *not* available for this: it is a human-typed clinic asset tag (`MTL-NS-3`).
 - **SpO2 offset differs from Gadgetbridge on purpose.** Gadgetbridge's `handleHR()` reads SpO2 from a byte that is actually part of the packet's timestamp, so it can only ever return 0 or 1. This project reads the correct offset. Don't "fix" it back to match upstream.
-- **The web dashboard does not live-update on new readings.** The backend emits `new_reading` over Socket.io, but no web client subscribes to it, so vitals refresh on page load rather than instantly (SOS emergencies *do* arrive live).
+- **The web dashboard does not live-update on new readings.** The backend emits `new_reading` over Socket.io, but no web client subscribes to it. The mother detail page instead polls `GET /latest` every 10 seconds for the vitals cards; the trend chart itself only refreshes on navigation/reload. SOS emergencies and the alert types in [Real-Time Layer](#real-time-layer-socketio) *do* arrive live, since those go through their own dedicated socket events.
 - **iOS is scaffolded but unbuilt.** Only Android release APKs are produced. BLE reconnection-by-address is also Android-specific: iOS exposes opaque per-app UUIDs rather than MAC addresses.
 
 ## Not Yet Built

@@ -4,6 +4,7 @@ const LabVisit = require('../models/LabVisit');
 const RadiologyOrder = require('../models/RadiologyOrder');
 const Visit = require('../models/Visit');
 const Prescription = require('../models/Prescription');
+const MissedVisitAlert = require('../models/MissedVisitAlert');
 const { reassessMother } = require('../services/preeclampsia');
 
 // Throws a 404/403 error if the mother doesn't exist or isn't this clinician's patient.
@@ -37,6 +38,22 @@ exports.getMyMothers = async (req, res) => {
       return obj;
     });
     res.json(result);
+  } catch (err) { res.status(500).json({ message: err.message }); }
+};
+
+// GET /api/clinician-portal/missed-visits - missed-visit alerts scoped to
+// this clinician's own assigned mothers, unlike the staff/nurse bell's
+// /api/missed-visit-alerts which returns every open alert. Reads from the
+// same persisted MissedVisitAlert collection the scheduled sweep in
+// services/missedVisitMonitor.js maintains, just filtered.
+exports.getMyMissedVisitAlerts = async (req, res) => {
+  try {
+    const mothers = await Mother.find({ 'assignedClinician.phone': req.clinician.phone }).select('_id');
+    const motherIds = mothers.map((m) => m._id);
+    const alerts = await MissedVisitAlert.find({ mother: { $in: motherIds }, resolvedAt: null, acknowledged: false })
+      .populate('mother', 'name phoneNumber')
+      .sort({ createdAt: -1 });
+    res.json(alerts);
   } catch (err) { res.status(500).json({ message: err.message }); }
 };
 

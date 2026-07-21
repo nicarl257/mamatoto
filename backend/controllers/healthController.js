@@ -2,10 +2,11 @@ const mongoose = require('mongoose');
 const HealthReading = require('../models/HealthReading');
 const Mother = require('../models/Mother');
 const VitalsAlert = require('../models/VitalsAlert');
-const { sendAlertSMS } = require('../services/sms');
+const { sendAlertSMS, sendElevatedBPSMS } = require('../services/sms');
 const { notifyMother, describeRecipients, joinList } = require('../services/motherNotify');
 
 const ALERT_COOLDOWN_MS = 30 * 60 * 1000; // 30 minutes between auto-SMS per patient
+const BP_ALERT_COOLDOWN_MS = 30 * 60 * 1000; // separate cooldown - see Mother.lastBPAlertNotifiedAt
 
 // Alert thresholds for pregnant mothers
 const THRESHOLDS = {
@@ -13,11 +14,17 @@ const THRESHOLDS = {
   bloodOxygen:     { low: 95 },
   stressLevel:     { high: 70 },
   bodyTemperature: { low: 36.1, high: 37.8 },
+  // Mirrors the vitals band's own color code (green/orange/red) and
+  // frontend/src/components/MotherDetails.js's getBPStatus(). Only the
+  // orange band is alerted here - severe (red) band readings stay excluded
+  // from automated alerting, same as before: optical wrist sensors aren't
+  // trusted enough to fire an urgent CHW/next-of-kin escalation off alone.
+  bloodPressure:   { elevatedSystolic: 140, elevatedDiastolic: 90, severeSystolic: 160, severeDiastolic: 110 },
 };
 
 function generateAlerts(data) {
   const alerts = [];
-  const { heartRate, bloodOxygen, stressLevel, bodyTemperature } = data;
+  const { heartRate, bloodOxygen, stressLevel, bodyTemperature, bloodPressureSystolic, bloodPressureDiastolic } = data;
 
   if (heartRate) {
     if (heartRate > THRESHOLDS.heartRate.high)
@@ -35,6 +42,17 @@ function generateAlerts(data) {
     if (bodyTemperature < THRESHOLDS.bodyTemperature.low)
       alerts.push({ type: 'LOW_TEMP', severity: 'medium', message: `Temperature ${bodyTemperature}°C is below normal` });
   }
+  if (bloodPressureSystolic && bloodPressureDiastolic) {
+    const bp = THRESHOLDS.bloodPressure;
+    const isSevere = bloodPressureSystolic >= bp.severeSystolic || bloodPressureDiastolic >= bp.severeDiastolic;
+    const isElevated = bloodPressureSystolic >= bp.elevatedSystolic || bloodPressureDiastolic >= bp.elevatedDiastolic;
+    if (isElevated && !isSevere) {
+      alerts.push({
+        type: 'ELEVATED_BP', severity: 'medium',
+        message: `Blood pressure ${bloodPressureSystolic}/${bloodPressureDiastolic} mmHg is in the moderate range`,
+      });
+    }
+  }
   return alerts;
 }
 
@@ -47,10 +65,12 @@ exports.ingestReading = async (req, res) => {
     } = req.body;
     if (!motherId) return res.status(400).json({ message: 'motherId required' });
 
-    // Blood pressure isn't run through generateAlerts()/auto-SMS - optical wrist
-    // sensors are known-inaccurate for BP, so treat it as informational-only for now
-    // rather than risk false alarms to health workers off a low-confidence reading.
-    const alerts = generateAlerts({ heartRate, bloodOxygen, stressLevel, bodyTemperature });
+    // Severe (red-band) BP still isn't run through auto-SMS - optical wrist
+    // sensors are known-inaccurate for BP, so a single severe-looking reading
+    // stays informational-only rather than risk a false urgent alarm. Orange
+    // (moderate) BP is alerted below, but deliberately via its own lighter
+    // CHW-only channel, not the urgent path.
+    const alerts = generateAlerts({ heartRate, bloodOxygen, stressLevel, bodyTemperature, bloodPressureSystolic, bloodPressureDiastolic });
 
     const reading = await HealthReading.create({
       motherId, heartRate, bloodOxygen, bloodPressureSystolic, bloodPressureDiastolic,
@@ -68,11 +88,15 @@ exports.ingestReading = async (req, res) => {
 
     // High-severity alerts raise the mother into an active emergency: a
     // persisted, bell-visible VitalsAlert (so staff see it even if no one's
-    // watching a socket right now) plus a CHW/next-of-kin SMS. Same
-    // cooldown-gated threshold as before - medium/low alerts still ride the
-    // unscoped 'alert' socket event above, but don't rise to "call someone".
+    // watching a socket right now) plus a CHW/next-of-kin SMS. Orange-band
+    // BP raises the same kind of VitalsAlert (so it's visible on "the
+    // system"/dashboard too) but takes a lighter CHW-only SMS path with its
+    // own cooldown - see the hasElevatedBP branch below. Plain medium/low
+    // alerts (HR, stress, temp) still only ride the unscoped 'alert' socket
+    // event above; they don't rise to a bell entry or an SMS.
     const hasHighAlert = alerts.some((a) => a.severity === 'high');
-    if (hasHighAlert) {
+    const hasElevatedBP = alerts.some((a) => a.type === 'ELEVATED_BP');
+    if (hasHighAlert || hasElevatedBP) {
       const mother = await Mother.findById(motherId);
       if (mother) {
         const vitalsSnapshot = {
@@ -97,7 +121,7 @@ exports.ingestReading = async (req, res) => {
             mother: motherId,
             reading: reading._id,
             vitals: vitalsSnapshot,
-            alerts,2
+            alerts,
           });
         }
 
@@ -116,20 +140,33 @@ exports.ingestReading = async (req, res) => {
           });
         }
 
-        const lastSent = mother.lastAlertNotifiedAt?.getTime() || 0;
-        if (Date.now() - lastSent > ALERT_COOLDOWN_MS) {
-          sendAlertSMS(mother, reading).catch((err) =>
-            console.error('Alert SMS failed:', err.message)
-          );
-          const recipients = describeRecipients(mother);
-          if (recipients.length > 0) {
-            const summary = alerts.filter((a) => a.severity === 'high').map((a) => a.message).join('; ');
-            notifyMother(
-              motherId, 'VITALS_ALERT',
-              `An SMS about your vitals (${summary}) was sent to ${joinList(recipients)}.`
-            ).catch((err) => console.error('Mother notification failed:', err.message));
+        if (hasHighAlert) {
+          const lastSent = mother.lastAlertNotifiedAt?.getTime() || 0;
+          if (Date.now() - lastSent > ALERT_COOLDOWN_MS) {
+            sendAlertSMS(mother, reading).catch((err) =>
+              console.error('Alert SMS failed:', err.message)
+            );
+            const recipients = describeRecipients(mother);
+            if (recipients.length > 0) {
+              const summary = alerts.filter((a) => a.severity === 'high').map((a) => a.message).join('; ');
+              notifyMother(
+                motherId, 'VITALS_ALERT',
+                `An SMS about your vitals (${summary}) was sent to ${joinList(recipients)}.`
+              ).catch((err) => console.error('Mother notification failed:', err.message));
+            }
+            await Mother.findByIdAndUpdate(motherId, { lastAlertNotifiedAt: new Date() });
           }
-          await Mother.findByIdAndUpdate(motherId, { lastAlertNotifiedAt: new Date() });
+        } else if (hasElevatedBP) {
+          // Own cooldown field (lastBPAlertNotifiedAt) so this never blocks,
+          // or gets blocked by, the urgent path's cooldown above. CHW only -
+          // no next-of-kin text for a moderate reading.
+          const lastBPSent = mother.lastBPAlertNotifiedAt?.getTime() || 0;
+          if (Date.now() - lastBPSent > BP_ALERT_COOLDOWN_MS) {
+            sendElevatedBPSMS(mother, reading).catch((err) =>
+              console.error('Elevated BP SMS failed:', err.message)
+            );
+            await Mother.findByIdAndUpdate(motherId, { lastBPAlertNotifiedAt: new Date() });
+          }
         }
       }
     }

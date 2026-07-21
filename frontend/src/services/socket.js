@@ -57,6 +57,18 @@ export const offDeviceAlertResolved = (callback) => {
   socket.off('device_alert_resolved', callback);
 };
 
+// Raised when an already-open DeviceAlert crosses 12h of silence and the
+// CHW/next-of-kin SMS escalation fires (see deviceMonitor.js). The alert
+// itself isn't new - this just tells an open dashboard to re-render it as
+// urgent instead of waiting for the next full refetch.
+export const onDeviceAlertEscalated = (callback) => {
+  socket.on('device_alert_escalated', callback);
+};
+
+export const offDeviceAlertEscalated = (callback) => {
+  socket.off('device_alert_escalated', callback);
+};
+
 // Raised by healthController.ingestReading when a reading crosses a
 // high-severity vitals threshold - the mother is now an active emergency.
 // 'vitals_alert' is a new bell entry; 'vitals_alert_updated' refreshes an
@@ -75,6 +87,25 @@ export const onVitalsAlertUpdated = (callback) => {
 
 export const offVitalsAlertUpdated = (callback) => {
   socket.off('vitals_alert_updated', callback);
+};
+
+// Raised by the scheduled sweep in backend/services/missedVisitMonitor.js
+// when a mother's next-visit date goes more than 5 days overdue with no
+// newer visit logged, and resolved once one is.
+export const onMissedVisitAlert = (callback) => {
+  socket.on('missed_visit_alert', callback);
+};
+
+export const offMissedVisitAlert = (callback) => {
+  socket.off('missed_visit_alert', callback);
+};
+
+export const onMissedVisitAlertResolved = (callback) => {
+  socket.on('missed_visit_alert_resolved', callback);
+};
+
+export const offMissedVisitAlertResolved = (callback) => {
+  socket.off('missed_visit_alert_resolved', callback);
 };
 
 export const offNewReading = (callback) => {

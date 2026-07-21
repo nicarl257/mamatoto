@@ -66,6 +66,20 @@ async function sendAlertSMS(mother, reading) {
   return Promise.allSettled(results);
 }
 
+// Orange-tier band BP (elevated but not yet severe) - CHW only, no
+// next-of-kin text. Deliberately lighter-weight than sendAlertSMS: this is
+// "repeat the measurement and review within 24h", not "respond immediately".
+async function sendElevatedBPSMS(mother, reading) {
+  if (!mother.assignedCHW?.phone) return { skipped: true };
+
+  const bp = `${reading.bloodPressureSystolic}/${reading.bloodPressureDiastolic}`;
+  const msg =
+    `MamaToto Link: ${mother.name}'s blood pressure (${bp} mmHg) is in the moderate range.\n` +
+    `Repeat the measurement and arrange a clinic review within 24 hours.\n` +
+    `Call her: ${mother.phoneNumber || 'phone not on file'}`;
+  return sendSMS(mother.assignedCHW.phone, msg);
+}
+
 async function sendPreeclampsiaAlertSMS(mother, featureSummary) {
   const results = [];
 
@@ -137,4 +151,4 @@ async function sendVisitReminderSMS(mother, nextVisitDate) {
   return sendSMS(mother.phoneNumber, msg);
 }
 
-module.exports = { sendSMS, sendAssignmentSMS, sendAlertSMS, sendPreeclampsiaAlertSMS, sendDeviceOfflineSMS, sendManualNotifySMS, sendVisitReminderSMS };
+module.exports = { sendSMS, sendAssignmentSMS, sendAlertSMS, sendElevatedBPSMS, sendPreeclampsiaAlertSMS, sendDeviceOfflineSMS, sendManualNotifySMS, sendVisitReminderSMS };

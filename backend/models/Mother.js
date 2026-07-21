@@ -63,6 +63,9 @@ const motherSchema = new mongoose.Schema({
   deviceId:       { type: String },
   isActive:       { type: Boolean, default: true },
   lastAlertNotifiedAt: { type: Date },
+  // Separate cooldown from lastAlertNotifiedAt so a moderate/orange band BP
+  // reading never blocks (or gets blocked by) the high-severity SMS path.
+  lastBPAlertNotifiedAt: { type: Date },
   riskFactors:    { type: riskFactorsSchema, default: () => ({}) },
   lastPreeclampsiaClassification: { type: String },
   lastPreeclampsiaAlertAt:        { type: Date },

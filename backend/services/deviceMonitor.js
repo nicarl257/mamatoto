@@ -163,6 +163,20 @@ async function sweepOfflineDevices({ io } = {}) {
           `An SMS about your wearable being silent for over ${hoursSilent}h was sent to ${joinList(recipients)}.`
         ).catch((err) => console.error('Mother notification failed:', err.message));
       }
+
+      // The SMS alone doesn't reach anyone watching the dashboard - without
+      // this, an already-open 30-minute DeviceAlert crossing the 12h mark
+      // is silent on the staff side even though CHW/kin were just texted.
+      if (io) {
+        io.emit('device_alert_escalated', {
+          _id: currentAlert._id,
+          motherId: mother._id,
+          motherName: mother.name,
+          lastReadingAt,
+          hoursSilent,
+          smsSentAt: currentAlert.smsSentAt,
+        });
+      }
     }
   }
 
