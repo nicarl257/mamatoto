@@ -4,6 +4,7 @@ const { protectClinician } = require('../middleware/clinicianAuth');
 const {
   getMyMothers,
   getMyMissedVisitAlerts,
+  getMyLatestReadingsBatch,
   getMyMother,
   getMyMotherReadings,
   getMyMotherLatestReading,
@@ -21,6 +22,7 @@ const {
 router.use(protectClinician);
 router.get('/mothers',                       getMyMothers);
 router.get('/missed-visits',                 getMyMissedVisitAlerts);
+router.post('/readings/latest-batch',        getMyLatestReadingsBatch);
 router.get('/mothers/:id',                   getMyMother);
 router.get('/mothers/:id/readings',          getMyMotherReadings);
 router.get('/mothers/:id/readings/latest',   getMyMotherLatestReading);

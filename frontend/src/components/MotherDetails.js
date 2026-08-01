@@ -681,6 +681,20 @@ export default function MotherDetails() {
     () => (location ? findNearestFacility(location.lat, location.lng) : null),
     [location]
   );
+  // GPS fixes are typically accurate to well under 100m; anything looser than
+  // that came from the phone's network/cell-tower fallback (locationTracking.js
+  // in the mobile app), which is what produces "wrong town" pings in areas
+  // with sparse cell/WiFi coverage - worth flagging rather than presenting as
+  // exact.
+  const locationAccuracy = useMemo(() => {
+    if (!location || location.accuracy == null) return null;
+    const precise = location.accuracy <= 100;
+    return {
+      meters: location.accuracy,
+      precise,
+      label: precise ? "GPS-precise" : "Approximate (network-based)",
+    };
+  }, [location]);
 
   const chartData = useMemo(() =>
     history.map((r) => {
@@ -958,9 +972,19 @@ export default function MotherDetails() {
             <div className="md-card__head">
               <h2 className="md-card__title">Last Known Location</h2>
               {location && (
-                <span className="md-card__badge md-card__badge--synced">
-                  {formatDistanceToNow(new Date(location.createdAt), { addSuffix: true })}
-                </span>
+                <div className="md-card__head-badges">
+                  {locationAccuracy && (
+                    <span
+                      className={"md-card__badge " + (locationAccuracy.precise ? "md-card__badge--synced" : "md-card__badge--pending")}
+                      title={`Reported accuracy: within ${Math.round(locationAccuracy.meters)}m`}
+                    >
+                      {locationAccuracy.label}
+                    </span>
+                  )}
+                  <span className="md-card__badge md-card__badge--synced">
+                    {formatDistanceToNow(new Date(location.createdAt), { addSuffix: true })}
+                  </span>
+                </div>
               )}
             </div>
             {location ? (
@@ -980,6 +1004,12 @@ export default function MotherDetails() {
                   />
                   <span className="md-map-thumb__hint">Click to enlarge</span>
                 </div>
+                {locationAccuracy && !locationAccuracy.precise && (
+                  <p className="md-nearest-facility md-location-accuracy-note">
+                    This is an approximate, network-based location (accurate to roughly {Math.round(locationAccuracy.meters / 1000) || 1}km) -
+                    the phone likely couldn&#39;t get a clear GPS/satellite fix. Treat the pin as a rough area, not an exact address.
+                  </p>
+                )}
                 {nearestFacility && (
                   <p className="md-nearest-facility">
                     Nearest listed facility: <strong>{nearestFacility.name}</strong>

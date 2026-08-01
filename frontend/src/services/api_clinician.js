@@ -13,6 +13,7 @@ export const getClinicianMe = () => clinicianApi.get('/clinician-auth/me');
 
 export const getMyMothers = () => clinicianApi.get('/clinician-portal/mothers');
 export const getMyMissedVisitAlerts = () => clinicianApi.get('/clinician-portal/missed-visits');
+export const getMyLatestReadingsBatch = () => clinicianApi.post('/clinician-portal/readings/latest-batch');
 export const getMyMother = (id) => clinicianApi.get(`/clinician-portal/mothers/${id}`);
 export const getMyMotherReadings = (id, params) =>
   clinicianApi.get(`/clinician-portal/mothers/${id}/readings`, { params });
@@ -37,5 +38,9 @@ export const calculatePreeclampsiaRisk = (data) =>
   clinicianApi.post('/preeclampsia-risk/calculate', data);
 export const saveMotherPreeclampsiaScreening = (motherId, data) =>
   clinicianApi.post(`/preeclampsia-risk/mothers/${motherId}`, data);
+
+// Local-AI (Ollama) visit-notes assist - same backend route as the Staff/
+// Nurse portals (services/api.js), reached here with the clinician token.
+export const structureVisitNotes = (text) => clinicianApi.post('/ai/structure-visit-notes', { text });
 
 export default clinicianApi;

@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { getMother, getVisits, createVisit, updateVisit } from "../services/api";
+import { getMother, getVisits, createVisit, updateVisit, structureVisitNotes } from "../services/api";
 import { CLASSIFICATION_LABELS, SEVERE_FEATURE_LABELS, DIAGNOSTIC_CRITERIA_LABELS, emptyPreeclampsiaAssessment } from "../data/preeclampsia";
 import { NurseVitalsForm, NewVisitModal, initialVitalsState, vitalsPayload } from "../components/VisitVitalsForm";
+import AiNotesAssist from "../components/AiNotesAssist";
 import "../components/StaffDashboard.css";
 import "../components/MotherDetails.css";
 
@@ -67,6 +68,24 @@ function NurseVisitModal({ visit, onClose, onSave, error, isSubmitting }) {
             <InfoRow label="Date" value={new Date(visit.visitDate).toLocaleDateString("en-KE", { day: "numeric", month: "long", year: "numeric" })} />
             <InfoRow label="Status" value={visit.status === "closed" ? "Closed" : "Open"} />
           </div>
+
+          {isOpen && (
+            <AiNotesAssist
+              structureVisitNotes={structureVisitNotes}
+              placeholder="e.g. BP 130/85, weight 68kg, height 160cm, temp 36.8, pulse 82, fundal height 30cm"
+              onApply={(result) => {
+                setVitals((v) => {
+                  const next = { ...v };
+                  for (const key of Object.keys(result.vitals)) {
+                    if (result.vitals[key] != null && (next[key] === "" || next[key] == null)) {
+                      next[key] = String(result.vitals[key]);
+                    }
+                  }
+                  return next;
+                });
+              }}
+            />
+          )}
 
           <NurseVitalsForm
             visit={visit}

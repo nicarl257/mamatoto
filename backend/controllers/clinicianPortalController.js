@@ -57,6 +57,23 @@ exports.getMyMissedVisitAlerts = async (req, res) => {
   } catch (err) { res.status(500).json({ message: err.message }); }
 };
 
+// POST /api/clinician-portal/readings/latest-batch - latest reading per mother,
+// scoped to this clinician's own assigned mothers (dashboard overview stats).
+exports.getMyLatestReadingsBatch = async (req, res) => {
+  try {
+    const mothers = await Mother.find({ 'assignedClinician.phone': req.clinician.phone }).select('_id');
+    const motherIds = mothers.map((m) => m._id);
+    const rows = await HealthReading.aggregate([
+      { $match: { motherId: { $in: motherIds } } },
+      { $sort: { motherId: 1, timestamp: -1 } },
+      { $group: { _id: '$motherId', reading: { $first: '$$ROOT' } } },
+    ]);
+    const result = {};
+    rows.forEach((r) => { result[r._id.toString()] = r.reading; });
+    res.json(result);
+  } catch (err) { res.status(500).json({ message: err.message }); }
+};
+
 // GET /api/clinician-portal/mothers/:id
 exports.getMyMother = async (req, res) => {
   try {

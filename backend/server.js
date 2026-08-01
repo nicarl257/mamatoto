@@ -64,6 +64,7 @@ app.use('/api/device-alerts', require('./routes/deviceAlerts'));
 app.use('/api/missed-visit-alerts', require('./routes/missedVisitAlerts'));
 app.use('/api/vitals-alerts', require('./routes/vitalsAlerts'));
 app.use('/api/login-events', require('./routes/loginEvents'));
+app.use('/api/ai',           require('./routes/aiAssist'));
 
 // Socket.io: staff clients join a room per mother they're watching, and
 // super_admins join a shared room for login-event notifications
@@ -117,3 +118,13 @@ cron.schedule('0 */6 * * *', () => {
 
 const PORT = process.env.PORT || 5000;
 server.listen(PORT, () => console.log(`MamaToto Link server running on port ${PORT}`));
+
+// Fire-and-forget warm-up: a cold Ollama model can take 30-40s to load into
+// memory on CPU-only hardware, which is long enough to time out a
+// clinician's first real AI-assist request. Paying that cost once at boot
+// instead is silent no-op if Ollama isn't running (e.g. in production, where
+// this feature is local-dev-only for now) - see backend/services/ollama.js.
+require('./services/ollama')
+  .generate({ system: 'ok', prompt: 'ok', temperature: 0, numCtx: 256 })
+  .then(() => console.log('Ollama warmed up'))
+  .catch(() => {});

@@ -42,6 +42,11 @@ const SCAN_TIMEOUT_MS = 15_000;
 const MEASUREMENT_REST_MS = 3_000;
 const MEASUREMENT_TIMEOUT_MS = 30_000;
 
+// Cheap clone bands like this one drop the GATT link on transient RF noise even
+// when both sides are otherwise fine - retry a few times with backoff before
+// giving up and asking the user to reconnect manually.
+const RECONNECT_BACKOFF_MS = [1_000, 3_000, 6_000];
+
 // Minimal base64 <-> byte array helpers (no extra dependency needed)
 const B64_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 
@@ -105,12 +110,28 @@ export function useFitProDevice(motherId) {
   const measurementTimerRef = useRef(null);
   const motherIdRef = useRef(motherId);
 
+  // connectingRef guards against overlapping connect() runs (e.g. a fast double-tap
+  // on "Connect" during the permission prompt, before status flips out of 'idle').
+  const connectingRef = useRef(false);
+  // Set right before a deliberate disconnect (user tap or unmount) so onDisconnected
+  // can tell that apart from an unexpected drop and skip auto-reconnect.
+  const intentionalDisconnectRef = useRef(false);
+  const reconnectAttemptsRef = useRef(0);
+  const reconnectTimerRef = useRef(null);
+  const mountedRef = useRef(true);
+  // Lets onDisconnected call the latest connect() for auto-reconnect without making
+  // setupConnectedDevice depend on connect (which would create a circular useCallback).
+  const connectRef = useRef(() => {});
+
   useEffect(() => { motherIdRef.current = motherId; }, [motherId]);
 
   useEffect(() => {
     managerRef.current = new BleManager();
     return () => {
+      mountedRef.current = false;
+      intentionalDisconnectRef.current = true;
       clearTimeout(measurementTimerRef.current);
+      clearTimeout(reconnectTimerRef.current);
       managerRef.current?.stopDeviceScan();
       deviceRef.current?.cancelConnection().catch(() => {});
       managerRef.current?.destroy();
@@ -137,6 +158,10 @@ export function useFitProDevice(motherId) {
   }, []);
 
   const disconnect = useCallback(() => {
+    intentionalDisconnectRef.current = true;
+    connectingRef.current = false;
+    reconnectAttemptsRef.current = 0;
+    clearTimeout(reconnectTimerRef.current);
     clearTimeout(measurementTimerRef.current);
     measurementTimerRef.current = null;
     if (deviceRef.current) {
@@ -153,13 +178,40 @@ export function useFitProDevice(motherId) {
     await connected.discoverAllServicesAndCharacteristics();
     deviceRef.current = connected;
     setDeviceName(connected.name || 'Vitals band');
+    // A fresh, working connection - reset attempt counters for the next time it drops.
+    reconnectAttemptsRef.current = 0;
+    connectingRef.current = false;
 
     connected.onDisconnected(() => {
       clearTimeout(measurementTimerRef.current);
       measurementTimerRef.current = null;
-      setStatus('idle');
-      setDeviceName('');
       deviceRef.current = null;
+      if (!mountedRef.current) return;
+
+      if (intentionalDisconnectRef.current) {
+        intentionalDisconnectRef.current = false;
+        setStatus('idle');
+        setDeviceName('');
+        return;
+      }
+
+      if (reconnectAttemptsRef.current < RECONNECT_BACKOFF_MS.length) {
+        const attempt = reconnectAttemptsRef.current + 1;
+        reconnectAttemptsRef.current = attempt;
+        setStatus('connecting');
+        setError(`Connection dropped, reconnecting (attempt ${attempt}/${RECONNECT_BACKOFF_MS.length})...`);
+        clearTimeout(reconnectTimerRef.current);
+        reconnectTimerRef.current = setTimeout(() => {
+          if (!mountedRef.current) return;
+          connectingRef.current = false; // let connect() run again for this attempt
+          connectRef.current();
+        }, RECONNECT_BACKOFF_MS[attempt - 1]);
+      } else {
+        reconnectAttemptsRef.current = 0;
+        setStatus('error');
+        setError('Connection dropped and reconnect attempts failed. Tap Connect to retry.');
+        setDeviceName('');
+      }
     });
 
     const scheduleNextMeasurement = (delayMs) => {
@@ -239,6 +291,7 @@ export function useFitProDevice(motherId) {
         setError(
           `No device found. Direct connect: ${directConnectErrorMessage || 'n/a'}. Make sure it is powered on and nearby.`
         );
+        connectingRef.current = false;
       }
     }, SCAN_TIMEOUT_MS);
 
@@ -247,6 +300,7 @@ export function useFitProDevice(motherId) {
         clearTimeout(scanTimer);
         setError(scanError.message || 'Scan failed.');
         setStatus('error');
+        connectingRef.current = false;
         return;
       }
       if (found || !device) return;
@@ -262,16 +316,24 @@ export function useFitProDevice(motherId) {
       } catch (err) {
         setError(err.message || 'Failed to connect.');
         setStatus('error');
+        connectingRef.current = false;
       }
     });
   }, [setupConnectedDevice]);
 
   const connect = useCallback(async () => {
+    // Guards against a fast double-tap firing two overlapping connection attempts
+    // that race each other's state (this is what caused the flickering).
+    if (connectingRef.current) return;
+    connectingRef.current = true;
+    intentionalDisconnectRef.current = false;
     setError('');
+
     const granted = await requestAndroidBlePermissions();
     if (!granted) {
       setError('Bluetooth permission was denied.');
       setStatus('error');
+      connectingRef.current = false;
       return;
     }
 
@@ -292,10 +354,17 @@ export function useFitProDevice(motherId) {
     } catch (err) {
       directConnectErrorMessage = (err && (err.message || String(err))) || 'unknown error';
       console.warn('[FitProBLE] Direct connect failed, falling back to scan:', directConnectErrorMessage);
+      // The race's loser is still connecting natively - cancel it so it can't
+      // succeed later and fight the scan-fallback connection over the same GATT link.
+      manager.cancelDeviceConnection(KNOWN_DEVICE_ID).catch(() => {});
     }
 
     connectViaScan(manager, directConnectErrorMessage);
   }, [connectViaScan, setupConnectedDevice]);
+
+  useEffect(() => {
+    connectRef.current = connect;
+  }, [connect]);
 
   return { status, error, deviceName, liveVitals, lastSync, connect, disconnect };
 }

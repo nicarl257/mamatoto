@@ -1,9 +1,14 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useOutletContext } from "react-router-dom";
-import { getMyMothers, getMyMissedVisitAlerts } from "../services/api_clinician";
+import { getMyMothers, getMyMissedVisitAlerts, getMyLatestReadingsBatch } from "../services/api_clinician";
 import { MissedVisitsCard } from "../components/MissedVisitsCard";
+import DashboardOverview from "../components/DashboardOverview";
 import "../components/StaffDashboard.css";
 import "../components/ClinicianDetails.css";
+
+const PAST_PATIENTS_ICON = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 11l3 3L22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></svg>
+);
 
 function getInitials(name = "") {
   return name.trim().split(/\s+/).map((p) => p[0]).join("").slice(0, 2).toUpperCase();
@@ -60,7 +65,9 @@ function PatientTable({ mothers, emptyText, navigate }) {
 export default function DoctorDashboard() {
   const navigate = useNavigate();
   const { clinician } = useOutletContext() || {};
+  const missedVisitsRef = useRef(null);
   const [mothers, setMothers] = useState([]);
+  const [readings, setReadings] = useState({});
   const [missedVisits, setMissedVisits] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -68,9 +75,13 @@ export default function DoctorDashboard() {
 
   useEffect(() => {
     let mounted = true;
-    getMyMothers()
-      .then((res) => { if (mounted) setMothers(res.data || []); })
-      .catch((err) => {
+    async function load() {
+      try {
+        const [mothersRes, readingsRes] = await Promise.all([getMyMothers(), getMyLatestReadingsBatch()]);
+        if (!mounted) return;
+        setMothers(mothersRes.data || []);
+        setReadings(readingsRes.data || {});
+      } catch (err) {
         if (!mounted) return;
         if (err?.response?.status === 401 || err?.response?.status === 403) {
           localStorage.removeItem("mamatoto_clinician_token");
@@ -78,8 +89,11 @@ export default function DoctorDashboard() {
           return;
         }
         setError(err?.response?.data?.message || "Unable to load your dashboard.");
-      })
-      .finally(() => { if (mounted) setLoading(false); });
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    }
+    load();
     return () => { mounted = false; };
   }, [navigate]);
 
@@ -111,7 +125,20 @@ export default function DoctorDashboard() {
 
   return (
     <div className="sd">
-      <div className="sd-header">
+      <DashboardOverview
+        mothers={currentPatients}
+        readings={readings}
+        loading={false}
+        title="Dashboard"
+        subtitle={`Welcome back, Dr. ${(clinician?.name || "").split(" ").pop() || ""}. Here is today's maternal monitoring summary.`}
+        activeLabel="My Patients"
+        extraCard={{ label: "Past Patients", value: pastPatients.length, sub: "closed visits", accent: "navy", icon: PAST_PATIENTS_ICON }}
+        missedVisitsCount={missedVisits.length}
+        onOpenMother={(id) => navigate("/doctor/mothers/" + id)}
+        onMissedVisitsClick={() => missedVisitsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
+      />
+
+      <div className="sd-header" style={{ marginTop: 8 }}>
         <div>
           <h1>My Patients</h1>
           <p>
@@ -136,7 +163,9 @@ export default function DoctorDashboard() {
 
       {error && <p style={{ color: "#C0392B", fontSize: 13.5 }}>{error}</p>}
 
-      <MissedVisitsCard alerts={missedVisits} onSelect={(id) => navigate("/doctor/mothers/" + id)} />
+      <div ref={missedVisitsRef}>
+        <MissedVisitsCard alerts={missedVisits} onSelect={(id) => navigate("/doctor/mothers/" + id)} />
+      </div>
 
       <div className="sd-card">
         <PatientTable

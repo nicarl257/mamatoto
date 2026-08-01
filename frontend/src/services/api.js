@@ -83,4 +83,11 @@ export const calculatePreeclampsiaRisk = (data) => api.post('/preeclampsia-risk/
 export const saveMotherPreeclampsiaScreening = (motherId, data) =>
   api.post(`/preeclampsia-risk/mothers/${motherId}`, data).then((res) => { invalidateCache('mothers'); return res; });
 
+// Local-AI (Ollama) assist - stateless, nothing is saved server-side by
+// these calls. structureVisitNotes is shared with the Doctor Portal
+// (services/api_clinician.js has its own copy hitting the same backend
+// route with the clinician token).
+export const structureVisitNotes = (text) => api.post('/ai/structure-visit-notes', { text });
+export const askDashboardAI = (question) => api.post('/ai/dashboard-query', { question });
+
 export default api;

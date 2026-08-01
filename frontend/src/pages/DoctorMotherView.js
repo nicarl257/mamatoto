@@ -14,6 +14,7 @@ import {
   updateMyVisit,
   getMyMotherPrescriptions,
   createMyPrescription,
+  structureVisitNotes,
 } from "../services/api_clinician";
 import { LAB_TEST_CATALOG } from "../data/labTests";
 import { UltrasoundReportRows } from "./RadiologistDashboard";
@@ -23,6 +24,7 @@ import VisitVitalsForm, {
   initialVitalsState, initialPreventiveCareState, initialSymptomsState,
   vitalsPayload, preventiveCarePayload,
 } from "../components/VisitVitalsForm";
+import AiNotesAssist from "../components/AiNotesAssist";
 import "../components/StaffDashboard.css";
 import "../components/MotherDetails.css";
 import { getStatus, STATUS_LABELS } from "../data/monitoringStatus";
@@ -232,12 +234,6 @@ export default function DoctorMotherView() {
         if (!s) return null;
         return s >= 140 || d >= 90 ? "High" : "Normal";
       })(),
-    },
-    {
-      label: "Stress Index",
-      value: reading?.stressLevel != null ? reading.stressLevel + " /100" : "---",
-      accent: "violet",
-      state: reading?.stressLevel >= 65 ? "High" : reading?.stressLevel != null ? "Normal" : null,
     },
   ];
 
@@ -675,6 +671,35 @@ function VisitDetailModal({ visit, labOrders, radiologyOrders, visitPrescription
               <InfoRow label="Closed" value={new Date(visit.closedAt).toLocaleDateString("en-KE", { day: "numeric", month: "long", year: "numeric" })} />
             )}
           </div>
+
+          {isOpen && (
+            <AiNotesAssist
+              structureVisitNotes={structureVisitNotes}
+              onApply={(result) => {
+                setVitals((v) => {
+                  const next = { ...v };
+                  for (const key of Object.keys(result.vitals)) {
+                    if (result.vitals[key] != null && (next[key] === "" || next[key] == null)) {
+                      next[key] = String(result.vitals[key]);
+                    }
+                  }
+                  return next;
+                });
+                setSymptoms((s) => {
+                  const next = { ...s };
+                  for (const [key, val] of Object.entries(result.symptoms)) if (val) next[key] = true;
+                  return next;
+                });
+                setPreventiveCare((p) => ({
+                  ...p,
+                  ttDose: p.ttDose || result.preventiveCare.ttDose || p.ttDose,
+                  iptpDose: p.iptpDose || result.preventiveCare.iptpDose || p.iptpDose,
+                  itnGiven: p.itnGiven || result.preventiveCare.itnGiven,
+                }));
+                setNotes((n) => (n.trim() ? n : result.notes));
+              }}
+            />
+          )}
 
           <VisitVitalsForm
             visit={visit}

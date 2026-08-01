@@ -73,23 +73,47 @@ async function requestLocationPermissions() {
 
 // enableHighAccuracy forces a GPS-only fix, which needs a clear sky view and
 // can take well over 20s (or never resolve at all) indoors or with no prior
-// fix cached. Falling back to a network-based fix trades precision for
-// actually getting a location in those cases - worth it here, since "some
-// location" beats "no location" for reaching a mother in an emergency.
-function getPosition() {
+// fix cached. A single failed attempt is often just the GPS chip still
+// warming up, not a genuinely unavailable sky view - so retry a couple more
+// times before giving up on a real fix. Only after GPS_ATTEMPTS attempts do
+// we fall back to a network/cell-tower fix, which trades precision for
+// actually getting *a* location - worth it here, since "some location" beats
+// "no location" for reaching a mother in an emergency, but it's also the fix
+// that can land a rural-area device on the wrong town entirely (sparse
+// cell/WiFi geolocation coverage snapping to the nearest well-mapped hub).
+// The dashboard flags any ping this coarse (MotherDetails.js's
+// locationAccuracy) so staff know to treat it as approximate.
+const GPS_ATTEMPTS = 3;
+const GPS_TIMEOUT_MS = 15000;
+
+function getGpsFix(attemptsLeft = GPS_ATTEMPTS) {
   return new Promise((resolve, reject) => {
     Geolocation.getCurrentPosition(
       resolve,
-      () => {
-        Geolocation.getCurrentPosition(resolve, reject, {
-          enableHighAccuracy: false,
-          timeout: 15000,
-          maximumAge: 60000,
-        });
+      (err) => {
+        if (attemptsLeft > 1) {
+          getGpsFix(attemptsLeft - 1).then(resolve, reject);
+        } else {
+          reject(err);
+        }
       },
-      { enableHighAccuracy: true, timeout: 15000 },
+      { enableHighAccuracy: true, timeout: GPS_TIMEOUT_MS, maximumAge: 0 },
     );
   });
+}
+
+function getNetworkFix() {
+  return new Promise((resolve, reject) => {
+    Geolocation.getCurrentPosition(resolve, reject, {
+      enableHighAccuracy: false,
+      timeout: 15000,
+      maximumAge: 60000,
+    });
+  });
+}
+
+function getPosition() {
+  return getGpsFix().catch(getNetworkFix);
 }
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
