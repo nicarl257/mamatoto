@@ -36,6 +36,13 @@ connectDB();
 app.use(cors({ origin: corsOrigin }));
 app.use(express.json());
 
+app.get('/', (req, res) => {
+  res.json({
+    status: 'MamaToto Link API running',
+    health: '/api/ping',
+  });
+});
+
 // Routes
 app.use('/api/auth',    require('./routes/auth'));
 app.use('/api/health',  require('./routes/health'));
