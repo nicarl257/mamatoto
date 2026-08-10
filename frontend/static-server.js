@@ -5,7 +5,7 @@ const path = require('path');
 const PORT = process.env.PORT || 3000;
 const API_HOST = process.env.API_HOST || 'localhost';
 const API_PORT = process.env.API_PORT || 5000;
-const buildDir = path.join(__dirname, 'build');
+const buildDir = path.join(__dirname, 'dist');
 
 const contentTypes = {
   '.css': 'text/css; charset=utf-8',
