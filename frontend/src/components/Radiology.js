@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useOutletContext } from "react-router-dom";
 import { createRadiologist, getRadiologists, updateRadiologist, getAllRadiologyOrders } from "../services/api";
 import { formatGestationalAge } from "../data/radiology";
+import { RADIOLOGY_QUALIFICATIONS as QUALIFICATIONS } from "../data/staffRoles";
 import "./StaffDashboard.css";
 import "./MotherDetails.css";
 import "./Laboratory.css";
@@ -17,13 +18,6 @@ const COUNTRY_CODES = [
   { code: "+243", label: "CD +243" },
   { code: "+1",   label: "US +1"   },
   { code: "+44",  label: "GB +44"  },
-];
-
-const QUALIFICATIONS = [
-  "Radiologist",
-  "Sonographer",
-  "Radiographer",
-  "Imaging Technician",
 ];
 
 function getInitials(name = "") {

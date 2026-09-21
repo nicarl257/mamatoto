@@ -1,7 +1,15 @@
 import React, { useRef, useState, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { register } from "../services/api";
+import { KENYA_HOSPITALS } from "../data/kenyaHospitals";
+import { STAFF_ROLES } from "../data/staffRoles";
 import "./StaffLogin.css";
+
+// Self-signup hospitals are the Level 6 and Level 5 referral hospitals.
+const HOSPITAL_GROUPS = [
+  { level: 6, label: "Level 6 · National Referral / Teaching" },
+  { level: 5, label: "Level 5 · County Referral" },
+].map((group) => ({ ...group, hospitals: KENYA_HOSPITALS.filter((h) => h.level === group.level) }));
 
 // Mirrors COUNTRY_CODES in frontend/src/components/StaffDashboard.js - the
 // phone is stored server-side as countryCode + digits.
@@ -19,6 +27,9 @@ const COUNTRY_CODES = [
 ];
 
 export default function StaffSignup() {
+  const [role, setRole]                 = useState("");
+  const [hospitalName, setHospitalName] = useState("");
+  const [details, setDetails]           = useState({});
   const [name, setName]                 = useState("");
   const [email, setEmail]               = useState("");
   const [nationalId, setNationalId]     = useState("");
@@ -35,23 +46,34 @@ export default function StaffSignup() {
 
   const ecgRef = useRef(null);
 
+  const roleConfig = STAFF_ROLES.find((r) => r.value === role);
+  const hospital = KENYA_HOSPITALS.find((h) => h.name === hospitalName);
+  // Only roles that can sign in with email + password get a password; the rest
+  // use National ID + phone on the HW tab, so a password would go unused.
+  const needsPassword = !!roleConfig?.usesPassword;
+
   const isFormComplete =
+    !!roleConfig &&
+    roleConfig.details.every(({ key }) => details[key]) &&
+    !!hospital &&
     name.trim() &&
     email.trim() &&
     nationalId.trim() &&
     phoneDigits.trim() &&
-    password.trim() &&
-    confirmPassword.trim() &&
-    password === confirmPassword &&
-    password.length >= 6;
+    (!needsPassword || (
+      password.trim() &&
+      confirmPassword.trim() &&
+      password === confirmPassword &&
+      password.length >= 6
+    ));
 
   const stripState = useMemo(() => {
     if (error) return "error";
-    const filled = [name.trim(), email.trim(), nationalId.trim(), phoneDigits.trim(), password.trim(), confirmPassword.trim()].filter(Boolean).length;
+    const filled = [role, hospitalName, name.trim(), email.trim(), nationalId.trim(), phoneDigits.trim(), password.trim(), confirmPassword.trim()].filter(Boolean).length;
     if (filled === 0) return "empty";
     if (isFormComplete) return "ready";
     return "partial";
-  }, [name, email, nationalId, phoneDigits, password, confirmPassword, isFormComplete, error]);
+  }, [role, hospitalName, name, email, nationalId, phoneDigits, password, confirmPassword, isFormComplete, error]);
 
   function triggerPulse() {
     if (!ecgRef.current) return;
@@ -67,17 +89,31 @@ export default function StaffSignup() {
     e.preventDefault();
     setError("");
 
-    if (!name.trim() || !email.trim() || !nationalId.trim() || !phoneDigits.trim() || !password.trim()) {
+    if (!roleConfig) {
+      setError("Please select your role.");
+      return;
+    }
+    if (!hospital) {
+      setError("Please select your hospital.");
+      return;
+    }
+    if (!name.trim() || !email.trim() || !nationalId.trim() || !phoneDigits.trim() || roleConfig.details.some(({ key }) => !details[key])) {
       setError("Please fill in all required fields.");
       return;
     }
-    if (password !== confirmPassword) {
-      setError("Passwords do not match.");
-      return;
-    }
-    if (password.length < 6) {
-      setError("Password must be at least 6 characters.");
-      return;
+    if (needsPassword) {
+      if (!password.trim()) {
+        setError("Please fill in all required fields.");
+        return;
+      }
+      if (password !== confirmPassword) {
+        setError("Passwords do not match.");
+        return;
+      }
+      if (password.length < 6) {
+        setError("Password must be at least 6 characters.");
+        return;
+      }
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       setError("Please enter a valid email address.");
@@ -87,11 +123,16 @@ export default function StaffSignup() {
     setIsLoading(true);
     try {
       await register({
+        role,
         name: name.trim(),
         email: email.trim(),
-        password,
+        ...(needsPassword ? { password } : {}),
         nationalId: nationalId.trim(),
-        phoneNumber: countryCode + phoneDigits.trim(),
+        // HW sign-in strips a leading 0 before joining the country code, so it
+        // has to be stored the same way or ID + phone would never match.
+        phoneNumber: countryCode + phoneDigits.trim().replace(/^0/, ""),
+        facility: { name: hospital.name, county: hospital.county, level: hospital.level },
+        ...Object.fromEntries(roleConfig.details.map(({ key }) => [key, details[key]])),
       });
       setSubmitted(true);
     } catch (err) {
@@ -165,7 +206,10 @@ export default function StaffSignup() {
             <h2 className="sl-card__title">Request submitted</h2>
             <p className="sl-card__subtitle">
               An admin will review and approve your account before you can sign in.
-              You'll be notified once it's ready - no need to submit again.
+              No need to submit again.{" "}
+              {needsPassword
+                ? "Once approved, sign in with your email and password, or with your National ID and phone number on the HW tab."
+                : "Once approved, sign in on the HW tab with your National ID and phone number."}
             </p>
             <Link to="/login" className="sl-card__submit" style={{ display: "block", textAlign: "center", textDecoration: "none" }}>
               Back to sign in
@@ -179,8 +223,56 @@ export default function StaffSignup() {
           >
             <h2 className="sl-card__title">Create account</h2>
             <p className="sl-card__subtitle">
-              Register as a nurse to join your facility's care team. Your account will need admin approval before you can sign in.
+              Register to join your hospital's care team. Your account will need admin approval before you can sign in.
             </p>
+
+            <label className="sl-field" htmlFor="role">
+              <span className="sl-field__label">Role</span>
+              <select
+                id="role"
+                name="role"
+                value={role}
+                onChange={(e) => { setRole(e.target.value); setDetails({}); triggerPulse(); }}
+                disabled={isLoading}
+              >
+                <option value="">Select your role</option>
+                {STAFF_ROLES.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+              </select>
+            </label>
+
+            {roleConfig?.details.map(({ key, label, options }) => (
+              <label className="sl-field" htmlFor={key} key={`${role}-${key}`}>
+                <span className="sl-field__label">{label}</span>
+                <select
+                  id={key}
+                  name={key}
+                  value={details[key] || ""}
+                  onChange={(e) => { setDetails((prev) => ({ ...prev, [key]: e.target.value })); triggerPulse(); }}
+                  disabled={isLoading}
+                >
+                  <option value="">Select {label.toLowerCase()}</option>
+                  {options.map((option) => <option key={option} value={option}>{option}</option>)}
+                </select>
+              </label>
+            ))}
+
+            <label className="sl-field" htmlFor="hospital">
+              <span className="sl-field__label">Hospital</span>
+              <select
+                id="hospital"
+                name="hospital"
+                value={hospitalName}
+                onChange={(e) => { setHospitalName(e.target.value); triggerPulse(); }}
+                disabled={isLoading}
+              >
+                <option value="">Select your hospital</option>
+                {HOSPITAL_GROUPS.map(({ level, label, hospitals }) => (
+                  <optgroup key={level} label={label}>
+                    {hospitals.map((h) => <option key={h.name} value={h.name}>{h.name} · {h.county}</option>)}
+                  </optgroup>
+                ))}
+              </select>
+            </label>
 
             <label className="sl-field" htmlFor="name">
               <span className="sl-field__label">Full name</span>
@@ -250,53 +342,63 @@ export default function StaffSignup() {
               </div>
             </label>
 
-            <label className="sl-field" htmlFor="password">
-              <span className="sl-field__label">Password</span>
-              <div className="sl-field__row">
-                <input
-                  id="password"
-                  name="password"
-                  type={showPassword ? "text" : "password"}
-                  autoComplete="new-password"
-                  value={password}
-                  onChange={(e) => { setPassword(e.target.value); triggerPulse(); }}
-                  disabled={isLoading}
-                  placeholder="Create a password"
-                />
-                <button
-                  type="button"
-                  className="sl-field__toggle"
-                  onClick={() => setShowPassword((v) => !v)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                >
-                  {showPassword ? "Hide" : "Show"}
-                </button>
-              </div>
-            </label>
+            {needsPassword && (
+              <>
+                <label className="sl-field" htmlFor="password">
+                  <span className="sl-field__label">Password</span>
+                  <div className="sl-field__row">
+                    <input
+                      id="password"
+                      name="password"
+                      type={showPassword ? "text" : "password"}
+                      autoComplete="new-password"
+                      value={password}
+                      onChange={(e) => { setPassword(e.target.value); triggerPulse(); }}
+                      disabled={isLoading}
+                      placeholder="Create a password"
+                    />
+                    <button
+                      type="button"
+                      className="sl-field__toggle"
+                      onClick={() => setShowPassword((v) => !v)}
+                      aria-label={showPassword ? "Hide password" : "Show password"}
+                    >
+                      {showPassword ? "Hide" : "Show"}
+                    </button>
+                  </div>
+                </label>
 
-            <label className="sl-field" htmlFor="confirmPassword">
-              <span className="sl-field__label">Confirm password</span>
-              <div className="sl-field__row">
-                <input
-                  id="confirmPassword"
-                  name="confirmPassword"
-                  type={showConfirmPassword ? "text" : "password"}
-                  autoComplete="new-password"
-                  value={confirmPassword}
-                  onChange={(e) => { setConfirmPassword(e.target.value); triggerPulse(); }}
-                  disabled={isLoading}
-                  placeholder="Confirm your password"
-                />
-                <button
-                  type="button"
-                  className="sl-field__toggle"
-                  onClick={() => setShowConfirmPassword((v) => !v)}
-                  aria-label={showConfirmPassword ? "Hide password" : "Show password"}
-                >
-                  {showConfirmPassword ? "Hide" : "Show"}
-                </button>
-              </div>
-            </label>
+                <label className="sl-field" htmlFor="confirmPassword">
+                  <span className="sl-field__label">Confirm password</span>
+                  <div className="sl-field__row">
+                    <input
+                      id="confirmPassword"
+                      name="confirmPassword"
+                      type={showConfirmPassword ? "text" : "password"}
+                      autoComplete="new-password"
+                      value={confirmPassword}
+                      onChange={(e) => { setConfirmPassword(e.target.value); triggerPulse(); }}
+                      disabled={isLoading}
+                      placeholder="Confirm your password"
+                    />
+                    <button
+                      type="button"
+                      className="sl-field__toggle"
+                      onClick={() => setShowConfirmPassword((v) => !v)}
+                      aria-label={showConfirmPassword ? "Hide password" : "Show password"}
+                    >
+                      {showConfirmPassword ? "Hide" : "Show"}
+                    </button>
+                  </div>
+                </label>
+              </>
+            )}
+
+            {roleConfig && !needsPassword && (
+              <p className="sl-card__subtitle" style={{ margin: 0 }}>
+                No password needed - once approved you'll sign in on the HW tab with your National ID and phone number.
+              </p>
+            )}
 
             {error && <p className="sl-card__error" role="alert">{error}</p>}
 

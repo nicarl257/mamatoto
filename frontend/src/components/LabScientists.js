@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import { createLabScientist, getLabScientists, updateLabScientist } from "../services/api";
+import { LAB_QUALIFICATIONS as QUALIFICATIONS, LAB_DEPARTMENTS as DEPARTMENTS } from "../data/staffRoles";
 import "./StaffDashboard.css";
 
 const COUNTRY_CODES = [
@@ -15,16 +16,6 @@ const COUNTRY_CODES = [
   { code: "+1",   label: "US +1"   },
   { code: "+44",  label: "GB +44"  },
 ];
-
-const QUALIFICATIONS = [
-  "Medical Lab Scientist",
-  "Lab Technologist",
-  "Lab Technician",
-  "Phlebotomist",
-  "Lab Assistant",
-];
-
-const DEPARTMENTS = ["Hematology", "Chemistry", "Microbiology", "Serology", "Blood Bank", "General"];
 
 function getInitials(name = "") {
   return name.trim().split(/\s+/).map((p) => p[0]).join("").slice(0, 2).toUpperCase();

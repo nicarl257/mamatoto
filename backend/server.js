@@ -13,11 +13,21 @@ const app = express();
 const server = http.createServer(app);
 
 // Allow localhost in dev AND the deployed frontend in production
+const envOrigins = [
+  process.env.CLIENT_URL,
+  process.env.CLIENT_URLS,
+]
+  .filter(Boolean)
+  .flatMap((value) => value.split(','))
+  .map((value) => value.trim())
+  .filter(Boolean);
+
 const allowedOrigins = [
   'http://localhost:3000',
   'http://localhost:5173',
-  process.env.CLIENT_URL,
-].filter(Boolean);
+  'https://mamatoto-ecru.vercel.app',
+  ...envOrigins,
+];
 
 const corsOrigin = (origin, cb) =>
   !origin || allowedOrigins.includes('*') || allowedOrigins.includes(origin)
@@ -52,6 +62,7 @@ app.use('/api/labs',    require('./routes/labs'));
 app.use('/api/visits',  require('./routes/visits'));
 app.use('/api/clinicians', require('./routes/clinicians'));
 app.use('/api/nurses', require('./routes/nurses'));
+app.use('/api/staff-approvals', require('./routes/staffApprovals'));
 app.use('/api/lab-scientists', require('./routes/labScientists'));
 app.use('/api/prescriptions', require('./routes/prescriptions'));
 app.use('/api/clinician-auth', require('./routes/clinicianAuth'));

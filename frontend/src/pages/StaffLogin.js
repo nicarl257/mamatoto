@@ -320,7 +320,7 @@ export default function StaffLogin() {
             {isLoading ? "Signing in..." : "Sign in"}
           </button>
 
-          <div className="sl-card__footer">
+          <div className="sl-card__footer" style={mode === "healthworker" ? { flexDirection: "column", gap: 10 } : undefined}>
             {mode === "staff" && (
               <>
                 <a className="sl-card__link" href="/help/password">Forgot password?</a>
@@ -329,9 +329,15 @@ export default function StaffLogin() {
               </>
             )}
             {mode === "healthworker" && (
-              <span className="sl-card__link sl-card__link--muted">
-                OTP verification is coming soon - for now this confirms your identity.
-              </span>
+              <>
+                <span>
+                  New staff member?{" "}
+                  <Link to="/signup" className="sl-card__link">Create account</Link>
+                </span>
+                <span className="sl-card__link sl-card__link--muted">
+                  OTP verification is coming soon - for now this confirms your identity.
+                </span>
+              </>
             )}
             {mode === "mother" && (
               <span className="sl-card__link sl-card__link--muted">

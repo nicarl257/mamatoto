@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useOutletContext } from "react-router-dom";
 import { createClinician, getClinicians, getMothers, updateClinician } from "../services/api";
+import { SPECIALTIES, CLINICIAN_DEPARTMENTS as DEPARTMENTS } from "../data/staffRoles";
 import "./StaffDashboard.css";
 
 const COUNTRY_CODES = [
@@ -15,19 +16,6 @@ const COUNTRY_CODES = [
   { code: "+1",   label: "US +1"   },
   { code: "+44",  label: "GB +44"  },
 ];
-
-const SPECIALTIES = [
-  "Obstetrician",
-  "OB-GYN",
-  "Gynecologist",
-  "General Practitioner",
-  "Pediatrician",
-  "Family Physician",
-  "Anesthesiologist",
-  "Radiologist",
-];
-
-const DEPARTMENTS = ["ANC", "Maternity", "Emergency", "Postnatal", "Laboratory", "Outpatient", "General"];
 
 function getInitials(name = "") {
   return name.trim().split(/\s+/).map((p) => p[0]).join("").slice(0, 2).toUpperCase();

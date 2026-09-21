@@ -14,6 +14,7 @@ import ClinicianDetails from './components/ClinicianDetails';
 import LabScientists from './components/LabScientists';
 import Laboratory from './components/Laboratory';
 import Radiology from './components/Radiology';
+import StaffApprovals from './components/StaffApprovals';
 import MotherDetails from './components/MotherDetails';
 import StaffLogin from './pages/StaffLogin';
 import StaffSignup from './pages/StaffSignup';
@@ -160,6 +161,11 @@ function App() {
           } />
           <Route path="billing"           element={<ComingSoon title="Billing" />} />
           <Route path="referrals"         element={<ComingSoon title="Referrals" />} />
+          <Route path="approve-staff" element={
+            <RequireStaffAuth>
+              <StaffApprovals />
+            </RequireStaffAuth>
+          } />
           <Route path="settings"          element={<ComingSoon title="Settings" />} />
         </Route>
 

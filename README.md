@@ -12,6 +12,7 @@ A multi-portal clinical platform for monitoring pregnant mothers, built for comm
 - **Staff management**: four rosters under one "Staff" section:
   - **Nurses**: self-signup with National ID + phone, held as `pending` until an admin/super_admin approves or rejects them from a detail page (with a confirmation warning before either action).
   - **Community Health Workers, Clinicians, Lab Scientists**: admin-managed rosters.
+- **Staff self-signup + Approve Staff** (`/dashboard/approve-staff`, admin/super_admin only, listed under Referrals): anyone except admins can create an account from the sign-in page's **Create account** link, choosing their **role** (nurse, doctor, lab scientist, radiologist) and their **hospital** (the Level 5 and Level 6 referral hospitals in `frontend/src/data/kenyaHospitals.js`). Doctors, lab scientists and radiologists also give the details their roster record requires (specialty / qualification / department). Nothing takes effect until an admin approves: nurses become an approved `User`; the other roles are held in a `StaffRequest` and only become a Clinician / Lab Scientist / Radiologist record (so they can sign in on the **HW** tab with National ID + phone) when approved. Only nurses set a password, since they are the only role that can sign in with email + password. The queue has Pending / Approved / Rejected tabs.
 - **Live emergency notifications**: a notification bell fed by Socket.io, with distinct sections for SOS emergencies, urgent vitals alerts, orange-tier elevated-BP alerts, device-offline alerts, and missed-visit alerts (see [Alert Thresholds](#alert-thresholds) below for what raises each one). Clicking **Watch Mother** on any of them jumps straight to that mother's detail page while the alert is acknowledged.
 - **Facility switcher**: super admins can change the facility name/county shown in the header from a searchable list of Kenyan hospitals (or enter one manually).
 - **Collapsible sidebar**: toggles between full and icon-only, remembered across reloads.
@@ -131,6 +132,7 @@ mamacare/
 |   |   |-- User.js                   # Staff accounts (admin/super_admin/nurse), approval status
 |   |   |-- Clinician.js              # Doctor roster (ID+phone login)
 |   |   |-- LabScientist.js           # Lab scientist roster (ID+phone login)
+|   |   |-- StaffRequest.js           # Pending doctor/lab/radiologist self-signups (become roster records on approval)
 |   |   |-- CommunityHealthWorker.js  # CHW roster
 |   |   |-- Visit.js                  # ANC/Emergency/Postnatal visits (vitals, preventive care)
 |   |   |-- LabVisit.js               # Lab test results per visit
@@ -156,6 +158,7 @@ mamacare/
 |       |   |-- MotherDetails.js      # Mother profile + vitals + visits + labs + prescriptions
 |       |   |-- StaffLayout.js        # Nurses / CHWs / Clinicians / Lab Scientists tabs
 |       |   |-- Nurses.js / NurseDetails.js       # Nurse roster + approve/reject flow
+|       |   |-- StaffApprovals.js                 # Approve Staff queue (all self-signups; admin/super_admin)
 |       |   |-- Clinicians.js / ClinicianDetails.js
 |       |   |-- CommunityWorkers.js
 |       |   |-- PreeclampsiaRiskCalculator.js     # Shared FMF risk-screening form/result
@@ -246,7 +249,9 @@ Covers `/api/auth`, `/api/mothers`, `/api/health`, `/api/visits`, `/api/labs`, `
 
 | Method | Endpoint | Description |
 | --- | --- | --- |
-| POST | `/api/auth/register` | Self-signup (nurses only, starts `pending`) |
+| POST | `/api/auth/register` | Self-signup for nurse / doctor / lab scientist / radiologist (never admin); needs a Level 5/6 `facility`, starts `pending` |
+| GET | `/api/staff-approvals` | Every self-signup with its status (admin/super_admin) |
+| PUT | `/api/staff-approvals/:kind/:id/approve`, `/reject` | Decide a pending signup; `kind` is `user` (nurse) or `request` (everyone else). Approving a `request` creates the roster record |
 | POST | `/api/auth/login` | Staff login |
 | GET | `/api/auth/me` | Current user |
 | PUT | `/api/auth/facility` | Update facility (super admin) |

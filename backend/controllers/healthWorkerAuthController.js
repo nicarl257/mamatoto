@@ -3,6 +3,7 @@ const Clinician = require('../models/Clinician');
 const LabScientist = require('../models/LabScientist');
 const Radiologist = require('../models/Radiologist');
 const User = require('../models/User');
+const StaffRequest = require('../models/StaffRequest');
 const { recordLogin } = require('../services/loginEvents');
 
 const generateToken = (id, type) =>
@@ -60,6 +61,19 @@ exports.login = async (req, res) => {
       // so this token works against every existing protect()-gated route
       // exactly like the one issued by /api/auth/login.
       return res.json({ token: generateToken(nurse._id, 'nurse'), workerType: 'nurse' });
+    }
+
+    // Self-signup applicants (doctor / lab scientist / radiologist) have no
+    // roster record until approved, so without this they would just see
+    // "Invalid ID number or phone number". Newest application wins, so a
+    // re-application after a rejection reads as pending.
+    const application = await StaffRequest.findOne({ nationalId: id, status: { $in: ['pending', 'rejected'] } }).sort('-createdAt');
+    if (application && normalizePhone(application.phone) === normalizePhone(phone)) {
+      return res.status(403).json({
+        message: application.status === 'pending'
+          ? 'Your account is awaiting admin approval.'
+          : 'Your account request was not approved. Contact your facility administrator.',
+      });
     }
 
     return res.status(401).json({ message: 'Invalid ID number or phone number' });

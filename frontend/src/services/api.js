@@ -58,6 +58,16 @@ export const getNurses = () => cachedGet('nurses', LIST_TTL, () => api.get('/nur
 export const getNurse = (id) => api.get(`/nurses/${id}`);
 export const approveNurse = (id) => api.put(`/nurses/${id}/approve`).then((res) => { invalidateCache('nurses'); return res; });
 export const rejectNurse = (id) => api.put(`/nurses/${id}/reject`).then((res) => { invalidateCache('nurses'); return res; });
+// Approval queue for staff who created their own account. Deliberately not
+// cached - it is a work queue, and a stale row would offer an action that has
+// already been taken. Approving can add a roster record (or approve a nurse),
+// so the matching roster lists are dropped.
+export const getStaffApprovals = () => api.get('/staff-approvals');
+export const approveStaff = (kind, id) => api.put(`/staff-approvals/${kind}/${id}/approve`).then((res) => {
+  ['nurses', 'clinicians', 'labScientists', 'radiologists'].forEach(invalidateCache);
+  return res;
+});
+export const rejectStaff = (kind, id) => api.put(`/staff-approvals/${kind}/${id}/reject`).then((res) => { invalidateCache('nurses'); return res; });
 export const getLabScientist = (id) => api.get(`/lab-scientists/${id}`);
 export const createLabScientist = (data) => api.post('/lab-scientists', data).then((res) => { invalidateCache('labScientists'); return res; });
 export const updateLabScientist = (id, data) => api.put(`/lab-scientists/${id}`, data).then((res) => { invalidateCache('labScientists'); return res; });

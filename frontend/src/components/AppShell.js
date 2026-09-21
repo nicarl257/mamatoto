@@ -85,6 +85,15 @@ function IconReferrals() {
     </svg>
   );
 }
+function IconApproveStaff() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+      <circle cx="8.5" cy="7" r="4" />
+      <polyline points="17 11 19 13 23 9" />
+    </svg>
+  );
+}
 function IconSettings() {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -126,6 +135,7 @@ const NAV = [
   { to: '/dashboard/preeclampsia-risk', end: false, label: 'PE Risk Screening', icon: <IconRiskScreening /> },
   { to: '/dashboard/billing',          end: false, label: 'Billing',           icon: <IconBilling /> },
   { to: '/dashboard/referrals',        end: false, label: 'Referrals',         icon: <IconReferrals /> },
+  { to: '/dashboard/approve-staff',    end: false, label: 'Approve Staff',     icon: <IconApproveStaff />, adminOnly: true },
 ];
 
 function useLiveClock() {
@@ -374,6 +384,7 @@ export default function AppShell({ apiStatus, socketStatus }) {
 
   const isOnline = apiStatus && apiStatus.toLowerCase().includes('running');
   const isSuperAdmin = user?.role === 'super_admin';
+  const isAdmin = isSuperAdmin || user?.role === 'admin';
   // A VitalsAlert can be raised by a high-severity reading (urgent) or by
   // orange-band BP alone (moderate - see healthController.ingestReading's
   // hasElevatedBP branch). Split so the bell doesn't blur "call someone now"
@@ -424,7 +435,7 @@ export default function AppShell({ apiStatus, socketStatus }) {
         </div>
 
         <nav className="shell__nav">
-          {NAV.map((item) => (
+          {NAV.filter((item) => !item.adminOnly || isAdmin).map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
