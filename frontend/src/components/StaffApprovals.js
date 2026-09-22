@@ -28,7 +28,11 @@ function getInitials(name = "") {
 
 function fmtDate(d) {
   if (!d) return "---";
-  return new Date(d).toLocaleDateString([], { year: "numeric", month: "short", day: "numeric" });
+  // Short form ("21 Sep") - this table has less room per column than most
+  // (Applicant/Hospital carry two lines of text already), and the fixed
+  // layout below wraps rather than overflows, so a shorter string keeps this
+  // column from wrapping onto its own second line for no reason.
+  return new Date(d).toLocaleDateString([], { day: "numeric", month: "short" });
 }
 
 export default function StaffApprovals() {
@@ -174,14 +178,13 @@ export default function StaffApprovals() {
 
       <div className="sd-card">
         <div className="sd-table-wrap">
-          <table className="sd-table">
+          <table className="sd-table sa-table">
             <thead>
               <tr>
                 <th>Applicant</th>
                 <th>Role</th>
                 <th>Hospital</th>
-                <th>ID Number</th>
-                <th>Phone</th>
+                <th>ID / Phone</th>
                 <th>Requested</th>
                 <th>{tab === "pending" ? "Decision" : "Status"}</th>
               </tr>
@@ -189,7 +192,7 @@ export default function StaffApprovals() {
             <tbody>
               {paged.length === 0 ? (
                 <tr>
-                  <td colSpan="7" className="sd-empty">
+                  <td colSpan="6" className="sd-empty">
                     {search ? "No requests match your search." : EMPTY_TEXT[tab]}
                   </td>
                 </tr>
@@ -221,8 +224,10 @@ export default function StaffApprovals() {
                           </span>
                         )}
                       </td>
-                      <td className="sd-mono">{row.nationalId || "---"}</td>
-                      <td className="sd-mono">{row.phone || "---"}</td>
+                      <td className="sd-mono">
+                        {row.nationalId || "---"}
+                        <span className="sa-sub sd-mono">{row.phone || "---"}</span>
+                      </td>
                       <td>{fmtDate(row.createdAt)}</td>
                       <td>
                         {row.status === "pending" ? (

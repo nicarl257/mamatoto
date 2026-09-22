@@ -5,7 +5,7 @@ const { protect, authorize } = require('../middleware/auth');
 
 router.use(protect);
 router.get('/',       getCHWs);
-router.post('/',      createCHW);
+router.post('/',      authorize('admin', 'super_admin'), createCHW);
 router.put('/:id',    authorize('admin', 'super_admin'), updateCHW);
 router.delete('/:id', authorize('admin', 'super_admin'), deleteCHW);
 

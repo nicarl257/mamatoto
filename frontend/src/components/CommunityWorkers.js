@@ -2,21 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import { createCHW, deleteCHW, getCHWs, getMothers, updateCHW } from "../services/api";
 import { COUNTY_SUBCOUNTIES, KENYA_COUNTIES } from "../data/kenyaCounties";
+import { COUNTRY_CODES, phoneLength, stripLeadingZero } from "../data/phoneFormats";
 import "./StaffDashboard.css";
 import "./CommunityWorkers.css";
-
-const COUNTRY_CODES = [
-  { code: "+254", label: "KE +254" },
-  { code: "+256", label: "UG +256" },
-  { code: "+255", label: "TZ +255" },
-  { code: "+250", label: "RW +250" },
-  { code: "+251", label: "ET +251" },
-  { code: "+211", label: "SS +211" },
-  { code: "+257", label: "BI +257" },
-  { code: "+243", label: "CD +243" },
-  { code: "+1",   label: "US +1"   },
-  { code: "+44",  label: "GB +44"  },
-];
 
 const TOTAL_SUB_COUNTIES = Object.values(COUNTY_SUBCOUNTIES).reduce((sum, arr) => sum + arr.length, 0);
 
@@ -363,12 +351,13 @@ function CHWFormModal({ chw, onClose, error, isSubmitting, onSubmit }) {
   }
 
   const isReady =
-    form.name.trim() && form.nationalId.trim() && form.phoneDigits.trim() && form.county && form.subCounty.trim();
+    form.name.trim() && form.nationalId.trim() && stripLeadingZero(form.phoneDigits).length === phoneLength(form.countryCode) &&
+    form.county && form.subCounty.trim();
 
   const fe = showErrors ? {
     name:        !form.name.trim(),
     nationalId:  !form.nationalId.trim(),
-    phoneDigits: !form.phoneDigits.trim(),
+    phoneDigits: stripLeadingZero(form.phoneDigits).length !== phoneLength(form.countryCode),
     county:      !form.county,
     subCounty:   !form.subCounty.trim(),
   } : {};
@@ -382,7 +371,7 @@ function CHWFormModal({ chw, onClose, error, isSubmitting, onSubmit }) {
     await onSubmit({
       name:       form.name.trim(),
       nationalId: form.nationalId.trim(),
-      phone:      form.countryCode + form.phoneDigits,
+      phone:      form.countryCode + stripLeadingZero(form.phoneDigits),
       county:     form.county,
       subCounty:  form.subCounty.trim(),
     });
@@ -413,10 +402,10 @@ function CHWFormModal({ chw, onClose, error, isSubmitting, onSubmit }) {
             <label className={"reg-field" + err("phoneDigits")}>
               <span>Phone Number <em>*</em></span>
               <div className="reg-prefixed">
-                <select className="reg-country-select" value={form.countryCode} onChange={(e) => update("countryCode", e.target.value)}>
+                <select className="reg-country-select" value={form.countryCode} onChange={(e) => setForm((prev) => ({ ...prev, countryCode: e.target.value, phoneDigits: prev.phoneDigits.slice(0, phoneLength(e.target.value) + 1) }))}>
                   {COUNTRY_CODES.map(({ code, label }) => <option key={code} value={code}>{label}</option>)}
                 </select>
-                <input type="tel" inputMode="numeric" value={form.phoneDigits} onChange={(e) => update("phoneDigits", e.target.value.replace(/\D/g,""))} placeholder="712 345 678" />
+                <input type="tel" inputMode="numeric" value={form.phoneDigits} onChange={(e) => update("phoneDigits", e.target.value.replace(/\D/g,"").slice(0, phoneLength(form.countryCode) + 1))} placeholder="712 345 678" maxLength={phoneLength(form.countryCode) + 1} />
               </div>
             </label>
             <label className={"reg-field" + err("county")}>

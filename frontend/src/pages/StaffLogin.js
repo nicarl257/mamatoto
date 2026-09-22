@@ -4,20 +4,8 @@ import { login } from "../services/api";
 import { clearAllCache } from "../services/cache";
 import { loginHealthWorker } from "../services/api_healthworker";
 import { loginMother } from "../services/api_mother";
+import { COUNTRY_CODES, phoneLength } from "../data/phoneFormats";
 import "./StaffLogin.css";
-
-const COUNTRY_CODES = [
-  { code: "+254", label: "KE +254" },
-  { code: "+256", label: "UG +256" },
-  { code: "+255", label: "TZ +255" },
-  { code: "+250", label: "RW +250" },
-  { code: "+251", label: "ET +251" },
-  { code: "+211", label: "SS +211" },
-  { code: "+257", label: "BI +257" },
-  { code: "+243", label: "CD +243" },
-  { code: "+1",   label: "US +1"   },
-  { code: "+44",  label: "GB +44"  },
-];
 
 export default function StaffLogin() {
   const navigate = useNavigate();
@@ -287,7 +275,7 @@ export default function StaffLogin() {
                   <select
                     className="sl-field__cc"
                     value={countryCode}
-                    onChange={(e) => setCountryCode(e.target.value)}
+                    onChange={(e) => { setCountryCode(e.target.value); setPhone((p) => p.slice(0, phoneLength(e.target.value) + 1)); }}
                     disabled={isLoading}
                     aria-label="Country code"
                   >
@@ -300,10 +288,10 @@ export default function StaffLogin() {
                     inputMode="numeric"
                     autoComplete="tel"
                     value={phone}
-                    onChange={(e) => { setPhone(e.target.value.replace(/\D/g, "")); triggerPulse(); }}
+                    onChange={(e) => { setPhone(e.target.value.replace(/\D/g, "").slice(0, phoneLength(countryCode) + 1)); triggerPulse(); }}
                     disabled={isLoading}
                     placeholder="712 345 678"
-                    maxLength={10}
+                    maxLength={phoneLength(countryCode) + 1}
                   />
                 </div>
               </label>

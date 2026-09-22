@@ -10,6 +10,7 @@ import {
 } from "../data/preeclampsia";
 import "./StaffDashboard.css";
 import { getStatus, STATUS_LABELS } from "../data/monitoringStatus";
+import { COUNTRY_CODES, phoneLength, stripLeadingZero } from "../data/phoneFormats";
 
 /* helpers */
 function getInitials(name = "") {
@@ -307,19 +308,6 @@ export default function StaffDashboard() {
 
 /* AddMotherModal (unchanged) */
 
-const COUNTRY_CODES = [
-  { code: "+254", label: "KE +254" },
-  { code: "+256", label: "UG +256" },
-  { code: "+255", label: "TZ +255" },
-  { code: "+250", label: "RW +250" },
-  { code: "+251", label: "ET +251" },
-  { code: "+211", label: "SS +211" },
-  { code: "+257", label: "BI +257" },
-  { code: "+243", label: "CD +243" },
-  { code: "+1",   label: "US +1"   },
-  { code: "+44",  label: "GB +44"  },
-];
-
 const BLOOD_GROUPS   = ["A+","A-","B+","B-","AB+","AB-","O+","O-"];
 const MARITAL_STATUSES = ["Single","Married","Divorced","Separated","Widowed"];
 const EDUCATION_LEVELS = ["None","Primary","Secondary","Tertiary","University"];
@@ -362,8 +350,8 @@ export function AddMotherModal({ onClose, error, isSubmitting, onSubmit }) {
 
   const isReady =
     form.name.trim() && form.nationalId.trim() && form.dateOfBirth &&
-    form.phoneDigits.trim() && form.county && form.subCounty.trim() &&
-    form.nextOfKinName.trim() && form.nextOfKinPhoneDigits.trim() &&
+    stripLeadingZero(form.phoneDigits).length === phoneLength(form.countryCode) && form.county && form.subCounty.trim() &&
+    form.nextOfKinName.trim() && stripLeadingZero(form.nextOfKinPhoneDigits).length === phoneLength(form.nextOfKinCountryCode) &&
     form.bloodType &&
     Number(form.weekOfPregnancy) >= 1 && Number(form.weekOfPregnancy) <= 42 &&
     form.dueDate && form.deviceSuffix.trim();
@@ -372,11 +360,11 @@ export function AddMotherModal({ onClose, error, isSubmitting, onSubmit }) {
     name:           !form.name.trim(),
     nationalId:     !form.nationalId.trim(),
     dateOfBirth:    !form.dateOfBirth,
-    phoneDigits:    !form.phoneDigits.trim(),
+    phoneDigits:    stripLeadingZero(form.phoneDigits).length !== phoneLength(form.countryCode),
     county:         !form.county,
     subCounty:      !form.subCounty.trim(),
     nextOfKinName:  !form.nextOfKinName.trim(),
-    nextOfKinPhone: !form.nextOfKinPhoneDigits.trim(),
+    nextOfKinPhone: stripLeadingZero(form.nextOfKinPhoneDigits).length !== phoneLength(form.nextOfKinCountryCode),
     bloodType:      !form.bloodType,
     weekOfPregnancy:!(Number(form.weekOfPregnancy) >= 1 && Number(form.weekOfPregnancy) <= 42),
     dueDate:        !form.dueDate,
@@ -396,14 +384,14 @@ export function AddMotherModal({ onClose, error, isSubmitting, onSubmit }) {
       age:            calcAge(form.dateOfBirth),
       maritalStatus:  form.maritalStatus || undefined,
       educationLevel: form.educationLevel || undefined,
-      phoneNumber:    form.phoneDigits ? form.countryCode + form.phoneDigits : "",
+      phoneNumber:    form.phoneDigits ? form.countryCode + stripLeadingZero(form.phoneDigits) : "",
       nhifNumber:     form.nhifNumber.trim() || undefined,
       county:         form.county || undefined,
       subCounty:      form.subCounty.trim() || undefined,
       locationOfResidence:   form.locationOfResidence.trim() || undefined,
       nearestHealthFacility: form.nearestHealthFacility.trim() || undefined,
       nextOfKinName:  form.nextOfKinName.trim() || undefined,
-      nextOfKinPhone: form.nextOfKinPhoneDigits ? form.nextOfKinCountryCode + form.nextOfKinPhoneDigits : undefined,
+      nextOfKinPhone: form.nextOfKinPhoneDigits ? form.nextOfKinCountryCode + stripLeadingZero(form.nextOfKinPhoneDigits) : undefined,
       bloodType:      form.bloodType || undefined,
       weekOfPregnancy:Number(form.weekOfPregnancy),
       dueDate:        form.dueDate || undefined,
@@ -453,10 +441,10 @@ export function AddMotherModal({ onClose, error, isSubmitting, onSubmit }) {
             <label className={"reg-field" + err("phoneDigits")}>
               <span>Phone Number <em>*</em></span>
               <div className="reg-prefixed">
-                <select className="reg-country-select" value={form.countryCode} onChange={(e) => update("countryCode", e.target.value)}>
+                <select className="reg-country-select" value={form.countryCode} onChange={(e) => setForm((prev) => ({ ...prev, countryCode: e.target.value, phoneDigits: prev.phoneDigits.slice(0, phoneLength(e.target.value) + 1) }))}>
                   {COUNTRY_CODES.map(({ code, label }) => <option key={code} value={code}>{label}</option>)}
                 </select>
-                <input type="tel" inputMode="numeric" value={form.phoneDigits} onChange={(e) => update("phoneDigits", e.target.value.replace(/\D/g,""))} placeholder="712 345 678" />
+                <input type="tel" inputMode="numeric" value={form.phoneDigits} onChange={(e) => update("phoneDigits", e.target.value.replace(/\D/g,"").slice(0, phoneLength(form.countryCode) + 1))} placeholder="712 345 678" maxLength={phoneLength(form.countryCode) + 1} />
               </div>
             </label>
             <label className="reg-field">
@@ -512,10 +500,10 @@ export function AddMotherModal({ onClose, error, isSubmitting, onSubmit }) {
             <label className={"reg-field" + err("nextOfKinPhone")}>
               <span>Next of Kin Phone <em>*</em></span>
               <div className="reg-prefixed">
-                <select className="reg-country-select" value={form.nextOfKinCountryCode} onChange={(e) => update("nextOfKinCountryCode", e.target.value)}>
+                <select className="reg-country-select" value={form.nextOfKinCountryCode} onChange={(e) => setForm((prev) => ({ ...prev, nextOfKinCountryCode: e.target.value, nextOfKinPhoneDigits: prev.nextOfKinPhoneDigits.slice(0, phoneLength(e.target.value) + 1) }))}>
                   {COUNTRY_CODES.map(({ code, label }) => <option key={code} value={code}>{label}</option>)}
                 </select>
-                <input type="tel" inputMode="numeric" value={form.nextOfKinPhoneDigits} onChange={(e) => update("nextOfKinPhoneDigits", e.target.value.replace(/\D/g,""))} placeholder="712 345 678" />
+                <input type="tel" inputMode="numeric" value={form.nextOfKinPhoneDigits} onChange={(e) => update("nextOfKinPhoneDigits", e.target.value.replace(/\D/g,"").slice(0, phoneLength(form.nextOfKinCountryCode) + 1))} placeholder="712 345 678" maxLength={phoneLength(form.nextOfKinCountryCode) + 1} />
               </div>
             </label>
             <label className={"reg-field" + err("bloodType")}>

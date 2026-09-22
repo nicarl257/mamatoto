@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Outlet, NavLink, useNavigate } from 'react-router-dom';
-import { getCurrentUser } from '../services/api';
+import { getCurrentUser, setPassword } from '../services/api';
 import '../components/AppShell.css';
+import './NurseShell.css';
 
 function IconPatients() {
   return (
@@ -35,6 +36,7 @@ function getInitials(name = '') {
 export default function NurseShell() {
   const navigate = useNavigate();
   const [nurse, setNurse] = useState(null);
+  const [showSetPassword, setShowSetPassword] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -132,10 +134,110 @@ export default function NurseShell() {
           </div>
         </header>
 
+        {/* Password prompt - a self-signed-up nurse has no real password until
+            she sets one; she can already use every page below without it (the
+            HW tab that got her here doesn't check one either), this is purely
+            so email + password sign-in works too, going forward. */}
+        {nurse && nurse.hasPassword === false && (
+          <div className="ns-password-banner">
+            <span>You don't have a password set yet. Sign in still works with your National ID and phone number, but setting one also lets you sign in with your email.</span>
+            <button type="button" onClick={() => setShowSetPassword(true)}>Set password</button>
+          </div>
+        )}
+
         {/* Page content */}
         <main className="shell__main">
           <Outlet context={{ nurse }} />
         </main>
+      </div>
+
+      {showSetPassword && (
+        <SetPasswordModal
+          onClose={() => setShowSetPassword(false)}
+          onSaved={() => {
+            setNurse((prev) => (prev ? { ...prev, hasPassword: true } : prev));
+            setShowSetPassword(false);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+/* SetPasswordModal - reuses AppShell's .facility-* modal styles, which are
+   already generic form-in-a-dialog CSS with nothing facility-specific about
+   the class names themselves. */
+
+function SetPasswordModal({ onClose, onSaved }) {
+  const [password, setPasswordValue]   = useState('');
+  const [confirmPassword, setConfirm]  = useState('');
+  const [saving, setSaving]            = useState(false);
+  const [error, setError]              = useState('');
+
+  const isReady = password.length >= 6 && password === confirmPassword;
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    if (!isReady || saving) return;
+    setSaving(true);
+    setError('');
+    try {
+      await setPassword(password);
+      onSaved();
+    } catch (err) {
+      setError(err?.response?.data?.message || 'Failed to set password.');
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="facility-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="facility-modal">
+        <div className="facility-modal__head">
+          <div>
+            <h2>Set your password</h2>
+            <p>Lets you sign in with your email afterwards - your National ID and phone number still work either way.</p>
+          </div>
+          <button type="button" className="facility-modal__close" onClick={onClose}>&#x2715;</button>
+        </div>
+
+        <form className="facility-modal__body" onSubmit={handleSubmit}>
+          <label className="facility-field" htmlFor="newPassword">
+            <span>Password</span>
+            <input
+              id="newPassword"
+              type="password"
+              autoComplete="new-password"
+              value={password}
+              onChange={(e) => setPasswordValue(e.target.value)}
+              placeholder="At least 6 characters"
+              autoFocus
+            />
+          </label>
+          <label className="facility-field" htmlFor="confirmNewPassword">
+            <span>Confirm password</span>
+            <input
+              id="confirmNewPassword"
+              type="password"
+              autoComplete="new-password"
+              value={confirmPassword}
+              onChange={(e) => setConfirm(e.target.value)}
+              placeholder="Type it again"
+            />
+          </label>
+
+          {confirmPassword && password !== confirmPassword && (
+            <p className="facility-error" role="alert">Passwords do not match.</p>
+          )}
+          {error && <p className="facility-error" role="alert">{error}</p>}
+
+          <div className="facility-modal__actions">
+            <button type="button" onClick={onClose} disabled={saving}>Cancel</button>
+            <button type="submit" className="facility-save" disabled={saving || !isReady}>
+              {saving ? 'Saving...' : 'Save password'}
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   );

@@ -2,6 +2,8 @@ import React, { useRef, useState, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { register } from "../services/api";
 import { KENYA_HOSPITALS } from "../data/kenyaHospitals";
+import { COUNTY_SUBCOUNTIES, KENYA_COUNTIES } from "../data/kenyaCounties";
+import { COUNTRY_CODES, phoneLength, countryName, stripLeadingZero } from "../data/phoneFormats";
 import { STAFF_ROLES } from "../data/staffRoles";
 import "./StaffLogin.css";
 
@@ -11,34 +13,17 @@ const HOSPITAL_GROUPS = [
   { level: 5, label: "Level 5 · County Referral" },
 ].map((group) => ({ ...group, hospitals: KENYA_HOSPITALS.filter((h) => h.level === group.level) }));
 
-// Mirrors COUNTRY_CODES in frontend/src/components/StaffDashboard.js - the
-// phone is stored server-side as countryCode + digits.
-const COUNTRY_CODES = [
-  { code: "+254", label: "KE +254" },
-  { code: "+256", label: "UG +256" },
-  { code: "+255", label: "TZ +255" },
-  { code: "+250", label: "RW +250" },
-  { code: "+251", label: "ET +251" },
-  { code: "+211", label: "SS +211" },
-  { code: "+257", label: "BI +257" },
-  { code: "+243", label: "CD +243" },
-  { code: "+1",   label: "US +1"   },
-  { code: "+44",  label: "GB +44"  },
-];
-
 export default function StaffSignup() {
   const [role, setRole]                 = useState("");
   const [hospitalName, setHospitalName] = useState("");
+  const [county, setCounty]             = useState("");
+  const [subCounty, setSubCounty]       = useState("");
   const [details, setDetails]           = useState({});
   const [name, setName]                 = useState("");
   const [email, setEmail]               = useState("");
   const [nationalId, setNationalId]     = useState("");
   const [countryCode, setCountryCode]   = useState("+254");
   const [phoneDigits, setPhoneDigits]   = useState("");
-  const [password, setPassword]         = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isLoading, setIsLoading]       = useState(false);
   const [error, setError]               = useState("");
   const [submitted, setSubmitted]       = useState(false);
@@ -48,32 +33,34 @@ export default function StaffSignup() {
 
   const roleConfig = STAFF_ROLES.find((r) => r.value === role);
   const hospital = KENYA_HOSPITALS.find((h) => h.name === hospitalName);
-  // Only roles that can sign in with email + password get a password; the rest
-  // use National ID + phone on the HW tab, so a password would go unused.
-  const needsPassword = !!roleConfig?.usesPassword;
+  const subCounties = COUNTY_SUBCOUNTIES[county] || [];
+  const requiredPhoneLength = phoneLength(countryCode);
+  // A leading 0 costs nothing - see stripLeadingZero - so the field has room
+  // for one even though it isn't part of the required count.
+  const phoneMaxLength = requiredPhoneLength + 1;
+  const normalizedPhoneDigits = stripLeadingZero(phoneDigits);
+  // 'facility' roles work out of a Level 5/6 hospital; the one 'community'
+  // role (CHW) covers a county/sub-county instead and has no hospital field.
+  const needsFacility = roleConfig?.location === "facility";
+  const needsCommunity = roleConfig?.location === "community";
 
   const isFormComplete =
     !!roleConfig &&
     roleConfig.details.every(({ key }) => details[key]) &&
-    !!hospital &&
+    (!needsFacility || !!hospital) &&
+    (!needsCommunity || (county && subCounty)) &&
     name.trim() &&
     email.trim() &&
     nationalId.trim() &&
-    phoneDigits.trim() &&
-    (!needsPassword || (
-      password.trim() &&
-      confirmPassword.trim() &&
-      password === confirmPassword &&
-      password.length >= 6
-    ));
+    normalizedPhoneDigits.length === requiredPhoneLength;
 
   const stripState = useMemo(() => {
     if (error) return "error";
-    const filled = [role, hospitalName, name.trim(), email.trim(), nationalId.trim(), phoneDigits.trim(), password.trim(), confirmPassword.trim()].filter(Boolean).length;
+    const filled = [role, hospitalName, county, subCounty, name.trim(), email.trim(), nationalId.trim(), phoneDigits.trim()].filter(Boolean).length;
     if (filled === 0) return "empty";
     if (isFormComplete) return "ready";
     return "partial";
-  }, [role, hospitalName, name, email, nationalId, phoneDigits, password, confirmPassword, isFormComplete, error]);
+  }, [role, hospitalName, county, subCounty, name, email, nationalId, phoneDigits, isFormComplete, error]);
 
   function triggerPulse() {
     if (!ecgRef.current) return;
@@ -85,6 +72,12 @@ export default function StaffSignup() {
     setPulses((prev) => prev.filter((p) => p.id !== id));
   }
 
+  function handleCountyChange(value) {
+    setCounty(value);
+    setSubCounty(""); // sub-county list depends on county, so a stale pick can't survive a change
+    triggerPulse();
+  }
+
   async function handleSubmit(e) {
     e.preventDefault();
     setError("");
@@ -93,27 +86,21 @@ export default function StaffSignup() {
       setError("Please select your role.");
       return;
     }
-    if (!hospital) {
+    if (needsFacility && !hospital) {
       setError("Please select your hospital.");
+      return;
+    }
+    if (needsCommunity && (!county || !subCounty)) {
+      setError("Please select your county and sub-county.");
       return;
     }
     if (!name.trim() || !email.trim() || !nationalId.trim() || !phoneDigits.trim() || roleConfig.details.some(({ key }) => !details[key])) {
       setError("Please fill in all required fields.");
       return;
     }
-    if (needsPassword) {
-      if (!password.trim()) {
-        setError("Please fill in all required fields.");
-        return;
-      }
-      if (password !== confirmPassword) {
-        setError("Passwords do not match.");
-        return;
-      }
-      if (password.length < 6) {
-        setError("Password must be at least 6 characters.");
-        return;
-      }
+    if (normalizedPhoneDigits.length !== requiredPhoneLength) {
+      setError(`Phone number must be ${requiredPhoneLength} digits for ${countryName(countryCode)} (a leading 0 is fine, it's not counted).`);
+      return;
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       setError("Please enter a valid email address.");
@@ -126,12 +113,12 @@ export default function StaffSignup() {
         role,
         name: name.trim(),
         email: email.trim(),
-        ...(needsPassword ? { password } : {}),
         nationalId: nationalId.trim(),
         // HW sign-in strips a leading 0 before joining the country code, so it
         // has to be stored the same way or ID + phone would never match.
         phoneNumber: countryCode + phoneDigits.trim().replace(/^0/, ""),
-        facility: { name: hospital.name, county: hospital.county, level: hospital.level },
+        ...(needsFacility ? { facility: { name: hospital.name, county: hospital.county, level: hospital.level } } : {}),
+        ...(needsCommunity ? { county, subCounty } : {}),
         ...Object.fromEntries(roleConfig.details.map(({ key }) => [key, details[key]])),
       });
       setSubmitted(true);
@@ -207,9 +194,11 @@ export default function StaffSignup() {
             <p className="sl-card__subtitle">
               An admin will review and approve your account before you can sign in.
               No need to submit again.{" "}
-              {needsPassword
-                ? "Once approved, sign in with your email and password, or with your National ID and phone number on the HW tab."
-                : "Once approved, sign in on the HW tab with your National ID and phone number."}
+              {needsCommunity
+                ? "Community Health Workers don't sign in to the app - once approved you'll be on the roster and contactable by SMS."
+                : role === "nurse"
+                  ? "Once approved, sign in on the HW tab with your National ID and phone number - you'll be able to set a password there too, for signing in with email afterwards."
+                  : "Once approved, sign in on the HW tab with your National ID and phone number."}
             </p>
             <Link to="/login" className="sl-card__submit" style={{ display: "block", textAlign: "center", textDecoration: "none" }}>
               Back to sign in
@@ -256,23 +245,57 @@ export default function StaffSignup() {
               </label>
             ))}
 
-            <label className="sl-field" htmlFor="hospital">
-              <span className="sl-field__label">Hospital</span>
-              <select
-                id="hospital"
-                name="hospital"
-                value={hospitalName}
-                onChange={(e) => { setHospitalName(e.target.value); triggerPulse(); }}
-                disabled={isLoading}
-              >
-                <option value="">Select your hospital</option>
-                {HOSPITAL_GROUPS.map(({ level, label, hospitals }) => (
-                  <optgroup key={level} label={label}>
-                    {hospitals.map((h) => <option key={h.name} value={h.name}>{h.name} · {h.county}</option>)}
-                  </optgroup>
-                ))}
-              </select>
-            </label>
+            {needsFacility && (
+              <label className="sl-field" htmlFor="hospital">
+                <span className="sl-field__label">Hospital</span>
+                <select
+                  id="hospital"
+                  name="hospital"
+                  value={hospitalName}
+                  onChange={(e) => { setHospitalName(e.target.value); triggerPulse(); }}
+                  disabled={isLoading}
+                >
+                  <option value="">Select your hospital</option>
+                  {HOSPITAL_GROUPS.map(({ level, label, hospitals }) => (
+                    <optgroup key={level} label={label}>
+                      {hospitals.map((h) => <option key={h.name} value={h.name}>{h.name} · {h.county}</option>)}
+                    </optgroup>
+                  ))}
+                </select>
+              </label>
+            )}
+
+            {needsCommunity && (
+              <>
+                <label className="sl-field" htmlFor="county">
+                  <span className="sl-field__label">County</span>
+                  <select
+                    id="county"
+                    name="county"
+                    value={county}
+                    onChange={(e) => handleCountyChange(e.target.value)}
+                    disabled={isLoading}
+                  >
+                    <option value="">Select county</option>
+                    {KENYA_COUNTIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                </label>
+
+                <label className="sl-field" htmlFor="subCounty">
+                  <span className="sl-field__label">Sub-County</span>
+                  <select
+                    id="subCounty"
+                    name="subCounty"
+                    value={subCounty}
+                    onChange={(e) => { setSubCounty(e.target.value); triggerPulse(); }}
+                    disabled={isLoading || !county}
+                  >
+                    <option value="">{county ? "Select sub-county" : "Select county first"}</option>
+                    {subCounties.map((sc) => <option key={sc} value={sc}>{sc}</option>)}
+                  </select>
+                </label>
+              </>
+            )}
 
             <label className="sl-field" htmlFor="name">
               <span className="sl-field__label">Full name</span>
@@ -321,7 +344,7 @@ export default function StaffSignup() {
                 <select
                   className="sl-field__cc"
                   value={countryCode}
-                  onChange={(e) => setCountryCode(e.target.value)}
+                  onChange={(e) => { setCountryCode(e.target.value); setPhoneDigits((d) => d.slice(0, phoneLength(e.target.value) + 1)); }}
                   disabled={isLoading}
                   aria-label="Country code"
                 >
@@ -334,69 +357,22 @@ export default function StaffSignup() {
                   inputMode="numeric"
                   autoComplete="tel"
                   value={phoneDigits}
-                  onChange={(e) => { setPhoneDigits(e.target.value.replace(/\D/g, "")); triggerPulse(); }}
+                  onChange={(e) => { setPhoneDigits(e.target.value.replace(/\D/g, "").slice(0, phoneMaxLength)); triggerPulse(); }}
                   disabled={isLoading}
                   placeholder="712 345 678"
-                  maxLength={10}
+                  maxLength={phoneMaxLength}
                 />
               </div>
+              <span className="sl-field__hint">
+                {requiredPhoneLength} digits for {countryName(countryCode)} ({normalizedPhoneDigits.length}/{requiredPhoneLength}) - a leading 0 is fine, it isn't counted
+              </span>
             </label>
 
-            {needsPassword && (
-              <>
-                <label className="sl-field" htmlFor="password">
-                  <span className="sl-field__label">Password</span>
-                  <div className="sl-field__row">
-                    <input
-                      id="password"
-                      name="password"
-                      type={showPassword ? "text" : "password"}
-                      autoComplete="new-password"
-                      value={password}
-                      onChange={(e) => { setPassword(e.target.value); triggerPulse(); }}
-                      disabled={isLoading}
-                      placeholder="Create a password"
-                    />
-                    <button
-                      type="button"
-                      className="sl-field__toggle"
-                      onClick={() => setShowPassword((v) => !v)}
-                      aria-label={showPassword ? "Hide password" : "Show password"}
-                    >
-                      {showPassword ? "Hide" : "Show"}
-                    </button>
-                  </div>
-                </label>
-
-                <label className="sl-field" htmlFor="confirmPassword">
-                  <span className="sl-field__label">Confirm password</span>
-                  <div className="sl-field__row">
-                    <input
-                      id="confirmPassword"
-                      name="confirmPassword"
-                      type={showConfirmPassword ? "text" : "password"}
-                      autoComplete="new-password"
-                      value={confirmPassword}
-                      onChange={(e) => { setConfirmPassword(e.target.value); triggerPulse(); }}
-                      disabled={isLoading}
-                      placeholder="Confirm your password"
-                    />
-                    <button
-                      type="button"
-                      className="sl-field__toggle"
-                      onClick={() => setShowConfirmPassword((v) => !v)}
-                      aria-label={showConfirmPassword ? "Hide password" : "Show password"}
-                    >
-                      {showConfirmPassword ? "Hide" : "Show"}
-                    </button>
-                  </div>
-                </label>
-              </>
-            )}
-
-            {roleConfig && !needsPassword && (
+            {roleConfig && (
               <p className="sl-card__subtitle" style={{ margin: 0 }}>
-                No password needed - once approved you'll sign in on the HW tab with your National ID and phone number.
+                {needsCommunity
+                  ? "No password needed - Community Health Workers don't sign in to the app."
+                  : "No password needed yet - once an admin approves you, sign in on the HW tab with your National ID and phone number, and you'll be able to set one there."}
               </p>
             )}
 

@@ -23,6 +23,8 @@ const nurseRow = (nurse) => ({
   details: {},
   status: nurse.approvalStatus,
   createdAt: nurse.createdAt,
+  reviewedBy: nurse.reviewedBy,
+  reviewedAt: nurse.reviewedAt,
 });
 
 const requestRow = (request) => ({
@@ -66,7 +68,7 @@ async function decideNurse(req, res, status) {
   const { id } = req.params;
   const nurse = await User.findOneAndUpdate(
     { _id: id, role: 'nurse', approvalStatus: 'pending' },
-    { approvalStatus: status },
+    { approvalStatus: status, reviewedBy: req.user._id, reviewedAt: new Date() },
     { new: true }
   ).select('-password').lean();
   if (!nurse) return notActionable(res, await User.exists({ _id: id, role: 'nurse' }));
@@ -131,6 +133,17 @@ async function approveRequest(req, res) {
 }
 
 const decide = (status) => async (req, res) => {
+  // Defense-in-depth: routes/staffApprovals.js already gates every route in
+  // this file behind authorize('admin', 'super_admin'), so in the normal
+  // request path this can never be false. It's checked again here, right
+  // before the action it protects, so this handler still refuses a
+  // non-admin even if it's ever reached a different way - mounted on a
+  // second router without that middleware, called from another controller,
+  // the middleware order in routes/staffApprovals.js accidentally changed -
+  // rather than relying solely on that one call site staying correct forever.
+  if (!['admin', 'super_admin'].includes(req.user?.role)) {
+    return res.status(403).json({ message: 'Not permitted' });
+  }
   const { kind, id } = req.params;
   if (!['user', 'request'].includes(kind) || !mongoose.isValidObjectId(id)) {
     return res.status(404).json({ message: 'Staff request not found' });

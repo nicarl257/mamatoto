@@ -23,6 +23,7 @@ export const register = (data) => api.post('/auth/register', data);
 export const login = (email, password) => api.post('/auth/login', { email, password });
 export const getCurrentUser = () => cachedGet('currentUser', LIST_TTL, () => api.get('/auth/me'));
 export const updateFacility = (data) => api.put('/auth/facility', data).then((res) => { invalidateCache('currentUser'); return res; });
+export const setPassword = (password) => api.put('/auth/password', { password }).then((res) => { invalidateCache('currentUser'); return res; });
 export const getMothers = () => cachedGet('mothers', LIST_TTL, () => api.get('/mothers'));
 export const getMother = (id) => api.get(`/mothers/${id}`);
 export const createMother = (data) => api.post('/mothers', data).then((res) => { invalidateCache('mothers'); return res; });

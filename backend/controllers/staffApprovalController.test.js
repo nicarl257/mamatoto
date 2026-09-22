@@ -12,6 +12,7 @@ const StaffRequest = require('../models/StaffRequest');
 const Clinician = require('../models/Clinician');
 const LabScientist = require('../models/LabScientist');
 const Radiologist = require('../models/Radiologist');
+const CommunityHealthWorker = require('../models/CommunityHealthWorker');
 const { STAFF_ROLES } = require('../services/staffRoles');
 const { list, approve, reject } = require('./staffApprovalController');
 const staffApprovalRoutes = require('../routes/staffApprovals');
@@ -48,7 +49,7 @@ const decide = async (handler, { kind, id }) => {
 // collection. findOneAndUpdate echoes the update so the test can see what was
 // claimed; it returns null when `claimable` is false (someone else got there).
 function stubApproval(t, { request, idInUse = false, claimable = true, createFails = false } = {}) {
-  for (const Model of [Clinician, LabScientist, Radiologist, User]) {
+  for (const Model of [Clinician, LabScientist, Radiologist, CommunityHealthWorker, User]) {
     t.mock.method(Model, 'exists', () => q(idInUse && Model === Radiologist ? { _id: 'dup' } : null));
   }
   // exists() serves two callers: the duplicate-ID guard (filters on
@@ -60,7 +61,7 @@ function stubApproval(t, { request, idInUse = false, claimable = true, createFai
     q(claimable && request ? { ...request, ...update } : null));
   const revert = t.mock.method(StaffRequest, 'updateOne', () => Promise.resolve({}));
   const rosters = {};
-  for (const [name, Model] of Object.entries({ doctor: Clinician, lab_scientist: LabScientist, radiologist: Radiologist })) {
+  for (const [name, Model] of Object.entries({ doctor: Clinician, lab_scientist: LabScientist, radiologist: Radiologist, chw: CommunityHealthWorker })) {
     rosters[name] = t.mock.method(Model, 'create', async (doc) => {
       if (createFails) throw new Error('roster validation failed');
       return doc;
@@ -108,6 +109,23 @@ test('a radiologist gets a qualification but no department', async (t) => {
   const created = rosters.radiologist.mock.calls[0].arguments[0];
   assert.equal(created.qualification, 'Sonographer');
   assert.equal('department' in created, false);
+});
+
+test('a CHW application has no facility, and approval creates a CommunityHealthWorker keyed on county/sub-county', async (t) => {
+  const chw = pendingDoctor({
+    role: 'chw', specialty: undefined, department: undefined, facility: undefined,
+    county: 'Nandi', subCounty: 'Aldai',
+  });
+  const { rosters } = stubApproval(t, { request: chw });
+  const res = await decide(approve, { kind: 'request', id: chw._id });
+
+  assert.equal(res.statusCode, 200);
+  const created = rosters.chw.mock.calls[0].arguments[0];
+  assert.deepEqual(
+    { name: created.name, nationalId: created.nationalId, phone: created.phone, county: created.county, subCounty: created.subCounty, facility: created.facility },
+    { name: 'Dr Achieng', nationalId: '11111111', phone: '+254700111222', county: 'Nandi', subCounty: 'Aldai', facility: undefined }
+  );
+  assert.equal(rosters.doctor.mock.callCount(), 0);
 });
 
 test('approving the same request twice cannot create two roster records', async (t) => {
@@ -175,6 +193,10 @@ test('nurses are decided on the User record, and only while pending', async (t) 
   assert.equal(res.body.status, 'approved');
   assert.equal(res.body.phone, '+254711');
   assert.deepEqual(update.mock.calls[0].arguments[0], { _id: String(nurse._id), role: 'nurse', approvalStatus: 'pending' });
+  const [, nurseUpdate] = update.mock.calls[0].arguments;
+  assert.equal(nurseUpdate.approvalStatus, 'approved');
+  assert.equal(nurseUpdate.reviewedBy, ADMIN._id, 'a nurse decision is attributed to the admin who made it, same as a StaffRequest decision');
+  assert.ok(nurseUpdate.reviewedAt instanceof Date);
 
   update.mock.mockImplementation(() => q(null));
   assert.equal((await decide(reject, { kind: 'user', id: nurse._id })).statusCode, 409);
@@ -235,6 +257,23 @@ test('the queue is open to admin and super_admin only', async (t) => {
   assert.equal((await callApi(t, { user: null, path: '' })).status, 401);
 });
 
+test('approve/reject refuse a non-admin even if called directly, bypassing authorize() entirely', async (t) => {
+  // This is the defense-in-depth check inside staffApprovalController.decide
+  // itself. It calls the controller function directly - no router, no
+  // authorize() middleware in the path at all - so this only passes if that
+  // inner check is doing real work, not just because the route wrapper
+  // already stopped a bad request upstream (that's what the two tests above
+  // cover).
+  const request = pendingDoctor();
+  const { rosters } = stubApproval(t, { request });
+  for (const user of [{ role: 'nurse' }, { role: 'doctor' }, { role: 'patient' }, {}, undefined]) {
+    const res = makeRes();
+    await approve({ params: { kind: 'request', id: String(request._id) }, user }, res);
+    assert.equal(res.statusCode, 403, `role ${JSON.stringify(user)} must be refused`);
+  }
+  assert.equal(rosters.doctor.mock.callCount(), 0, 'nothing was ever created');
+});
+
 test('a nurse cannot approve or reject through the endpoints either', async (t) => {
   const id = oid();
   const nurse = { _id: oid(), role: 'nurse' };
@@ -260,4 +299,47 @@ test('a clinician or lab token (no User behind it) is refused', async (t) => {
     });
   })();
   assert.equal(ghost.status, 403);
+});
+
+test('approve/reject are rate-limited per admin account - real requests through the real router', async (t) => {
+  // Confirms the decisionLimiter in routes/staffApprovals.js is actually
+  // wired onto the PUT routes (rateLimit.test.js already covers the
+  // limiter's own logic exhaustively, so this doesn't re-derive that - it
+  // just proves this route uses it, at the number routes/staffApprovals.js
+  // actually configures). One server reused for every call, both for speed
+  // and because a fresh server per call would each start its own req.ip.
+  const { _resetAll } = require('../middleware/rateLimit');
+  _resetAll();
+
+  const admin = { _id: oid(), role: 'admin' };
+  const findById = t.mock.method(User, 'findById', () => q(admin));
+
+  const app = express();
+  app.use('/api/staff-approvals', staffApprovalRoutes);
+  const server = http.createServer(app);
+  await new Promise((resolve) => server.listen(0, resolve));
+  t.after(() => server.close());
+  const url = `http://127.0.0.1:${server.address().port}/api/staff-approvals/request/not-an-id/approve`;
+  const headers = { Authorization: `Bearer ${jwt.sign({ id: 'abc' }, process.env.JWT_SECRET)}` };
+  const hit = () => fetch(url, { method: 'PUT', headers });
+
+  // routes/staffApprovals.js sets max: 60. A malformed id is a fast, no-DB
+  // 404 from the controller - cheap to repeat, and it still passes through
+  // the limiter first either way.
+  const LIMIT = 60;
+  let lastStatus;
+  for (let i = 0; i < LIMIT; i += 1) {
+    const res = await hit();
+    lastStatus = res.status;
+  }
+  assert.equal(lastStatus, 404, `the ${LIMIT}th request is still within budget (malformed id, not rate-limited)`);
+
+  const overLimit = await hit();
+  assert.equal(overLimit.status, 429, `request ${LIMIT + 1} is the same admin account's ${LIMIT + 1}th decision this hour`);
+  assert.match((await overLimit.json()).message, /Too many staff decisions/);
+
+  const otherAdmin = { _id: oid(), role: 'admin' };
+  findById.mock.mockImplementation(() => q(otherAdmin));
+  const otherRes = await hit();
+  assert.equal(otherRes.status, 404, 'a DIFFERENT admin account has its own, unaffected budget');
 });

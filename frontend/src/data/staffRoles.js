@@ -32,16 +32,23 @@ export const RADIOLOGY_QUALIFICATIONS = [
 ];
 
 // Roles someone can pick when creating an account. Admin and super admin are
-// deliberately not here. `details` are the extra fields each role must give -
-// they become required fields on that role's roster record when an admin
-// approves (backend/services/staffRoles.js owns the same list of roles and
-// detail fields). `usesPassword` marks roles that sign in with email +
-// password; the others sign in on the HW tab with National ID + phone only.
+// deliberately not here. `location` says what to collect in place of the
+// generic `details` list: 'facility' roles work out of a Level 5/6 hospital,
+// the 'community' role (CHW) works a county/sub-county instead and has no
+// hospital field at all - StaffSignup.js renders each differently.
+// `details` are the extra fields each 'facility' role must give - they
+// become required fields on that role's roster record when an admin approves
+// (backend/services/staffRoles.js owns the same list of roles and detail
+// fields). Nobody picks a password at signup any more, nurse included - see
+// StaffSignup.js's submitted-state message and User.hasPassword on the
+// backend for why (Carl: a nurse only sets one once approved).
 export const STAFF_ROLES = [
-  { value: "nurse", label: "Nurse", usesPassword: true, details: [] },
+  { value: "nurse", label: "Nurse", location: "facility", details: [] },
+  { value: "chw", label: "Community Health Worker", location: "community", details: [] },
   {
     value: "doctor",
     label: "Doctor",
+    location: "facility",
     details: [
       { key: "specialty", label: "Specialty", options: SPECIALTIES },
       { key: "department", label: "Department", options: CLINICIAN_DEPARTMENTS },
@@ -50,6 +57,7 @@ export const STAFF_ROLES = [
   {
     value: "lab_scientist",
     label: "Lab scientist",
+    location: "facility",
     details: [
       { key: "qualification", label: "Qualification", options: LAB_QUALIFICATIONS },
       { key: "department", label: "Department", options: LAB_DEPARTMENTS },
@@ -58,6 +66,7 @@ export const STAFF_ROLES = [
   {
     value: "radiologist",
     label: "Radiologist",
+    location: "facility",
     details: [{ key: "qualification", label: "Qualification", options: RADIOLOGY_QUALIFICATIONS }],
   },
 ];

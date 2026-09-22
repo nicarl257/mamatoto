@@ -3,7 +3,13 @@
 .staff-login {
   display: flex;
   width: 100vw;
-  min-height: 100vh;
+  /* Fixed to the viewport (not min-height) so a tall form - the Create
+     account page can grow past one screen once a role's fields are shown -
+     scrolls inside .sl-right instead of taking the navy brand panel and
+     header along with it. Reverted to natural page scroll on mobile, where
+     the panels stack instead of sitting side by side. */
+  height: 100vh;
+  overflow: hidden;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", sans-serif;
   background: #F4F8FC;
 }
@@ -124,16 +130,23 @@
 .sl-right {
   flex: 1;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
   padding: 40px 32px;
   background: #F4F8FC;
+  /* Only this column scrolls when the card is taller than the viewport -
+     the brand panel and (on the dashboard shell elsewhere) header never
+     move. justify-content isn't used for the vertical centering below
+     because a centered flex item clips at the top once it overflows and
+     the container scrolls; margin:auto on .sl-card handles both cases. */
+  overflow-y: auto;
 }
 
 /* Login card */
 .sl-card {
   width: 100%;
   max-width: 420px;
+  margin: auto 0; /* vertically centers when it fits, scrolls cleanly when it doesn't */
   background: #ffffff;
   border-radius: 14px;
   padding: 44px 40px;
@@ -218,6 +231,11 @@
 .sl-field input:-webkit-autofill:focus {
   -webkit-box-shadow: 0 0 0 50px #f8fafc inset !important;
   -webkit-text-fill-color: #0D1F3C !important;
+}
+
+.sl-field__hint {
+  font-size: 11.5px;
+  color: #8aa2b0;
 }
 
 .sl-field__row {
@@ -400,7 +418,14 @@
 
 /* Responsive */
 @media (max-width: 860px) {
-  .staff-login { flex-direction: column; }
+  .staff-login {
+    flex-direction: column;
+    /* Stacked layout, so the whole page scrolls together again instead of
+       just the (now second, not side-by-side) form column. */
+    height: auto;
+    min-height: 100vh;
+    overflow: visible;
+  }
 
   .sl-left {
     width: 100%;
@@ -416,7 +441,8 @@
   .sl-ecg { width: 100%; max-width: 360px; margin: 32px auto 24px; }
 
   .sl-left__byline { position: static; margin-top: 8px; }
-  .sl-right { padding: 32px 20px 48px; }
+  .sl-right { padding: 32px 20px 48px; overflow-y: visible; }
+  .sl-card { margin: 0; }
 }
 
 @media (max-width: 480px) {

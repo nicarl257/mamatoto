@@ -1,4 +1,28 @@
-/* Approve Staff - reuses the sd-* table/card styles and staff-tab pills */
+/* Approve Staff - reuses the sd-* table/card styles and staff-tab pills.
+   This table carries more text per cell than the other rosters (email,
+   role + specialty/department, hospital + level/county, phone under the ID),
+   so the shared .sd-table's white-space: nowrap would force it wider than
+   the viewport. table-layout: fixed with these widths + wrapping keeps it
+   inside the card - see AppShell.css's .shell__body min-width fix for the
+   page-level half of this (that one stops ANY wide table from dragging the
+   whole page, sidebar included, into a sideways scroll). */
+.sa-table {
+  table-layout: fixed;
+  width: 100%;
+}
+
+.sa-table th,
+.sa-table td {
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+.sa-table th:nth-child(1), .sa-table td:nth-child(1) { width: 21%; }
+.sa-table th:nth-child(2), .sa-table td:nth-child(2) { width: 15%; }
+.sa-table th:nth-child(3), .sa-table td:nth-child(3) { width: 21%; }
+.sa-table th:nth-child(4), .sa-table td:nth-child(4) { width: 14%; }
+.sa-table th:nth-child(5), .sa-table td:nth-child(5) { width: 10%; }
+.sa-table th:nth-child(6), .sa-table td:nth-child(6) { width: 19%; }
 
 .sa-toolbar {
   display: flex;
@@ -32,11 +56,12 @@ button.staff-tab {
 
 .sa-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
 .sa-btn {
-  padding: 7px 14px;
+  padding: 7px 12px;
   border-radius: 7px;
   border: 1px solid transparent;
   font-size: 12.5px;

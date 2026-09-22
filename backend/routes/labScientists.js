@@ -6,7 +6,7 @@ const { protect, authorize } = require('../middleware/auth');
 router.use(protect);
 router.get('/',     getLabScientists);
 router.get('/:id',  getLabScientist);
-router.post('/',    createLabScientist);
+router.post('/',    authorize('admin', 'super_admin'), createLabScientist);
 router.put('/:id',  authorize('admin', 'super_admin'), updateLabScientist);
 
 module.exports = router;
