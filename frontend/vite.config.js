@@ -24,11 +24,11 @@ export default defineConfig({
     port: 3000,
     proxy: {
       '/api': {
-        target: 'https://mamatoto-1.onrender.com',
+        target: 'http://127.0.0.1:5000',
         changeOrigin: true,
       },
       '/socket.io': {
-        target: 'https://mamatoto-1.onrender.com',
+        target: 'http://127.0.0.1:5000',
         ws: true,
         changeOrigin: true,
       },

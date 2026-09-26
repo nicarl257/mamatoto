@@ -309,12 +309,14 @@ export default function AppShell({ apiStatus, socketStatus }) {
   useEffect(() => {
     if (user?.role !== 'super_admin') return;
 
+    const currentUserId = String(user._id || user.id);
     joinSuperAdminRoom();
     getLoginEvents()
-      .then((r) => setLoginEvents(r.data || []))
+      .then((r) => setLoginEvents((r.data || []).filter((event) => String(event.user?._id || event.user) !== currentUserId)))
       .catch(() => {});
 
     function handleIncoming(payload) {
+      if (String(payload.user?._id || payload.user) === currentUserId) return;
       setLoginEvents((prev) => [{ ...payload, acknowledged: false }, ...prev]);
     }
     onLoginEvent(handleIncoming);

@@ -573,6 +573,52 @@
   font-style: italic;
 }
 
+.md-ai-summary__button {
+  border: 1px solid #35b6ba;
+  border-radius: 6px;
+  background: #fff;
+  color: #167d82;
+  padding: 7px 10px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.md-ai-summary__button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.md-ai-summary {
+  margin-bottom: 16px;
+  border-left: 3px solid #35b6ba;
+}
+
+.md-ai-summary__scope,
+.md-ai-summary__empty {
+  margin: 0;
+  color: #6b8a90;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.md-ai-summary__message {
+  margin: 10px 0 0;
+  color: #0D1F3C;
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+.md-ai-summary__message--error {
+  color: #C0392B;
+}
+
+.md-ai-summary__empty {
+  margin-top: 8px;
+}
+
 .md-chart-tabs {
   display: flex;
   gap: 6px;
@@ -710,12 +756,63 @@
   line-height: 1.5;
 }
 
-/* Clinical note */
-.md-clinical-note {
-  font-size: 13.5px;
-  line-height: 1.65;
+.md-clinical-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 24px;
+  row-gap: 18px;
+  margin-bottom: 16px;
+}
+
+.md-clinical-summary__section {
+  min-width: 0;
+  padding-top: 12px;
+  border-top: 1px solid #e8eef2;
+}
+
+.md-clinical-summary__section:last-child {
+  grid-column: 1 / -1;
+}
+
+.md-clinical-summary__section:last-child dl > div {
+  display: block;
+}
+
+.md-clinical-summary__section:last-child dt {
+  margin-bottom: 4px;
+}
+
+.md-clinical-summary__section h3 {
+  margin: 0 0 8px;
+  color: #5b7786;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.md-clinical-summary__section dl {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+}
+
+.md-clinical-summary__section dl > div {
+  display: grid;
+  grid-template-columns: minmax(96px, 0.7fr) minmax(0, 1.3fr);
+  gap: 12px;
+}
+
+.md-clinical-summary__section dt {
+  color: #6b8a90;
+  font-size: 12px;
+}
+
+.md-clinical-summary__section dd {
+  margin: 0;
   color: #1a3a52;
-  margin: 0 0 16px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .md-copy-btn {
@@ -1224,4 +1321,7 @@
 @media (max-width: 600px) {
   .md-vitals { grid-template-columns: 1fr; }
   .md-profile-header { flex-wrap: wrap; }
+  .md-clinical-summary { grid-template-columns: 1fr; }
+  .md-clinical-summary__section:last-child { grid-column: auto; }
+  .md-clinical-summary__section dl > div { grid-template-columns: minmax(84px, 0.7fr) minmax(0, 1.3fr); }
 }

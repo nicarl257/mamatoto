@@ -15,6 +15,7 @@ import {
   getMyMotherPrescriptions,
   createMyPrescription,
   structureVisitNotes,
+  summarizeMotherVitals,
 } from "../services/api_clinician";
 import { LAB_TEST_CATALOG } from "../data/labTests";
 import { UltrasoundReportRows } from "./RadiologistDashboard";
@@ -59,6 +60,9 @@ export default function DoctorMotherView() {
   const [radiologyOrders, setRadiologyOrders] = useState([]);
   const [visits, setVisits] = useState([]);
   const [prescriptions, setPrescriptions] = useState([]);
+  const [vitalsSummary, setVitalsSummary] = useState("");
+  const [summaryError, setSummaryError] = useState("");
+  const [summaryLoading, setSummaryLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [showNewVisit, setShowNewVisit] = useState(false);
@@ -148,6 +152,33 @@ export default function DoctorMotherView() {
     }
   }
 
+  async function handleSummary() {
+    if (summaryLoading) return;
+    setSummaryLoading(true);
+    setSummaryError("");
+    try {
+      const res = await summarizeMotherVitals(id);
+      setVitalsSummary(res.data);
+    } catch (err) {
+      setSummaryError(err?.response?.data?.message || "AI summary is unavailable. Check that local Ollama is running.");
+    } finally {
+      setSummaryLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    if (loading) return undefined;
+    let mounted = true;
+    setSummaryLoading(true);
+    summarizeMotherVitals(id)
+      .then((res) => { if (mounted) setVitalsSummary(res.data); })
+      .catch((err) => {
+        if (mounted) setSummaryError(err?.response?.data?.message || "AI summary is unavailable. Check that local Ollama is running.");
+      })
+      .finally(() => { if (mounted) setSummaryLoading(false); });
+    return () => { mounted = false; };
+  }, [id, loading]);
+
   async function handleOrderLab(visitId, testNames) {
     const res = await orderMyLabTest(id, {
       tests: testNames.map((name) => ({ name })),
@@ -202,6 +233,10 @@ export default function DoctorMotherView() {
 
   const age = mother.age || calcAge(mother.dateOfBirth);
   const status = getStatus(reading);
+  const summaryData = vitalsSummary?.data;
+  const summaryWindow = summaryData?.from && summaryData?.to
+    ? `${new Date(summaryData.from).toLocaleString()} to ${new Date(summaryData.to).toLocaleString()}`
+    : null;
   // visits is sorted newest-first by the API - the wearable has no BP sensor,
   // so pre-eclampsia is computed from the latest visit's clinician-entered
   // vitals/labs/symptoms (backend/services/preeclampsia.js), not reading.
@@ -282,9 +317,36 @@ export default function DoctorMotherView() {
             ))}
           </div>
 
+          <section className="md-card md-ai-summary" aria-live="polite">
+            <div className="md-card__head">
+              <h2 className="md-card__title">Bracelet Vitals Summary</h2>
+              <button
+                type="button"
+                className="md-ai-summary__button"
+                onClick={handleSummary}
+                disabled={summaryLoading}
+              >
+                {summaryLoading ? "Summarizing..." : vitalsSummary ? "Refresh summary" : "Generate summary"}
+              </button>
+            </div>
+            <p className="md-ai-summary__scope">
+              Uses up to the latest 24 bracelet readings only. PE Risk Screening, visits, labs, and medications are separate. 
+              {summaryData?.latestReadingAge?.isStale
+                ? `Historical data: newest reading was recorded ${summaryData.latestReadingAge.label} ago${summaryData.to ? ` (${new Date(summaryData.to).toLocaleString()})` : ""}. It does not show her current condition. `
+                : summaryWindow ? `Bracelet readings span ${summaryWindow}. ` : ""}
+              Review aid only, not a diagnosis or emergency alert.
+            </p>
+            {summaryError ? (
+              <p className="md-ai-summary__message md-ai-summary__message--error">{summaryError}</p>
+            ) : vitalsSummary?.summary ? (
+              <p className="md-ai-summary__message">{vitalsSummary.summary}</p>
+            ) : (
+              <p className="md-ai-summary__empty">{summaryLoading ? "Preparing a summary of bracelet vital readings..." : "A summary of bracelet vital readings and recorded alert patterns will appear here."}</p>
+            )}
+          </section>
+
           <div className="md-content">
             <div className="md-col-left">
-
               <div className="md-card">
                 <h2 className="md-card__title">Demographics</h2>
                 <div className="md-info-grid">

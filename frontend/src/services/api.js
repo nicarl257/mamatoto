@@ -100,5 +100,6 @@ export const saveMotherPreeclampsiaScreening = (motherId, data) =>
 // route with the clinician token).
 export const structureVisitNotes = (text) => api.post('/ai/structure-visit-notes', { text });
 export const askDashboardAI = (question) => api.post('/ai/dashboard-query', { question });
+export const summarizeMotherVitals = (motherId) => api.post('/ai/mother-vitals-summary', { motherId });
 
 export default api;

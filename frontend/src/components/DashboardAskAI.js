@@ -8,6 +8,80 @@ const SUGGESTIONS = [
   "How many mothers are due this month?",
 ];
 
+function formatAnswerBlocks(answer) {
+  let text = String(answer || '').trim();
+  const numberedItems = [...text.matchAll(/(?:^|\s)\d+[.)]\s+\p{L}/gu)];
+  if (numberedItems.length > 1) {
+    text = text.replace(/(?<=\S)\s+(?=\d+[.)]\s+\p{L})/gu, '\n');
+  }
+
+  const blocks = [];
+  let paragraph = [];
+  let list = null;
+  const flushParagraph = () => {
+    if (paragraph.length) blocks.push({ type: 'paragraph', text: paragraph.join(' ') });
+    paragraph = [];
+  };
+  const flushList = () => {
+    if (list) blocks.push(list);
+    list = null;
+  };
+
+  text.split(/\r?\n/).forEach((rawLine) => {
+    const line = rawLine.trim();
+    if (!line) {
+      flushParagraph();
+      flushList();
+      return;
+    }
+
+    const heading = line.match(/^(?:#{1,3}\s+|\*\*)(.+?)(?:\*\*)?:?$/);
+    if (heading) {
+      flushParagraph();
+      flushList();
+      blocks.push({ type: 'heading', text: heading[1].replace(/\*\*/g, '').replace(/:$/, '') });
+      return;
+    }
+
+    const numbered = line.match(/^(\d+)[.)]\s+(.+)$/u);
+    const bulleted = line.match(/^[-*•]\s+(.+)$/u);
+    if (numbered || bulleted) {
+      flushParagraph();
+      const ordered = Boolean(numbered);
+      if (!list || list.ordered !== ordered) {
+        flushList();
+        list = { type: 'list', ordered, items: [] };
+      }
+      list.items.push((numbered || bulleted)[numbered ? 2 : 1]);
+      return;
+    }
+
+    flushList();
+    paragraph.push(line);
+  });
+
+  flushParagraph();
+  flushList();
+  return blocks;
+}
+
+function DashboardAnswer({ answer }) {
+  return formatAnswerBlocks(answer).map((block, index) => {
+    if (block.type === 'heading') {
+      return <h4 className="dai-a__heading" key={index}>{block.text}</h4>;
+    }
+    if (block.type === 'list') {
+      const List = block.ordered ? 'ol' : 'ul';
+      return (
+        <List className="dai-a__list" key={index}>
+          {block.items.map((item, itemIndex) => <li key={itemIndex}>{item}</li>)}
+        </List>
+      );
+    }
+    return <p className="dai-a__paragraph" key={index}>{block.text}</p>;
+  });
+}
+
 // Floating natural-language Q&A widget over the dashboard's own data
 // (backend/services/dashboardAI.js), answered by a locally-run Ollama model
 // so nothing leaves the facility's own server. Every number the model can
@@ -78,7 +152,7 @@ export default function DashboardAskAI() {
             {item.error ? (
               <p className="dai-a dai-a--error">{item.error}</p>
             ) : item.answer ? (
-              <p className="dai-a">{item.answer}</p>
+              <div className="dai-a"><DashboardAnswer answer={item.answer} /></div>
             ) : (
               <p className="dai-a dai-a--loading">Thinking...</p>
             )}

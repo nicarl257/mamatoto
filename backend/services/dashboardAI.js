@@ -168,7 +168,7 @@ Be strict only about TOPIC, not phrasing. If, after a generous reading, the ques
 
 For genuine data questions: answer using ONLY the data snapshot given to you - never invent a mother, a number, or a fact that isn't in it. Prefer the pre-computed Totals/breakdown lines over counting the table yourself. A count of zero is still a real, known answer - state it directly (e.g. "No mothers are currently urgent.") rather than saying the information is missing.
 
-Lead with the direct answer in your first sentence; only add another sentence if it adds genuinely relevant detail the staff member asked for - do not volunteer unrelated figures. Reply in plain text, 1-3 sentences, no markdown and no JSON.`;
+Lead with the direct answer. Keep simple answers to 1-3 short sentences. When the user asks for multiple records or a list, put each record on its own numbered or bulleted line; never squeeze a list into one sentence. For answers with distinct parts, use short section labels and separate paragraphs. Preserve readable line breaks. Do not use JSON, tables, or dense run-on paragraphs.`;
 
 async function answerDashboardQuery(question) {
   const snapshot = await buildSnapshot();

@@ -39,8 +39,9 @@ export const calculatePreeclampsiaRisk = (data) =>
 export const saveMotherPreeclampsiaScreening = (motherId, data) =>
   clinicianApi.post(`/preeclampsia-risk/mothers/${motherId}`, data);
 
-// Local-AI (Ollama) visit-notes assist - same backend route as the Staff/
-// Nurse portals (services/api.js), reached here with the clinician token.
+// Local-AI (Ollama) assist - same backend route as the Staff/Nurse portals,
+// reached here with the clinician token.
 export const structureVisitNotes = (text) => clinicianApi.post('/ai/structure-visit-notes', { text });
+export const summarizeMotherVitals = (motherId) => clinicianApi.post('/ai/mother-vitals-summary', { motherId });
 
 export default clinicianApi;

@@ -4,7 +4,7 @@ import { formatDistanceToNow } from "date-fns";
 import {
   ComposedChart, Area, Line, CartesianGrid, XAxis, YAxis, Tooltip, ResponsiveContainer,
 } from "recharts";
-import { getMother, getLatestReading, getReadings, getLabVisits, createLabVisit, getVisits, createVisit, getPrescriptions, createPrescription, getClinicians, notifyMother, updateMother, getMotherLocation } from "../services/api";
+import { getMother, getLatestReading, getReadings, getLabVisits, createLabVisit, getVisits, createVisit, getPrescriptions, createPrescription, getClinicians, notifyMother, updateMother, getMotherLocation, summarizeMotherVitals } from "../services/api";
 import { findNearestFacility } from "../data/kenyaHospitals";
 import { LAB_TEST_CATALOG, LAB_STATUSES, evaluateLabResult } from "../data/labTests";
 import { SEVERE_FEATURE_LABELS, DIAGNOSTIC_CRITERIA_LABELS, CLASSIFICATION_LABELS, CLASSIFICATION_CSS, emptyPreeclampsiaAssessment } from "../data/preeclampsia";
@@ -160,27 +160,66 @@ function buildAlerts(reading, mother) {
   return alerts;
 }
 
-function generateClinicalNote(mother, reading, status, vitals) {
-  if (!mother) return "";
-  const week  = mother.weekOfPregnancy;
-  const tri   = week ? getTrimester(week).label : "unknown trimester";
-  const age   = mother.age || calcAge(mother.dateOfBirth) || "unknown";
-  const hr    = reading?.heartRate  || "---";
-  const spo2  = reading?.bloodOxygen || "---";
-  const bp    = vitals?.systolicBP ? `${vitals.systolicBP}/${vitals.diastolicBP || "--"}` : "---/---";
+function buildClinicalSummary(mother, reading, status, vitals) {
+  if (!mother) return [];
+  const week = mother.weekOfPregnancy;
+  const trimester = week ? getTrimester(week).label : "Not recorded";
+  const age = mother.age || calcAge(mother.dateOfBirth);
   const daysLeft = getDaysUntilDue(mother.dueDate);
-  return (
-    "Patient " + mother.name + " is " + (week ? "at " + week + " weeks gestation" : "at unknown gestation") +
-    " (" + tri + "), age " + age + ". " +
-    "Latest vitals: HR " + hr + " bpm, SpO2 " + spo2 + "%, BP " + bp + ". " +
-    "Current monitoring status: " + STATUS_LABELS[status] + ". " +
-    (daysLeft !== null ? (daysLeft > 0 ? "Due in " + daysLeft + " day" + (daysLeft === 1 ? "" : "s") + "." : "Overdue by " + Math.abs(daysLeft) + " day" + (Math.abs(daysLeft) === 1 ? "" : "s") + ".") : "") +
-    (status === "urgent" ? " Recommend: confirm readings manually, left lateral rest, repeat BP in 15 min, escalate to obstetric clinician." :
-     status === "monitor" ? " Recommend: continue monitoring, encourage hydration and rest, recheck trending metrics next round." :
-     status === "unmonitored" ? " Recommend: connect a monitoring device to begin wearable vitals tracking." :
-     status === "stale" ? " Note: the wearable has not reported recently, so the vitals above are not current. Recommend: check the device is worn and charged before acting on them." :
-     " Continue routine care and scheduled antenatal visits.")
-  );
+  const dueDate = mother.dueDate
+    ? new Date(mother.dueDate).toLocaleDateString("en-KE", { day: "numeric", month: "long", year: "numeric" })
+    : "Not recorded";
+  const dueStatus = daysLeft === null
+    ? "Not available"
+    : daysLeft > 0
+      ? `Due in ${daysLeft} day${daysLeft === 1 ? "" : "s"}`
+      : daysLeft < 0
+        ? `Overdue by ${Math.abs(daysLeft)} day${Math.abs(daysLeft) === 1 ? "" : "s"}`
+        : "Due today";
+  const recommendation = status === "urgent"
+    ? "Confirm readings manually, support left lateral rest, repeat BP in 15 minutes, and escalate to an obstetric clinician."
+    : status === "monitor"
+      ? "Continue monitoring and recheck trending metrics at the next round."
+      : status === "unmonitored"
+        ? "Connect a monitoring device to begin wearable vitals tracking."
+        : status === "stale"
+          ? "The wearable has not reported recently, so these vitals may not be current. Check that the device is worn and charged before acting on them."
+          : "Continue routine care and scheduled antenatal visits.";
+
+  return [
+    {
+      heading: "Patient & pregnancy",
+      entries: [
+        ["Patient", mother.name || "Not recorded"],
+        ["Age", age ? `${age} years` : "Not recorded"],
+        ["Gestation", week ? `Week ${week}` : "Not recorded"],
+        ["Trimester", trimester],
+      ],
+    },
+    {
+      heading: "Latest wearable vitals",
+      entries: [
+        ["Heart rate", reading?.heartRate != null ? `${reading.heartRate} bpm` : "Not available"],
+        ["Blood oxygen", reading?.bloodOxygen != null ? `${reading.bloodOxygen}%` : "Not available"],
+        ["Blood pressure", vitals?.systolicBP ? `${vitals.systolicBP}/${vitals.diastolicBP || "--"} mmHg` : "Not available"],
+        ["Monitoring status", STATUS_LABELS[status] || "Unknown"],
+      ],
+    },
+    {
+      heading: "Pregnancy timeline",
+      entries: [["Due date", dueDate], ["Timeline", dueStatus]],
+    },
+    {
+      heading: "Suggested follow-up",
+      entries: [["Next step", recommendation]],
+    },
+  ];
+}
+
+function formatClinicalSummary(sections) {
+  return sections
+    .map(({ heading, entries }) => `${heading}\n${entries.map(([label, value]) => `${label}: ${value}`).join("\n")}`)
+    .join("\n\n");
 }
 
 /* Edit Modal */
@@ -570,6 +609,9 @@ export default function MotherDetails() {
   const [mother,    setMother]    = useState(null);
   const [reading,   setReading]   = useState(null);
   const [history,   setHistory]   = useState([]);
+  const [vitalsSummary, setVitalsSummary] = useState("");
+  const [summaryError, setSummaryError] = useState("");
+  const [summaryLoading, setSummaryLoading] = useState(false);
   const [labVisits, setLabVisits] = useState([]);
   const [visits,    setVisits]    = useState([]);
   const [prescriptions, setPrescriptions] = useState([]);
@@ -592,6 +634,8 @@ export default function MotherDetails() {
   useEffect(() => {
     let mounted = true;
     async function load() {
+      setVitalsSummary("");
+      setSummaryError("");
       try {
         const [mRes, rRes, hRes, lRes, vRes, pRes, cRes, locRes] = await Promise.all([
           getMother(id),
@@ -621,6 +665,19 @@ export default function MotherDetails() {
     load();
     return () => { mounted = false; };
   }, [id]);
+
+  useEffect(() => {
+    if (loading) return undefined;
+    let mounted = true;
+    setSummaryLoading(true);
+    summarizeMotherVitals(id)
+      .then((res) => { if (mounted) setVitalsSummary(res.data); })
+      .catch((err) => {
+        if (mounted) setSummaryError(err?.response?.data?.message || "AI summary is unavailable. Check that local Ollama is running.");
+      })
+      .finally(() => { if (mounted) setSummaryLoading(false); });
+    return () => { mounted = false; };
+  }, [id, loading]);
 
   // Keep the vitals cards (heart rate/SpO2/BP) fresh so a reading the
   // phone just posted shows up without a reload — this page otherwise only
@@ -667,6 +724,10 @@ export default function MotherDetails() {
   }
 
   const status = getStatus(reading);
+  const summaryData = vitalsSummary?.data;
+  const summaryWindow = summaryData?.from && summaryData?.to
+    ? `${new Date(summaryData.from).toLocaleString()} to ${new Date(summaryData.to).toLocaleString()}`
+    : null;
   // visits is sorted newest-first by the API - visits[0] is the latest visit's
   // clinician-entered vitals/labs/symptoms, which is what pre-eclampsia is
   // actually computed from (see backend/services/preeclampsia.js), not the
@@ -728,6 +789,20 @@ export default function MotherDetails() {
     }
   }
 
+  async function handleSummarizeVitals() {
+    if (summaryLoading) return;
+    setSummaryLoading(true);
+    setSummaryError("");
+    try {
+      const res = await summarizeMotherVitals(id);
+      setVitalsSummary(res.data);
+    } catch (err) {
+      setSummaryError(err?.response?.data?.message || "AI summary is unavailable. Check that local Ollama is running.");
+    } finally {
+      setSummaryLoading(false);
+    }
+  }
+
   if (loading) {
     return (
       <div className="md-loader">
@@ -752,7 +827,8 @@ export default function MotherDetails() {
   const tri        = mother.weekOfPregnancy ? getTrimester(mother.weekOfPregnancy) : null;
   const daysLeft   = getDaysUntilDue(mother.dueDate);
   const age        = mother.age || calcAge(mother.dateOfBirth);
-  const clinicalNote = generateClinicalNote(mother, reading, status, latestVisit?.vitals);
+  const clinicalSummary = buildClinicalSummary(mother, reading, status, latestVisit?.vitals);
+  const clinicalNote = formatClinicalSummary(clinicalSummary);
   const labVisitTarget = preeclampsia.classification !== "none" ? 11 : 8;
   // Multiple lab results logged on the same day count as one visit - only a
   // new calendar day moves the needle toward the recommended visit count.
@@ -915,6 +991,34 @@ export default function MotherDetails() {
           </div>
         ))}
       </div>
+
+      <section className="md-card md-ai-summary" aria-live="polite">
+        <div className="md-card__head">
+          <h2 className="md-card__title">Bracelet Vitals Summary</h2>
+          <button
+            type="button"
+            className="md-ai-summary__button"
+            onClick={handleSummarizeVitals}
+            disabled={summaryLoading}
+          >
+            {summaryLoading ? "Summarizing..." : vitalsSummary ? "Refresh summary" : "Generate summary"}
+          </button>
+        </div>
+        <p className="md-ai-summary__scope">
+          Uses up to the latest 24 bracelet readings only. PE Risk Screening, visits, labs, and medications are separate. 
+          {summaryData?.latestReadingAge?.isStale
+            ? `Historical data: newest reading was recorded ${summaryData.latestReadingAge.label} ago${summaryData.to ? ` (${new Date(summaryData.to).toLocaleString()})` : ""}. It does not show her current condition. `
+            : summaryWindow ? `Bracelet readings span ${summaryWindow}. ` : ""}
+          Review aid only, not a diagnosis or emergency alert.
+        </p>
+        {summaryError ? (
+          <p className="md-ai-summary__message md-ai-summary__message--error">{summaryError}</p>
+        ) : vitalsSummary?.summary ? (
+          <p className="md-ai-summary__message">{vitalsSummary.summary}</p>
+        ) : (
+          <p className="md-ai-summary__empty">{summaryLoading ? "Preparing a summary of bracelet vital readings..." : "A summary of bracelet vital readings and recorded alert patterns will appear here."}</p>
+        )}
+      </section>
 
       <div className="md-content">
         <div className="md-col-left">
@@ -1213,7 +1317,21 @@ export default function MotherDetails() {
               <h2 className="md-card__title">Clinical Summary</h2>
               <span className="md-card__badge md-card__badge--template">Template</span>
             </div>
-            <p className="md-clinical-note">{clinicalNote}</p>
+            <div className="md-clinical-summary">
+              {clinicalSummary.map((section) => (
+                <section key={section.heading} className="md-clinical-summary__section">
+                  <h3>{section.heading}</h3>
+                  <dl>
+                    {section.entries.map(([label, value]) => (
+                      <div key={label}>
+                        <dt>{label}</dt>
+                        <dd>{value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </section>
+              ))}
+            </div>
             <div className="md-clinical-actions">
               <button className="md-copy-btn" onClick={() => navigator.clipboard?.writeText(clinicalNote)}>
                 Copy to clipboard

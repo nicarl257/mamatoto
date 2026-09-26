@@ -8,18 +8,16 @@ const OLLAMA_MODEL = process.env.OLLAMA_MODEL || 'llama3.2:3b';
 // so a remote box fronts it with a reverse proxy that requires this as a
 // bearer token. Unset locally: no header is sent, nothing changes for local dev.
 const OLLAMA_API_KEY = process.env.OLLAMA_API_KEY || '';
-// A cold model (just started, or evicted from memory after Ollama's idle
-// timeout) can take 30-40s just to load before it even starts generating on
-// CPU-only hardware - measured ~45s+ on a fresh pull. Subsequent warm calls
-// finish in ~15-20s. server.js pings once at boot to pay that cost early
-// rather than on a clinician's first real request.
-const REQUEST_TIMEOUT_MS = 90000;
+// A cold model needs extra time to load, and a detailed maternal-record prompt
+// took about a minute on the local CPU-only setup. Keep room for cold starts
+// and longer clinical summaries; server.js warms the model once at boot.
+const REQUEST_TIMEOUT_MS = 180000;
 
 // format: 'json' forces syntactically valid JSON out of Ollama - it does NOT
 // guarantee our schema is followed. Small models drift from instructions, so
 // every caller must still validate/coerce the parsed result itself rather
 // than trusting it directly.
-async function generate({ system, prompt, json = false, temperature = 0.15, numCtx = 4096 }) {
+async function generate({ system, prompt, json = false, temperature = 0.15, numCtx = 4096, numPredict = 512 }) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
@@ -37,13 +35,13 @@ async function generate({ system, prompt, json = false, temperature = 0.15, numC
         prompt,
         stream: false,
         format: json ? 'json' : undefined,
-        options: { temperature, num_ctx: numCtx },
+        options: { temperature, num_ctx: numCtx, num_predict: numPredict },
       }),
       signal: controller.signal,
     });
   } catch (err) {
     if (err.name === 'AbortError') {
-      throw new Error('The local AI model timed out. Is Ollama running (ollama serve)?');
+      throw new Error('The local AI model took too long to respond. It may be busy generating a detailed summary; please try again.');
     }
     throw new Error('Could not reach the local AI model. Is Ollama running (ollama serve)?');
   } finally {

@@ -1,9 +1,12 @@
 const express = require('express');
+const mongoose = require('mongoose');
 const router = express.Router();
 const { protect } = require('../middleware/auth');
 const { protectClinicalUser } = require('../middleware/clinicalAuth');
 const { structureVisitNotes } = require('../services/visitNotesAI');
 const { answerDashboardQuery } = require('../services/dashboardAI');
+const { summarizeMotherVitals } = require('../services/motherVitalsAI');
+const Mother = require('../models/Mother');
 
 // Visit-notes structuring - shared by the Staff, Nurse and Doctor portals,
 // since all three write onto the same Visit document via VisitVitalsForm.js /
@@ -36,6 +39,25 @@ router.post('/dashboard-query', protect, async (req, res) => {
     res.json(result);
   } catch (err) {
     res.status(502).json({ message: err.message || 'AI assist is unavailable right now' });
+  }
+});
+
+// Mother-specific bracelet summary. This is a clinical review aid used from the
+// staff, nurse, and doctor mother-detail screens, so it must accept any token
+// that is already authorized for clinical work. The rules-based alert engine
+// remains the source of truth for emergency actions.
+router.post('/mother-vitals-summary', protectClinicalUser, async (req, res) => {
+  const motherId = (req.body?.motherId || '').trim();
+  if (!mongoose.Types.ObjectId.isValid(motherId)) {
+    return res.status(400).json({ message: 'A valid motherId is required' });
+  }
+  try {
+    const motherExists = await Mother.exists({ _id: motherId });
+    if (!motherExists) return res.status(404).json({ message: 'Mother not found' });
+    const result = await summarizeMotherVitals(motherId);
+    res.json(result);
+  } catch (err) {
+    res.status(502).json({ message: err.message || 'AI summary is unavailable right now' });
   }
 });
 
