@@ -84,3 +84,72 @@ button.staff-tab {
   color: #C0392B;
   font-size: 13.5px;
 }
+
+.sa-create {
+  margin-bottom: 24px;
+  padding: 22px;
+  border: 1px solid #dce8e4;
+  border-radius: 8px;
+  background: #f8fbfa;
+}
+
+.sa-create__heading h2 {
+  margin: 0;
+  color: #193c35;
+  font-size: 20px;
+}
+
+.sa-create__heading p {
+  margin: 6px 0 18px;
+  color: #668078;
+  font-size: 13px;
+}
+
+.sa-create__form {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  align-items: end;
+}
+
+.sa-field {
+  display: grid;
+  gap: 6px;
+  color: #45635c;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.sa-field input,
+.sa-field select {
+  width: 100%;
+  min-height: 38px;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid #c9d9d4;
+  border-radius: 6px;
+  background: #fff;
+  color: #193c35;
+  font: inherit;
+  font-weight: 400;
+}
+
+.sa-create__form .sa-error,
+.sa-create__form .sa-success {
+  grid-column: 1 / -1;
+}
+
+.sa-success {
+  margin: 0;
+  color: #1A7A4A;
+  font-size: 13.5px;
+}
+
+@media (max-width: 900px) {
+  .sa-create__form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 560px) {
+  .sa-create { padding: 16px; }
+  .sa-create__form { grid-template-columns: 1fr; }
+}

@@ -64,6 +64,10 @@ export const rejectNurse = (id) => api.put(`/nurses/${id}/reject`).then((res) =>
 // already been taken. Approving can add a roster record (or approve a nurse),
 // so the matching roster lists are dropped.
 export const getStaffApprovals = () => api.get('/staff-approvals');
+export const createStaffAccount = (data) => api.post('/staff-approvals/accounts', data).then((res) => {
+  ['nurses', 'clinicians', 'labScientists', 'radiologists'].forEach(invalidateCache);
+  return res;
+});
 export const approveStaff = (kind, id) => api.put(`/staff-approvals/${kind}/${id}/approve`).then((res) => {
   ['nurses', 'clinicians', 'labScientists', 'radiologists'].forEach(invalidateCache);
   return res;

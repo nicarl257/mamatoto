@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { list, approve, reject } = require('../controllers/staffApprovalController');
+const { list, approve, reject, createAccount } = require('../controllers/staffApprovalController');
 const { protect, authorize } = require('../middleware/auth');
 const { rateLimit } = require('../middleware/rateLimit');
 
@@ -17,6 +17,7 @@ const decisionLimiter = rateLimit({
 
 router.use(protect, authorize('admin', 'super_admin'));
 router.get('/',                                    list);
+router.post('/accounts', authorize('super_admin'), createAccount);
 router.put('/:kind/:id/approve', decisionLimiter,   approve);
 router.put('/:kind/:id/reject',  decisionLimiter,   reject);
 

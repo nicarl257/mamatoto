@@ -1,7 +1,9 @@
 const mongoose = require('mongoose');
+const crypto = require('crypto');
 const User = require('../models/User');
 const StaffRequest = require('../models/StaffRequest');
-const { STAFF_ROLES, nationalIdInUse } = require('../services/staffRoles');
+const { STAFF_ROLES, getRole, text, parseFacility, nationalIdInUse } = require('../services/staffRoles');
+const { isValidPhoneNumber } = require('../services/phoneFormats');
 
 // Admin-facing approval queue for staff who created their own account. Rows
 // come from two places because the roles are stored differently: nurses are
@@ -158,3 +160,92 @@ const decide = (status) => async (req, res) => {
 
 exports.approve = decide('approved');
 exports.reject = decide('rejected');
+
+// Super admins may create a trusted account directly, without putting it
+// through the self-signup approval queue. The account is still created in the
+// same User or roster collection used by the normal approval flow.
+exports.createAccount = async (req, res) => {
+  if (req.user?.role !== 'super_admin') {
+    return res.status(403).json({ message: 'Only super administrators can create accounts' });
+  }
+
+  const name = text(req.body.name);
+  const email = text(req.body.email);
+  const nationalId = text(req.body.nationalId);
+  const phone = text(req.body.phoneNumber);
+  const role = req.body.role;
+  const roleConfig = role === 'admin'
+    ? { label: 'Administrators', location: 'admin', detailFields: [] }
+    : getRole(role);
+
+  if (!roleConfig) return res.status(400).json({ message: 'Please choose a valid staff role' });
+  if (!name || !email || !nationalId || !phone) {
+    return res.status(400).json({ message: 'Name, email, National ID and phone number are required' });
+  }
+  if (!isValidPhoneNumber(phone)) {
+    return res.status(400).json({ message: 'Please enter a valid phone number for your country' });
+  }
+  if (role === 'admin' && typeof req.body.password !== 'string') {
+    return res.status(400).json({ message: 'A password is required for administrator accounts' });
+  }
+  if (role === 'admin' && req.body.password.length < 6) {
+    return res.status(400).json({ message: 'Administrator password must be at least 6 characters' });
+  }
+  if (await nationalIdInUse(nationalId)) {
+    return res.status(409).json({ message: 'An account or staff record already uses this National ID' });
+  }
+
+  let facility;
+  const details = {};
+  if (roleConfig.location === 'facility') {
+    facility = parseFacility(req.body.facility);
+    if (!facility) return res.status(400).json({ message: 'Please provide a Level 5 or Level 6 hospital' });
+    for (const field of roleConfig.detailFields) {
+      details[field] = text(req.body[field]);
+      if (!details[field]) return res.status(400).json({ message: `${field} is required for ${roleConfig.label.toLowerCase()}s` });
+    }
+  } else {
+    details.county = text(req.body.county);
+    details.subCounty = text(req.body.subCounty);
+    if (!details.county || !details.subCounty) {
+      return res.status(400).json({ message: 'County and sub-county are required for community health workers' });
+    }
+  }
+
+  try {
+    if (role === 'admin' || role === 'nurse') {
+      if (await User.exists({ email })) return res.status(409).json({ message: 'Email already exists' });
+      const user = await User.create({
+        name,
+        email,
+        password: role === 'admin' ? req.body.password : crypto.randomBytes(24).toString('hex'),
+        hasPassword: role === 'admin',
+        role,
+        nationalId,
+        phoneNumber: phone,
+        facility,
+        approvalStatus: 'approved',
+        reviewedBy: req.user._id,
+        reviewedAt: new Date(),
+      });
+      return res.status(201).json({ message: 'Account created and approved', account: nurseRow(user) });
+    }
+
+    const { Roster, detailFields } = roleConfig;
+    const roster = await Roster.create({
+      name,
+      nationalId,
+      phone,
+      facility,
+      status: 'Active',
+      ...pick(details, detailFields),
+    });
+    res.status(201).json({
+      message: 'Account created and approved',
+      account: { id: roster._id, kind: 'roster', role, name, email, nationalId, phone, facility, details, status: 'approved' },
+    });
+  } catch (err) {
+    if (err.code === 11000) return res.status(409).json({ message: 'An account with one of these unique details already exists' });
+    res.status(400).json({ message: err.message });
+  }
+};
