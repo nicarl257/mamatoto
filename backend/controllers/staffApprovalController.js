@@ -204,7 +204,7 @@ exports.createAccount = async (req, res) => {
       details[field] = text(req.body[field]);
       if (!details[field]) return res.status(400).json({ message: `${field} is required for ${roleConfig.label.toLowerCase()}s` });
     }
-  } else {
+  } else if (roleConfig.location === 'community') {
     details.county = text(req.body.county);
     details.subCounty = text(req.body.subCounty);
     if (!details.county || !details.subCounty) {
